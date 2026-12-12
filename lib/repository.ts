@@ -14,6 +14,7 @@ const KEYS = {
   songs: "louvorpro.songs.v1",
   setlist: "louvorpro.setlist.v1",
   settings: "louvorpro.settings.v1",
+  bibleHistory: "louvorpro.bible-history.v1",
 } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -94,4 +95,13 @@ export function loadSettings(): Settings {
 
 export function saveSettings(settings: Settings): void {
   write(KEYS.settings, settings);
+}
+
+/** Referências bíblicas projetadas recentemente, para repetir rápido. */
+export function loadBibleHistory(): string[] {
+  return read<string[]>(KEYS.bibleHistory) ?? [];
+}
+
+export function saveBibleHistory(history: string[]): void {
+  write(KEYS.bibleHistory, history.slice(0, 12));
 }

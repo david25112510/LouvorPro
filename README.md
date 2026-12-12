@@ -32,7 +32,7 @@ janela do telão (arraste para o projetor/TV e clique nela para tela cheia).
 Outros comandos:
 
 ```bash
-npm test        # testes unitários da lógica de letras
+npm test        # testes unitários (letras e referência bíblica)
 npm run lint    # ESLint
 npm run typecheck
 npm run build   # build de produção
@@ -57,6 +57,39 @@ npm start       # serve o build de produção
   mesa com detecção do grave do bumbo (40–150 Hz, Web Audio API) e
   sensibilidade ajustável.
 
+## Bíblia na tela (Fase 2)
+
+Na tela do operador, o painel **Bíblia na tela** projeta versículo por
+referência digitada — atalho **B** ou **Ctrl+K** foca a busca:
+
+- Aceita a referência como a pessoa fala, com ou sem acento, nome por
+  extenso ou abreviação dos 66 livros: `joao 3 16`, `João 3:16`, `sl 23`
+  (capítulo inteiro), `1co 13 4-7`, `gn 1 1-3`, `Jó 1 21`, `jd 5` (livro de
+  um capítulo: o número é o versículo). `jo` sem acento é João.
+- Prévia do trecho antes de projetar, botão **Projetar versículo**,
+  versículo anterior/próximo dentro do capítulo, trechos longos quebrados
+  em telas navegáveis (espaço/setas com a Bíblia no telão) e **Voltar ao
+  louvor** retomando a música de onde parou.
+- Histórico dos trechos projetados recentemente, salvo no navegador.
+- No telão: texto grande e legível, referência em destaque, versão e
+  crédito da licença discretos, no tema atual e com o fundo pulsando se
+  estiver ligado.
+
+O texto é o da **Bíblia Livre (BLIVRE)** — atualização em português do
+Brasil da tradução de 1819 de João Ferreira de Almeida — sob licença
+**Creative Commons Atribuição 3.0 Brasil** (uso inclusive comercial, desde
+que o crédito seja mostrado). Crédito: *Bíblia Livre (BLIVRE), Copyright ©
+Diego Santos, Mario Sérgio e Marco Teles. Licença Creative Commons
+Atribuição 3.0 Brasil.* Nenhuma tradução moderna protegida (NVI, ARA, ARC,
+NAA, NTLH, NVT etc.) é embutida ou baixada.
+
+Os dados ficam em `public/biblia/<codigo>.json` (um arquivo por livro,
+~3,8 MiB no total), gerados por `scripts/gerar-biblia.mjs` a partir dos
+arquivos-fonte oficiais do projeto Bíblia Livre
+(<https://github.com/blivre/BibliaLivre>, diretório `textos/f4/tr`) e
+carregados sob demanda — depois que um livro é aberto uma vez, ele fica em
+cache no navegador e a busca não depende de API externa no culto.
+
 Nesta fase os dados ficam salvos **no navegador** (localStorage), atrás de
 uma camada de repositório (`lib/repository.ts`) pronta para trocar por API +
 banco na Fase 3 sem mudar as telas.
@@ -73,10 +106,14 @@ components/
 lib/
   types.ts            Tipos do domínio
   lyrics.ts           Quebra da letra em frases/seções (lógica pura, testada)
+  bible.ts            Livros, parser de referência e busca do trecho (testado)
   themes.ts           Os 5 temas originais
   repository.ts       Persistência local (troca por API na Fase 3)
   projection.ts       Sincronização operador → projeção
   useBeat.ts          Batida demo e detecção do bumbo pelo microfone
+public/biblia/        Texto da Bíblia Livre, um JSON por livro (CC BY 3.0 BR)
+scripts/
+  gerar-biblia.mjs    Gera public/biblia/ dos arquivos-fonte oficiais
 tests/                Testes unitários (node:test via tsx)
 docs/plano-mvp.md     Plano completo do MVP
 ```
@@ -87,7 +124,9 @@ docs/plano-mvp.md     Plano completo do MVP
   batida demo/microfone, tela de emergência.
 - ✅ **Fase 1 — Núcleo do culto:** biblioteca, setlist, operador e projeção
   sincronizada (este código).
-- ⏳ **Fase 2 — Temas e Bíblia:** Bíblia na tela por referência digitada.
+- ✅ **Fase 2 — Bíblia na tela:** busca por referência digitada, projeção do
+  versículo com crédito da Bíblia Livre, navegação e histórico (aguardando
+  merge do PR da fase).
 - ⏳ **Fase 3 — Conta, nuvem e offline:** login, sincronização e funcionamento
   sem internet durante o culto.
 - ⏳ **Fase 4 — Piloto:** uso num culto real e coleta de feedback.
