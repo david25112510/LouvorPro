@@ -32,7 +32,7 @@ janela do telão (arraste para o projetor/TV e clique nela para tela cheia).
 Outros comandos:
 
 ```bash
-npm test        # testes unitários (letras e referência bíblica)
+npm test        # testes unitários (letras, referência bíblica, sincronização)
 npm run lint    # ESLint
 npm run typecheck
 npm run build   # build de produção
@@ -90,9 +90,47 @@ arquivos-fonte oficiais do projeto Bíblia Livre
 carregados sob demanda — depois que um livro é aberto uma vez, ele fica em
 cache no navegador e a busca não depende de API externa no culto.
 
-Nesta fase os dados ficam salvos **no navegador** (localStorage), atrás de
-uma camada de repositório (`lib/repository.ts`) pronta para trocar por API +
-banco na Fase 3 sem mudar as telas.
+## Conta, nuvem e offline (Fase 3)
+
+- **Modo local (sem conta):** tudo continua salvo no navegador
+  (localStorage), como nas fases anteriores. Sem banco configurado, o app
+  abre normalmente e só a conta fica indisponível.
+- **Com conta:** cadastro/login por e-mail e senha (bcrypt; sessão em
+  cookie httpOnly de 30 dias, token guardado no banco só como SHA-256).
+  Músicas, setlist e preferências sincronizam com a nuvem (PostgreSQL/Neon
+  via Prisma) e carregam em qualquer computador. No primeiro login com a
+  conta vazia, o app oferece **importar os dados locais**.
+- **Conflito:** estratégia simples e declarada — **última escrita vence**
+  sobre o estado inteiro (músicas + setlist + preferências), comparando o
+  horário da última alteração. Um operador por vez, sem mescla item a item.
+- **Offline (PWA):** depois do primeiro carregamento, o app abre sem
+  internet (service worker + manifest; livros da Bíblia já abertos ficam em
+  cache). Alterações feitas offline entram numa **fila** e sobem sozinhas
+  ao reconectar. O painel no topo mostra online/offline e o estado da
+  sincronização.
+- **Isolamento:** toda consulta da API carrega o usuário da sessão; uma
+  conta nunca acessa dados de outra.
+- Sem confirmação de e-mail nem recuperação de senha nesta etapa.
+
+### Ligando a nuvem (Neon + Vercel)
+
+1. Crie um banco PostgreSQL no [Neon](https://neon.tech) (plano gratuito
+   serve) e copie as duas connection strings: com **pooler** e **direta**.
+2. Copie `.env.example` para `.env` e preencha `DATABASE_URL` (pooler),
+   `DIRECT_URL` (direta) e `SESSION_SECRET` (`openssl rand -hex 32`).
+3. Rode as migrations e suba o app:
+
+   ```bash
+   npm install
+   npm run db:migrate   # prisma migrate deploy
+   npm run dev
+   ```
+
+4. Na Vercel: importe o repositório, cadastre as três variáveis em
+   Settings → Environment Variables (Production) e faça o deploy. O build
+   já roda `prisma generate`. Para aplicar migrations em produção, rode
+   `npm run db:migrate` localmente apontando o `.env` para o banco de
+   produção (ou adicione ao comando de build da Vercel).
 
 ## Estrutura de pastas
 
@@ -100,18 +138,26 @@ banco na Fase 3 sem mudar as telas.
 app/                  Rotas (App Router)
   page.tsx            Tela principal (operador/biblioteca/setlist)
   projecao/page.tsx   Janela do telão
+  api/                Conta e dados na nuvem (auth, state, songs, setlist, settings)
 components/
   LouvorApp.tsx       Operador, biblioteca e setlist
+  AccountPanel.tsx    Conta, sincronização e indicador online/offline
   Stage.tsx           A tela que a igreja vê (letra animada + fundo pulsante)
+  ServiceWorker.tsx   Registro do PWA (offline)
 lib/
   types.ts            Tipos do domínio
   lyrics.ts           Quebra da letra em frases/seções (lógica pura, testada)
   bible.ts            Livros, parser de referência e busca do trecho (testado)
+  sync.ts             Conflito/fila offline/isolamento (lógica pura, testada)
   themes.ts           Os 5 temas originais
-  repository.ts       Persistência local (troca por API na Fase 3)
+  repository.ts       Persistência local + snapshot/fila offline
   projection.ts       Sincronização operador → projeção
   useBeat.ts          Batida demo e detecção do bumbo pelo microfone
+  server/             Banco (Prisma), autenticação, dados isolados por usuário
+prisma/               Schema e migrations (PostgreSQL/Neon)
 public/biblia/        Texto da Bíblia Livre, um JSON por livro (CC BY 3.0 BR)
+public/sw.js          Service worker do PWA
+public/manifest.webmanifest
 scripts/
   gerar-biblia.mjs    Gera public/biblia/ dos arquivos-fonte oficiais
 tests/                Testes unitários (node:test via tsx)
@@ -125,10 +171,11 @@ docs/plano-mvp.md     Plano completo do MVP
 - ✅ **Fase 1 — Núcleo do culto:** biblioteca, setlist, operador e projeção
   sincronizada (este código).
 - ✅ **Fase 2 — Bíblia na tela:** busca por referência digitada, projeção do
-  versículo com crédito da Bíblia Livre, navegação e histórico (aguardando
-  merge do PR da fase).
-- ⏳ **Fase 3 — Conta, nuvem e offline:** login, sincronização e funcionamento
-  sem internet durante o culto.
+  versículo com crédito da Bíblia Livre, navegação e histórico.
+- ✅ **Fase 3 — Conta, nuvem e offline:** cadastro/login, sincronização com
+  PostgreSQL/Neon (última escrita vence), importação dos dados locais, PWA
+  offline com fila de alterações (aguardando merge do PR da fase e o banco
+  configurado para ligar a nuvem).
 - ⏳ **Fase 4 — Piloto:** uso num culto real e coleta de feedback.
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
@@ -141,8 +188,8 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 - **Do zero, sem fork:** alternativas open source (FreeShow, OpenLP, Quelea)
   foram estudadas; o FreeShow é GPL, e um fork obrigaria abrir o código do
   produto inteiro. Temas e artes são 100% originais.
-- **Stack:** Next.js + React + TypeScript + Tailwind — a mesma do FinanceOps.
-  Banco (PostgreSQL/Neon + Prisma) entra na Fase 3, com conta e nuvem.
+- **Stack:** Next.js + React + TypeScript + Tailwind + PostgreSQL/Neon +
+  Prisma — a mesma do FinanceOps.
 
 ## Como contribuir
 

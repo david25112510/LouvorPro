@@ -1,13 +1,13 @@
 import { newId, parseLyrics } from "./lyrics";
+import type { SyncSnapshot } from "./sync";
 import type { Settings, Song } from "./types";
 
 /**
- * Camada de persistência do LouvorPro.
+ * Camada de persistência local do LouvorPro (localStorage).
  *
- * Nesta fase (Fase 1) tudo fica no navegador (localStorage): músicas,
- * setlist e configurações. A Fase 3 troca esta implementação por API +
- * banco na nuvem sem mudar as telas — por isso as telas só falam com
- * estas funções, nunca com o localStorage direto.
+ * Fase 3: o navegador continua sendo a fonte imediata (o culto não pode
+ * depender da internet); logado, o snapshot local sincroniza com a nuvem
+ * via /api/state — ver lib/sync.ts e components/AccountPanel.tsx.
  */
 
 const KEYS = {
@@ -104,4 +104,51 @@ export function loadBibleHistory(): string[] {
 
 export function saveBibleHistory(history: string[]): void {
   write(KEYS.bibleHistory, history.slice(0, 12));
+}
+
+// ---- Fase 3: snapshot local, fila offline e marca de sincronização ----
+
+
+const SYNC_KEYS = {
+  updatedAt: "louvorpro.updated-at.v1",
+  queue: "louvorpro.offline-queue.v1",
+} as const;
+
+export function loadLocalUpdatedAt(): string {
+  return read<string>(SYNC_KEYS.updatedAt) ?? new Date(0).toISOString();
+}
+
+export function saveLocalUpdatedAt(updatedAt: string): void {
+  write(SYNC_KEYS.updatedAt, updatedAt);
+}
+
+export function loadLocalSnapshot(): SyncSnapshot {
+  return {
+    songs: loadSongs(),
+    setlist: loadSetlist(),
+    settings: loadSettings(),
+    updatedAt: loadLocalUpdatedAt(),
+  };
+}
+
+export function saveLocalSnapshot(snapshot: SyncSnapshot): void {
+  saveSongs(snapshot.songs);
+  saveSetlist(snapshot.setlist);
+  saveSettings(snapshot.settings);
+  saveLocalUpdatedAt(snapshot.updatedAt);
+}
+
+export function loadOfflineQueue(): SyncSnapshot | null {
+  return read<SyncSnapshot>(SYNC_KEYS.queue);
+}
+
+export function saveOfflineQueue(snapshot: SyncSnapshot | null): void {
+  if (snapshot) write(SYNC_KEYS.queue, snapshot);
+  else {
+    try {
+      window.localStorage.removeItem(SYNC_KEYS.queue);
+    } catch {
+      // Sem armazenamento: a fila vive só em memória nesta sessão.
+    }
+  }
 }

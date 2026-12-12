@@ -103,8 +103,13 @@ Estimativas assumindo desenvolvimento com Muse programando junto, em sessões cu
   tolerante (`joao 3 16`, `sl 23`, `1co 13 4-7`), navegação de
   versículos/telas e histórico recente.
 
-### Fase 3 — Conta, nuvem e offline (2–3 sessões)
+### Fase 3 — Conta, nuvem e offline (2–3 sessões) — implementada, aguardando merge
 - Login, salvar músicas/setlists na nuvem, PWA com cache offline.
+- Entregue: cadastro/login (bcrypt + sessão httpOnly), Prisma/PostgreSQL
+  com isolamento por usuário, sincronização "última escrita vence",
+  importação dos dados locais no primeiro login, PWA offline com fila de
+  alterações. Falta o David criar o banco Neon e configurar as variáveis
+  para ligar a nuvem (passo a passo no README).
 - **Critério:** desligar o Wi-Fi no meio do teste e o culto continuar.
 
 ### Fase 4 — Piloto na igreja (1 culto real)
