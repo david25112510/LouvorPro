@@ -1,6 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import { Archivo } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import "./globals.css";
+
+// Fonte do telão embutida no build (next/font): nenhum CDN em tempo de
+// culto, funciona offline depois de carregada.
+const archivo = Archivo({
+  subsets: ["latin"],
+  weight: ["500", "600", "700", "800", "900"],
+  variable: "--font-archivo",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "LouvorPro — Projeção de louvor",
@@ -18,7 +28,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="pt-BR">
+    <html lang="pt-BR" className={archivo.variable}>
       <body>
         <ServiceWorker />
         {children}

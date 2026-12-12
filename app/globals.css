@@ -10,3 +10,173 @@ body {
     Roboto,
     sans-serif;
 }
+
+/* ---------- Telão (redesign aprovado em 12/12/2026) ----------
+   Camadas leves (transform/opacity) sobre o fundo do tema.
+   O pulso da batida chega pela variável --pulse (0–1), escrita
+   direto no DOM pelo Stage a cada frame, sem re-renderizar. */
+
+.stage-font {
+  font-family:
+    var(--font-archivo),
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    sans-serif;
+}
+
+.stage-mist {
+  position: absolute;
+  inset: -25% -15%;
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: calc(0.75 + var(--pulse, 0) * 0.45);
+}
+
+.stage-mist-a {
+  animation: stage-drift-a 46s ease-in-out infinite alternate;
+}
+
+.stage-mist-b {
+  animation: stage-drift-b 64s ease-in-out infinite alternate;
+}
+
+@keyframes stage-drift-a {
+  from {
+    transform: translate3d(-4%, -2%, 0) scale(1.05);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.14);
+  }
+}
+
+@keyframes stage-drift-b {
+  from {
+    transform: translate3d(5%, 2%, 0) scale(1.12);
+  }
+  to {
+    transform: translate3d(-5%, -3%, 0) scale(1.04);
+  }
+}
+
+.stage-beam {
+  position: absolute;
+  top: -12%;
+  height: 85%;
+  width: 16%;
+  pointer-events: none;
+  transform-origin: 50% 0;
+  clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
+  will-change: transform, opacity;
+  opacity: calc(0.55 + var(--pulse, 0) * 0.7);
+}
+
+.stage-beam-1 {
+  left: 14%;
+  animation: stage-sway 11s ease-in-out infinite alternate;
+}
+
+.stage-beam-2 {
+  left: 42%;
+  animation: stage-sway 14s ease-in-out infinite alternate-reverse;
+}
+
+.stage-beam-3 {
+  left: 70%;
+  animation: stage-sway 12.5s ease-in-out infinite alternate;
+}
+
+@keyframes stage-sway {
+  from {
+    transform: rotate(-5deg);
+  }
+  to {
+    transform: rotate(5deg);
+  }
+}
+
+.stage-halo {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  border-radius: 9999px;
+  pointer-events: none;
+  will-change: transform, opacity;
+  opacity: calc(0.5 + var(--pulse, 0) * 0.6);
+  animation: stage-breathe 9s ease-in-out infinite alternate;
+}
+
+@keyframes stage-breathe {
+  from {
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+  to {
+    transform: translate(-50%, -50%) scale(1.04);
+  }
+}
+
+.stage-floor {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26%;
+  pointer-events: none;
+  opacity: calc(0.7 + var(--pulse, 0) * 0.5);
+}
+
+.stage-grain {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.07;
+  mix-blend-mode: overlay;
+}
+
+.stage-phrase-in {
+  animation: stage-phrase-in 0.5s ease both;
+}
+
+@keyframes stage-phrase-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.bible-fade {
+  animation: bible-fade 0.45s ease both;
+}
+
+@keyframes bible-fade {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Emergência: tela calma e escura, camadas quase apagadas. */
+.stage-emergency .stage-mist,
+.stage-emergency .stage-beam,
+.stage-emergency .stage-halo,
+.stage-emergency .stage-floor {
+  opacity: 0.12;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-mist,
+  .stage-beam,
+  .stage-halo,
+  .stage-phrase-in,
+  .bible-fade {
+    animation: none;
+  }
+}

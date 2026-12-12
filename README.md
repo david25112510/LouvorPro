@@ -57,6 +57,25 @@ npm start       # serve o build de produção
   mesa com detecção do grave do bumbo (40–150 Hz, Web Audio API) e
   sensibilidade ajustável.
 
+## Visual do telão (redesign aprovado em 12/12/2026)
+
+O telão ganhou profundidade de conferência, mantendo toda a funcionalidade:
+cada tema tem duas matizes, duas camadas de névoa luminosa derivando, três
+feixes de luz balançando do topo, anéis de halo atrás da letra, partículas
+de poeira luminosa subindo (canvas leve, algumas douradas), brilho no chão,
+grão cinematográfico e vinheta. A tipografia é **Archivo** pesada e grande
+(embutida no build via `next/font`, sem CDN em tempo de culto), com a
+palavra atual em dourado luminoso e entrada refinada (subida + desfoque +
+escala + leve giro 3D); a "Próxima" vem com filetes dourados e a troca de
+frase é suave. O pulso da batida tem ataque instantâneo e decaimento suave,
+mexendo em brilho, escala, névoa, feixes e partículas, com acento maior no
+tempo 1. Na projeção nesta tela, o botão de sair esmaece sozinho após
+alguns segundos e volta ao mover o mouse ou tocar; a janela de projeção
+segue sem controles. O visual vale também para a prévia do operador
+(reduzido) e para a tela de versículo. Animações leves
+(transform/opacity/canvas com partículas limitadas) e respeito a
+`prefers-reduced-motion`.
+
 ## Bíblia na tela (Fase 2)
 
 Na tela do operador, o painel **Bíblia na tela** projeta versículo por
