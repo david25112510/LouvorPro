@@ -1,39 +1,48 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { themeAt } from "@/lib/themes";
+import { themeAt, type Theme } from "@/lib/themes";
 import type { ProjectionState } from "@/lib/types";
 
 interface StageProps {
   state: ProjectionState;
   /** Força do último pulso (0–1); muda a cada batida detectada. */
   pulse: { strength: number; seq: number };
-  /** Prévia menor na tela do operador (fonte reduzida). */
+  /** Prévia menor na tela do operador (fonte e efeitos reduzidos). */
   compact?: boolean;
 }
 
 /**
- * A tela que a igreja vê: fundo do tema pulsando na batida e a frase
- * animada palavra por palavra, com a palavra atual destacada.
+ * A tela que a igreja vê — redesign aprovado pelo David em 12/12/2026:
+ * fundo do tema com profundidade (névoa luminosa, feixes de luz, halo,
+ * partículas subindo, brilho no chão, grão e vinheta), letra Archivo
+ * animada palavra por palavra com a atual em dourado luminoso e o fundo
+ * pulsando musicalmente na batida.
  */
 export function Stage({ state, pulse, compact = false }: StageProps) {
   const theme = themeAt(state.themeIndex);
+  const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const pulseValue = useRef(0);
 
-  // Pulso com decaimento suave, direto no DOM para não re-renderizar.
+  // Ataque instantâneo: o pulso novo assume na hora.
   useEffect(() => {
     pulseValue.current = Math.min(1, Math.max(pulseValue.current, pulse.strength));
   }, [pulse]);
 
+  // Decaimento suave direto no DOM (variável --pulse + escala/brilho do
+  // fundo), sem re-renderizar a cada frame.
   useEffect(() => {
     let frame = 0;
     const animate = () => {
       pulseValue.current *= 0.9;
       const value = pulseValue.current;
+      if (rootRef.current) {
+        rootRef.current.style.setProperty("--pulse", value.toFixed(3));
+      }
       if (bgRef.current) {
         bgRef.current.style.transform = `scale(${1 + value * 0.045})`;
-        bgRef.current.style.filter = `brightness(${1 + value * 0.55}) saturate(${1 + value * 0.4})`;
+        bgRef.current.style.filter = `brightness(${1 + value * 0.5}) saturate(${1 + value * 0.4})`;
       }
       frame = window.requestAnimationFrame(animate);
     };
@@ -61,17 +70,90 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
   }, [state.phraseKey, state.wordMs, state.emergency]);
 
   return (
-    <div className="relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-white">
+    <div
+      ref={rootRef}
+      className={`stage-font relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-white ${
+        state.emergency ? "stage-emergency" : ""
+      }`}
+    >
       <div
         ref={bgRef}
         className="absolute -inset-[10%] will-change-transform"
-        style={{ background: theme.background }}
+        style={{
+          background: theme.background,
+          filter: state.emergency ? "brightness(.45) saturate(.6)" : undefined,
+        }}
       />
+      {/* Névoa luminosa derivando (duas camadas) */}
+      <div
+        className="stage-mist stage-mist-a"
+        style={{
+          background: `radial-gradient(ellipse at 30% 35%, ${theme.mist} 0%, transparent 55%), radial-gradient(ellipse at 75% 65%, ${theme.mist} 0%, transparent 50%)`,
+          filter: "blur(30px)",
+        }}
+      />
+      <div
+        className="stage-mist stage-mist-b"
+        style={{
+          background: `radial-gradient(ellipse at 65% 25%, ${theme.mist} 0%, transparent 52%), radial-gradient(ellipse at 20% 80%, ${theme.mist} 0%, transparent 48%)`,
+          filter: "blur(44px)",
+        }}
+      />
+      {/* Feixes de luz balançando do topo */}
+      {[1, 2, 3].map((beam) => (
+        <div
+          key={beam}
+          className={`stage-beam stage-beam-${beam}`}
+          style={{
+            background: `linear-gradient(to bottom, ${theme.beam}, transparent 78%)`,
+            filter: "blur(6px)",
+          }}
+        />
+      ))}
+      {/* Anéis de halo atrás da letra */}
+      <div
+        className="stage-halo"
+        style={{
+          width: "72vmin",
+          height: "72vmin",
+          border: `1px solid ${theme.halo}`,
+          boxShadow: `0 0 90px ${theme.halo} inset, 0 0 70px ${theme.halo}`,
+        }}
+      />
+      <div
+        className="stage-halo"
+        style={{
+          width: "52vmin",
+          height: "52vmin",
+          border: `1px solid ${theme.halo}`,
+          animationDelay: "-4.5s",
+        }}
+      />
+      {/* Brilho no chão */}
+      <div
+        className="stage-floor"
+        style={{
+          background: `radial-gradient(ellipse at 50% 115%, ${theme.floor} 0%, transparent 65%)`,
+        }}
+      />
+      {/* Poeira luminosa subindo */}
+      {!state.emergency && (
+        <Particles theme={theme} pulseValue={pulseValue} compact={compact} />
+      )}
+      {/* Grão cinematográfico */}
+      <div
+        className="stage-grain"
+        style={{
+          backgroundImage:
+            "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")",
+        }}
+      />
+      {/* Vinheta */}
       <div
         className="pointer-events-none absolute inset-0"
         style={{
           background:
-            "radial-gradient(ellipse at center, transparent 45%, rgba(0,0,0,.55) 100%)",
+            "radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.62) 100%)",
         }}
       />
       <div className="relative z-10 max-w-6xl px-[6vw] text-center">
@@ -82,14 +164,14 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
         ) : state.bible ? (
           <BibleStage bible={state.bible} compact={compact} highlight={theme.highlight} />
         ) : (
-          <>
+          <div key={state.phraseKey} className="stage-phrase-in">
             <p
               className={
                 compact
                   ? "text-2xl leading-tight font-extrabold tracking-wide uppercase"
-                  : "text-[clamp(34px,6.2vw,84px)] leading-[1.18] font-extrabold tracking-wide uppercase"
+                  : "text-[clamp(36px,6.4vw,88px)] leading-[1.16] font-black tracking-wide uppercase"
               }
-              style={{ textShadow: "0 4px 30px rgba(0,0,0,.6)" }}
+              style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)", perspective: "600px" }}
             >
               {words.map((word, index) => {
                 const on = index < revealed;
@@ -97,12 +179,17 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
                 return (
                   <span
                     key={`${state.phraseKey}-${index}`}
-                    className="mx-[0.14em] inline-block transition-all duration-300"
+                    className="mx-[0.14em] inline-block transition-all duration-300 ease-out"
                     style={{
-                      opacity: on ? 1 : 0.14,
-                      transform: on ? "translateY(0) scale(1)" : "translateY(14px) scale(.97)",
-                      filter: on ? "blur(0)" : "blur(2px)",
+                      opacity: on ? 1 : 0.13,
+                      transform: on
+                        ? "translateY(0) scale(1) rotateX(0deg)"
+                        : "translateY(16px) scale(.96) rotateX(38deg)",
+                      filter: on ? "blur(0)" : "blur(3px)",
                       color: now ? theme.highlight : "#ffffff",
+                      textShadow: now
+                        ? `0 0 26px ${theme.highlight}, 0 4px 34px rgba(0,0,0,.65)`
+                        : undefined,
                     }}
                   >
                     {word}
@@ -111,16 +198,31 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
               })}
             </p>
             {state.nextPhrase && (
-              <div className={compact ? "mt-4" : "mt-[4vh]"}>
+              <div className={compact ? "mt-4" : "mt-[4.5vh]"}>
+                <div className="mb-2 flex items-center justify-center gap-3" aria-hidden>
+                  <span
+                    className="h-px w-10 sm:w-16"
+                    style={{
+                      background: `linear-gradient(to right, transparent, ${theme.highlight})`,
+                    }}
+                  />
+                  <span
+                    className={`font-bold tracking-[0.34em] uppercase ${
+                      compact ? "text-[10px]" : "text-[clamp(11px,1.4vw,18px)]"
+                    }`}
+                    style={{ color: theme.highlight }}
+                  >
+                    Próxima
+                  </span>
+                  <span
+                    className="h-px w-10 sm:w-16"
+                    style={{
+                      background: `linear-gradient(to left, transparent, ${theme.highlight})`,
+                    }}
+                  />
+                </div>
                 <span
-                  className={`block font-semibold tracking-[0.3em] text-white/30 uppercase ${
-                    compact ? "text-[10px]" : "text-[clamp(11px,1.4vw,18px)]"
-                  }`}
-                >
-                  Próxima
-                </span>
-                <span
-                  className={`font-semibold tracking-[0.14em] text-white/45 uppercase ${
+                  className={`font-semibold tracking-[0.14em] text-white/50 uppercase ${
                     compact ? "text-xs" : "text-[clamp(15px,2vw,26px)]"
                   }`}
                 >
@@ -128,16 +230,120 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
                 </span>
               </div>
             )}
-          </>
+          </div>
         )}
       </div>
     </div>
   );
 }
 
+interface Particle {
+  x: number;
+  y: number;
+  radius: number;
+  speed: number;
+  sway: number;
+  phase: number;
+  gold: boolean;
+  alpha: number;
+}
+
 /**
- * Versículo no telão: texto grande e legível (sem animação palavra por
- * palavra), referência em destaque, versão e crédito da licença discretos.
+ * Poeira luminosa subindo em canvas leve: quantidade limitada pela área
+ * (menos na prévia do operador), algumas partículas douradas, brilho e
+ * velocidade acompanhando o pulso da batida. Respeita
+ * prefers-reduced-motion (não desenha nada).
+ */
+function Particles({
+  theme,
+  pulseValue,
+  compact,
+}: {
+  theme: Theme;
+  pulseValue: React.RefObject<number>;
+  compact: boolean;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const themeRef = useRef(theme);
+  useEffect(() => {
+    themeRef.current = theme;
+  }, [theme]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const context = canvas.getContext("2d");
+    if (!context) return;
+
+    let frame = 0;
+    let particles: Particle[] = [];
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+      const area = rect.width * rect.height;
+      const count = compact
+        ? Math.min(36, Math.floor(area / 26000))
+        : Math.min(90, Math.floor(area / 22000));
+      particles = Array.from({ length: count }, () => spawn(canvas, true));
+    };
+    const spawn = (target: HTMLCanvasElement, anywhere = false): Particle => ({
+      x: Math.random() * target.width,
+      y: anywhere ? Math.random() * target.height : target.height + 6,
+      radius: 0.8 + Math.random() * 2.1,
+      speed: 0.12 + Math.random() * 0.4,
+      sway: 6 + Math.random() * 18,
+      phase: Math.random() * Math.PI * 2,
+      gold: Math.random() < 0.3,
+      alpha: 0.25 + Math.random() * 0.55,
+    });
+
+    resize();
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+
+    const tick = (time: number) => {
+      const pulse = pulseValue.current ?? 0;
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      for (let i = 0; i < particles.length; i += 1) {
+        const particle = particles[i];
+        particle.y -= particle.speed * (1 + pulse * 1.6);
+        if (particle.y < -8) particles[i] = spawn(canvas);
+        const x =
+          particle.x + Math.sin(time / 1600 + particle.phase) * particle.sway * 0.14;
+        const twinkle = 0.75 + 0.25 * Math.sin(time / 700 + particle.phase * 3);
+        const alpha = particle.alpha * twinkle * (0.65 + pulse * 0.7);
+        context.beginPath();
+        context.arc(x, particle.y, particle.radius * (1 + pulse * 0.35), 0, Math.PI * 2);
+        context.fillStyle = particle.gold
+          ? `rgba(253,224,171,${alpha.toFixed(3)})`
+          : `rgba(${themeRef.current.particle},${alpha.toFixed(3)})`;
+        context.fill();
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      observer.disconnect();
+    };
+  }, [compact, pulseValue]);
+
+  return (
+    <canvas
+      ref={canvasRef}
+      className="pointer-events-none absolute inset-0 h-full w-full"
+      aria-hidden
+    />
+  );
+}
+
+/**
+ * Versículo no telão: mesmo fundo/temas do louvor, texto grande e legível
+ * (sem animação palavra por palavra), referência em destaque, versão e
+ * crédito da licença discretos.
  */
 function BibleStage({
   bible,
@@ -164,7 +370,7 @@ function BibleStage({
     <div key={`${bible.label}-${bible.pageIndex}`} className="bible-fade">
       <p
         className={`${fontSize} leading-snug font-bold`}
-        style={{ textShadow: "0 4px 30px rgba(0,0,0,.6)" }}
+        style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)" }}
       >
         {page.map((verse) => (
           <span key={verse.number}>
@@ -178,11 +384,31 @@ function BibleStage({
           </span>
         ))}
       </p>
+      <div
+        className={`flex items-center justify-center gap-3 ${compact ? "mt-3" : "mt-[4vh]"}`}
+        aria-hidden
+      >
+        <span
+          className="h-px w-10 sm:w-16"
+          style={{ background: `linear-gradient(to right, transparent, ${highlight})` }}
+        />
+        <span
+          className="h-1.5 w-1.5 rotate-45"
+          style={{ background: highlight }}
+        />
+        <span
+          className="h-px w-10 sm:w-16"
+          style={{ background: `linear-gradient(to left, transparent, ${highlight})` }}
+        />
+      </div>
       <p
-        className={`font-extrabold tracking-wide uppercase ${
-          compact ? "mt-3 text-sm" : "mt-[4vh] text-[clamp(18px,2.6vw,34px)]"
+        className={`font-black tracking-wide uppercase ${
+          compact ? "mt-2 text-sm" : "mt-3 text-[clamp(18px,2.6vw,34px)]"
         }`}
-        style={{ color: highlight, textShadow: "0 2px 18px rgba(0,0,0,.6)" }}
+        style={{
+          color: highlight,
+          textShadow: `0 0 24px ${highlight}, 0 2px 18px rgba(0,0,0,.6)`,
+        }}
       >
         {bible.label}
         {bible.pages.length > 1 && (
@@ -201,13 +427,6 @@ function BibleStage({
       >
         {bible.credit}
       </p>
-      <style>{`
-        .bible-fade { animation: bible-fade .45s ease both; }
-        @keyframes bible-fade {
-          from { opacity: 0; transform: translateY(12px); }
-          to { opacity: 1; transform: translateY(0); }
-        }
-      `}</style>
     </div>
   );
 }

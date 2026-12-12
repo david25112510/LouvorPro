@@ -112,6 +112,16 @@ Estimativas assumindo desenvolvimento com Muse programando junto, em sessões cu
   para ligar a nuvem (passo a passo no README).
 - **Critério:** desligar o Wi-Fi no meio do teste e o culto continuar.
 
+### Design do telão — aprovado e portado, aguardando merge
+- Redesign aprovado pelo David no protótipo em 12/12/2026 ("Bom") e portado
+  para o projeto após a Fase 3: 5 temas com profundidade (névoa luminosa,
+  feixes de luz, halo, partículas douradas subindo, brilho no chão, grão
+  cinematográfico, vinheta), tipografia Archivo pesada embutida via
+  `next/font`, palavra atual em dourado luminoso, "Próxima" com filetes
+  dourados, pulso musical com acento no tempo 1 e controles que esmaecem
+  sozinhos na projeção nesta tela. Vale para janela de projeção, prévia do
+  operador e tela de versículo, sem mudar funcionalidade.
+
 ### Fase 4 — Piloto na igreja (1 culto real)
 - Usar num culto de verdade com o voluntário operando, David na bateria.
 - Coletar: o voluntário operou sem treinamento? A letra acompanhou? O fundo reagiu bem com o som real da sala? Legibilidade do fundo da igreja?

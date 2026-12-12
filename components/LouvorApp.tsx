@@ -59,6 +59,32 @@ export function LouvorApp() {
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [emergency, setEmergency] = useState(false);
   const [inPageProjection, setInPageProjection] = useState(false);
+  // Controles da projeção nesta tela esmaecem sozinhos e voltam ao
+  // mover o mouse ou tocar (redesign do telão aprovado em 12/12/2026).
+  const [projectionControlsVisible, setProjectionControlsVisible] = useState(true);
+  const projectionControlsTimer = useRef<number | null>(null);
+  const wakeProjectionControls = useCallback(() => {
+    setProjectionControlsVisible(true);
+    if (projectionControlsTimer.current) {
+      window.clearTimeout(projectionControlsTimer.current);
+    }
+    projectionControlsTimer.current = window.setTimeout(
+      () => setProjectionControlsVisible(false),
+      3000,
+    );
+  }, []);
+  useEffect(() => {
+    if (!inPageProjection) return;
+    projectionControlsTimer.current = window.setTimeout(
+      () => setProjectionControlsVisible(false),
+      3000,
+    );
+    return () => {
+      if (projectionControlsTimer.current) {
+        window.clearTimeout(projectionControlsTimer.current);
+      }
+    };
+  }, [inPageProjection]);
   const [pulse, setPulse] = useState({ strength: 0, seq: 0 });
   const [beatFlash, setBeatFlash] = useState(false);
   // Bíblia (Fase 2): trecho encontrado, tela atual e se está no telão.
@@ -455,11 +481,17 @@ export function LouvorApp() {
 
   if (inPageProjection) {
     return (
-      <div className="fixed inset-0">
+      <div
+        className={`fixed inset-0 ${projectionControlsVisible ? "" : "cursor-none"}`}
+        onMouseMove={wakeProjectionControls}
+        onTouchStart={wakeProjectionControls}
+      >
         <Stage state={projectionState} pulse={pulse} />
         <button
           type="button"
-          className="absolute right-4 bottom-4 z-20 rounded-full bg-black/50 px-4 py-2 text-sm font-semibold text-white/80"
+          className={`absolute right-4 bottom-4 z-20 rounded-full bg-black/50 px-4 py-2 text-sm font-semibold text-white/80 backdrop-blur transition-opacity duration-500 ${
+            projectionControlsVisible ? "opacity-100" : "pointer-events-none opacity-0"
+          }`}
           onClick={() => setInPageProjection(false)}
         >
           Sair da projeção
@@ -533,7 +565,10 @@ export function LouvorApp() {
               <button
                 type="button"
                 className={btn}
-                onClick={() => setInPageProjection(true)}
+                onClick={() => {
+                  setProjectionControlsVisible(true);
+                  setInPageProjection(true);
+                }}
               >
                 Projetar nesta tela
               </button>
