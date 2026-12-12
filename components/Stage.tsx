@@ -79,6 +79,8 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
           <div className={compact ? "text-4xl" : "text-7xl"} aria-label="Tela de emergência">
             🙏
           </div>
+        ) : state.bible ? (
+          <BibleStage bible={state.bible} compact={compact} highlight={theme.highlight} />
         ) : (
           <>
             <p
@@ -129,6 +131,83 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
           </>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Versículo no telão: texto grande e legível (sem animação palavra por
+ * palavra), referência em destaque, versão e crédito da licença discretos.
+ */
+function BibleStage({
+  bible,
+  compact,
+  highlight,
+}: {
+  bible: NonNullable<ProjectionState["bible"]>;
+  compact: boolean;
+  highlight: string;
+}) {
+  const page = bible.pages[bible.pageIndex] ?? [];
+  const chars = page.reduce((sum, verse) => sum + verse.text.length, 0);
+  const fontSize = compact
+    ? chars > 260
+      ? "text-base"
+      : "text-xl"
+    : chars > 320
+      ? "text-[clamp(22px,3.4vw,44px)]"
+      : chars > 180
+        ? "text-[clamp(26px,4.2vw,56px)]"
+        : "text-[clamp(30px,5vw,68px)]";
+
+  return (
+    <div key={`${bible.label}-${bible.pageIndex}`} className="bible-fade">
+      <p
+        className={`${fontSize} leading-snug font-bold`}
+        style={{ textShadow: "0 4px 30px rgba(0,0,0,.6)" }}
+      >
+        {page.map((verse) => (
+          <span key={verse.number}>
+            <sup
+              className="mr-1 align-super text-[0.45em] font-extrabold"
+              style={{ color: highlight }}
+            >
+              {verse.number}
+            </sup>
+            {verse.text}{" "}
+          </span>
+        ))}
+      </p>
+      <p
+        className={`font-extrabold tracking-wide uppercase ${
+          compact ? "mt-3 text-sm" : "mt-[4vh] text-[clamp(18px,2.6vw,34px)]"
+        }`}
+        style={{ color: highlight, textShadow: "0 2px 18px rgba(0,0,0,.6)" }}
+      >
+        {bible.label}
+        {bible.pages.length > 1 && (
+          <span className="ml-3 font-semibold text-white/50 normal-case">
+            ({bible.pageIndex + 1}/{bible.pages.length})
+          </span>
+        )}
+      </p>
+      <p
+        className={`text-white/45 ${compact ? "mt-1 text-[10px]" : "mt-2 text-[clamp(11px,1.3vw,16px)]"}`}
+      >
+        {bible.version}
+      </p>
+      <p
+        className={`text-white/30 ${compact ? "mt-0.5 text-[8px]" : "mt-1 text-[clamp(9px,1vw,13px)]"}`}
+      >
+        {bible.credit}
+      </p>
+      <style>{`
+        .bible-fade { animation: bible-fade .45s ease both; }
+        @keyframes bible-fade {
+          from { opacity: 0; transform: translateY(12px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
     </div>
   );
 }

@@ -97,6 +97,11 @@ Estimativas assumindo desenvolvimento com Muse programando junto, em sessões cu
 - 5 temas originais, troca instantânea, ajuste de velocidade da animação.
 - Bíblia por referência digitada.
 - **Critério:** pastor pede um versículo no meio e ele aparece em segundos.
+- **Estado (12/12/2026): implementada, aguardando merge.** Texto da Bíblia
+  Livre (BLIVRE, CC BY 3.0 Brasil, com crédito na tela), dados embutidos por
+  livro em `public/biblia/` gerados dos arquivos-fonte oficiais, busca
+  tolerante (`joao 3 16`, `sl 23`, `1co 13 4-7`), navegação de
+  versículos/telas e histórico recente.
 
 ### Fase 3 — Conta, nuvem e offline (2–3 sessões)
 - Login, salvar músicas/setlists na nuvem, PWA com cache offline.

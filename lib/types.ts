@@ -26,6 +26,19 @@ export interface Settings {
   pulseMode: PulseMode;
 }
 
+/** Trecho bíblico projetado (Fase 2), já quebrado em telas navegáveis. */
+export interface BibleProjection {
+  /** Referência em destaque, ex.: "João 3:16". */
+  label: string;
+  /** Versão exibida, ex.: "Bíblia Livre (BLIVRE)". */
+  version: string;
+  /** Crédito obrigatório da licença, discreto no rodapé da tela. */
+  credit: string;
+  /** Telas do trecho; cada tela é uma lista de versículos. */
+  pages: { number: number; text: string }[][];
+  pageIndex: number;
+}
+
 /** Estado enviado do operador para a janela de projeção. */
 export interface ProjectionState {
   phrase: string;
@@ -38,6 +51,8 @@ export interface ProjectionState {
   /** Muda a cada troca de frase para reiniciar a animação das palavras. */
   phraseKey: string;
   updatedAt: number;
+  /** Presente quando o telão mostra um versículo em vez da letra. */
+  bible?: BibleProjection;
 }
 
 export type ProjectionMessage =

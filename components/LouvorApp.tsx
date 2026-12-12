@@ -1,13 +1,24 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Stage } from "./Stage";
+import {
+  BIBLE_CREDIT,
+  BIBLE_VERSION_NAME,
+  fetchPassage,
+  paginateVerses,
+  parseReference,
+  type BiblePassage,
+  type BibleReference,
+} from "@/lib/bible";
 import { moveItem, newId, parseLyrics } from "@/lib/lyrics";
 import { publishProjection } from "@/lib/projection";
 import {
+  loadBibleHistory,
   loadSetlist,
   loadSettings,
   loadSongs,
+  saveBibleHistory,
   saveSetlist,
   saveSettings,
   saveSongs,
@@ -38,10 +49,19 @@ export function LouvorApp() {
   const [inPageProjection, setInPageProjection] = useState(false);
   const [pulse, setPulse] = useState({ strength: 0, seq: 0 });
   const [beatFlash, setBeatFlash] = useState(false);
+  // Bíblia (Fase 2): trecho encontrado, tela atual e se está no telão.
+  const [biblePassage, setBiblePassage] = useState<BiblePassage | null>(null);
+  const [biblePage, setBiblePage] = useState(0);
+  const [bibleProjecting, setBibleProjecting] = useState(false);
+  const [bibleHistory, setBibleHistory] = useState<string[]>(() =>
+    loadBibleHistory(),
+  );
+  const bibleInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => saveSongs(songs), [songs]);
   useEffect(() => saveSetlist(setlist), [setlist]);
   useEffect(() => saveSettings(settings), [settings]);
+  useEffect(() => saveBibleHistory(bibleHistory), [bibleHistory]);
 
   const queue = useMemo(() => {
     const byId = new Map(songs.map((song) => [song.id, song]));
@@ -66,6 +86,12 @@ export function LouvorApp() {
     return queue[songPos + 1]?.phrases[0]?.text ?? "";
   }, [currentSong, queue, safePhraseIndex]);
 
+  const biblePages = useMemo(
+    () => (biblePassage ? paginateVerses(biblePassage.verses) : []),
+    [biblePassage],
+  );
+  const safeBiblePage = Math.min(biblePage, Math.max(0, biblePages.length - 1));
+
   const projectionState: ProjectionState = useMemo(
     () => ({
       phrase: currentPhrase?.text ?? "",
@@ -77,8 +103,29 @@ export function LouvorApp() {
       emergency,
       phraseKey: `${currentSong?.id ?? "sem-musica"}-${safePhraseIndex}-${emergency ? "e" : "n"}`,
       updatedAt: 0,
+      bible:
+        bibleProjecting && biblePassage
+          ? {
+              label: biblePassage.label,
+              version: BIBLE_VERSION_NAME,
+              credit: BIBLE_CREDIT,
+              pages: biblePages,
+              pageIndex: safeBiblePage,
+            }
+          : undefined,
     }),
-    [currentPhrase, currentSong, emergency, nextPhraseText, safePhraseIndex, settings],
+    [
+      biblePages,
+      biblePassage,
+      bibleProjecting,
+      currentPhrase,
+      currentSong,
+      emergency,
+      nextPhraseText,
+      safeBiblePage,
+      safePhraseIndex,
+      settings,
+    ],
   );
 
   useEffect(() => {
@@ -137,8 +184,83 @@ export function LouvorApp() {
     }));
   }, []);
 
+  /** Busca a referência digitada; devolve a mensagem de erro, se houver. */
+  const searchBible = useCallback(
+    async (input: string): Promise<string | null> => {
+      const parsed = parseReference(input);
+      if (!parsed.ok) return parsed.error;
+      const result = await fetchPassage(parsed.reference);
+      if (!result.ok) return result.error;
+      setBiblePassage(result.passage);
+      setBiblePage(0);
+      return null;
+    },
+    [],
+  );
+
+  const projectBible = useCallback(() => {
+    if (!biblePassage) return;
+    setBibleProjecting(true);
+    setEmergency(false);
+    setBibleHistory((history) =>
+      [biblePassage.label, ...history.filter((item) => item !== biblePassage.label)].slice(0, 12),
+    );
+  }, [biblePassage]);
+
+  /** Anda um versículo para frente/trás dentro do capítulo, mantendo o tamanho do trecho. */
+  const shiftBibleVerse = useCallback(
+    async (delta: number): Promise<string | null> => {
+      if (!biblePassage) return null;
+      const ref: BibleReference = biblePassage.reference;
+      const start = (ref.verseStart ?? 1) + delta;
+      const size = biblePassage.verses.length;
+      if (start < 1) return "Já está no primeiro versículo do capítulo.";
+      if (start + size - 1 > biblePassage.chapterVerseCount) {
+        return "Já está no último versículo do capítulo.";
+      }
+      const result = await fetchPassage({
+        ...ref,
+        verseStart: start,
+        verseEnd: size > 1 ? start + size - 1 : undefined,
+      });
+      if (!result.ok) return result.error;
+      setBiblePassage(result.passage);
+      setBiblePage(0);
+      if (bibleProjecting) {
+        setBibleHistory((history) =>
+          [result.passage.label, ...history.filter((item) => item !== result.passage.label)].slice(0, 12),
+        );
+      }
+      return null;
+    },
+    [biblePassage, bibleProjecting],
+  );
+
+  /** Espaço/seta com a Bíblia no telão: próxima tela do trecho ou próximo versículo. */
+  const bibleNext = useCallback(() => {
+    if (safeBiblePage + 1 < biblePages.length) {
+      setBiblePage(safeBiblePage + 1);
+    } else {
+      void shiftBibleVerse(1);
+    }
+  }, [biblePages.length, safeBiblePage, shiftBibleVerse]);
+
+  const biblePrev = useCallback(() => {
+    if (safeBiblePage > 0) {
+      setBiblePage(safeBiblePage - 1);
+    } else {
+      void shiftBibleVerse(-1);
+    }
+  }, [safeBiblePage, shiftBibleVerse]);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setTab("operador");
+        window.setTimeout(() => bibleInputRef.current?.focus(), 0);
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (
         target &&
@@ -151,18 +273,23 @@ export function LouvorApp() {
       }
       if (event.code === "Space" || event.code === "ArrowRight") {
         event.preventDefault();
-        next();
+        if (bibleProjecting) bibleNext();
+        else next();
       } else if (event.code === "ArrowLeft") {
-        prev();
+        if (bibleProjecting) biblePrev();
+        else prev();
       } else if (event.key.toLowerCase() === "t") {
         cycleTheme();
       } else if (event.key.toLowerCase() === "e") {
         setEmergency((value) => !value);
+      } else if (event.key.toLowerCase() === "b") {
+        setTab("operador");
+        window.setTimeout(() => bibleInputRef.current?.focus(), 0);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [cycleTheme, next, prev]);
+  }, [bibleNext, biblePrev, bibleProjecting, cycleTheme, next, prev]);
 
   const openProjection = () => {
     publishProjection({ type: "state", state: projectionState });
@@ -246,7 +373,8 @@ export function LouvorApp() {
             </div>
             <p className="mt-3 text-sm text-white/50">
               Atalhos: <strong>espaço</strong> avança · <strong>←</strong> volta ·{" "}
-              <strong>T</strong> troca o tema · <strong>E</strong> tela de emergência.
+              <strong>T</strong> troca o tema · <strong>E</strong> tela de emergência ·{" "}
+              <strong>B</strong> busca na Bíblia.
               Arraste a janela de projeção para o projetor/TV e clique nela para tela
               cheia.
             </p>
@@ -365,6 +493,20 @@ export function LouvorApp() {
                 </>
               )}
             </div>
+
+            <BiblePanel
+              inputRef={bibleInputRef}
+              passage={biblePassage}
+              page={safeBiblePage}
+              pageCount={biblePages.length}
+              projecting={bibleProjecting}
+              history={bibleHistory}
+              onSearch={searchBible}
+              onProject={projectBible}
+              onBackToSong={() => setBibleProjecting(false)}
+              onShiftVerse={shiftBibleVerse}
+              onPage={setBiblePage}
+            />
           </div>
 
           <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
@@ -780,5 +922,178 @@ function SetlistEditor({
         </ul>
       </div>
     </section>
+  );
+}
+
+function BiblePanel({
+  inputRef,
+  passage,
+  page,
+  pageCount,
+  projecting,
+  history,
+  onSearch,
+  onProject,
+  onBackToSong,
+  onShiftVerse,
+  onPage,
+}: {
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  passage: BiblePassage | null;
+  page: number;
+  pageCount: number;
+  projecting: boolean;
+  history: string[];
+  onSearch: (input: string) => Promise<string | null>;
+  onProject: () => void;
+  onBackToSong: () => void;
+  onShiftVerse: (delta: number) => Promise<string | null>;
+  onPage: (page: number) => void;
+}) {
+  const [query, setQuery] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+
+  const run = async (action: () => Promise<string | null>) => {
+    setLoading(true);
+    try {
+      setError(await action());
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const search = (value: string) => {
+    if (!value.trim()) return;
+    void run(() => onSearch(value));
+  };
+
+  return (
+    <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-5">
+      <h2 className="mb-1 text-lg font-bold">Bíblia na tela</h2>
+      <p className="mb-4 text-sm text-white/50">
+        Digite a referência como falar: <em>joao 3 16</em>, <em>sl 23</em>,{" "}
+        <em>1co 13 4-7</em>. Atalho <strong>B</strong> ou <strong>Ctrl+K</strong>.
+        Texto da {BIBLE_VERSION_NAME}.
+      </p>
+      <form
+        className="flex gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          search(query);
+        }}
+      >
+        <input
+          ref={inputRef}
+          className={input}
+          placeholder="Ex.: João 3:16"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          aria-label="Referência bíblica"
+        />
+        <button type="submit" className={btn} disabled={loading || !query.trim()}>
+          {loading ? "Buscando…" : "Buscar"}
+        </button>
+      </form>
+      {error && <p className="mt-3 text-red-300">{error}</p>}
+
+      {passage && (
+        <div className="mt-4 rounded-xl bg-black/30 p-4">
+          <p className="font-bold text-amber-300">
+            {passage.label}
+            <span className="ml-2 text-sm font-semibold text-white/50">
+              {BIBLE_VERSION_NAME}
+              {pageCount > 1 ? ` · tela ${page + 1} de ${pageCount}` : ""}
+            </span>
+          </p>
+          <p className="mt-2 leading-relaxed text-white/90">
+            {passage.verses.map((verse) => (
+              <span key={verse.number}>
+                <sup className="mr-1 font-bold text-amber-400">{verse.number}</sup>
+                {verse.text}{" "}
+              </span>
+            ))}
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {projecting ? (
+              <button type="button" className={btnPrimary} onClick={onBackToSong}>
+                Voltar ao louvor
+              </button>
+            ) : (
+              <button type="button" className={btnPrimary} onClick={onProject}>
+                Projetar versículo
+              </button>
+            )}
+            <button
+              type="button"
+              className={btnSmall}
+              disabled={loading}
+              onClick={() => void run(() => onShiftVerse(-1))}
+            >
+              ← Versículo anterior
+            </button>
+            <button
+              type="button"
+              className={btnSmall}
+              disabled={loading}
+              onClick={() => void run(() => onShiftVerse(1))}
+            >
+              Próximo versículo →
+            </button>
+            {pageCount > 1 && (
+              <>
+                <button
+                  type="button"
+                  className={btnSmall}
+                  disabled={page === 0}
+                  onClick={() => onPage(page - 1)}
+                >
+                  Tela anterior
+                </button>
+                <button
+                  type="button"
+                  className={btnSmall}
+                  disabled={page >= pageCount - 1}
+                  onClick={() => onPage(page + 1)}
+                >
+                  Próxima tela
+                </button>
+              </>
+            )}
+          </div>
+          {projecting && (
+            <p className="mt-3 text-sm text-white/50">
+              No telão agora. Espaço/setas navegam as telas e os versículos;
+              “Voltar ao louvor” retoma a música de onde parou.
+            </p>
+          )}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="mt-4">
+          <p className="mb-2 text-sm font-semibold text-white/50">
+            Projetados recentemente
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {history.map((label) => (
+              <button
+                key={label}
+                type="button"
+                className={btnSmall}
+                disabled={loading}
+                onClick={() => {
+                  setQuery(label);
+                  search(label);
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      <p className="mt-4 text-xs text-white/35">{BIBLE_CREDIT}</p>
+    </div>
   );
 }
