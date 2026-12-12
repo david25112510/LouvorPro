@@ -1,0 +1,90 @@
+import type { Settings, Song } from "./types";
+
+/**
+ * Lógica pura de sincronização (Fase 3).
+ *
+ * Estratégia de conflito, simples e declarada: **última escrita vence**.
+ * Cada snapshot (local ou nuvem) carrega `updatedAt`; na hora de decidir
+ * quem manda, o mais novo vence inteiro — músicas, setlist e preferências
+ * juntos, sem mesclar item a item. Para uma igreja com um operador por vez,
+ * isso é previsível e fácil de explicar.
+ */
+
+export interface SyncSnapshot {
+  songs: Song[];
+  setlist: string[];
+  settings: Settings;
+  /** ISO da última alteração deste snapshot. */
+  updatedAt: string;
+}
+
+export type SyncDecision = "local" | "remoto" | "igual";
+
+/** Decide qual snapshot vence. Empate de horário = nada a fazer. */
+export function resolveSync(
+  local: Pick<SyncSnapshot, "updatedAt">,
+  remote: Pick<SyncSnapshot, "updatedAt">,
+): SyncDecision {
+  const localTime = Date.parse(local.updatedAt);
+  const remoteTime = Date.parse(remote.updatedAt);
+  if (Number.isNaN(localTime) || Number.isNaN(remoteTime)) return "igual";
+  if (localTime > remoteTime) return "local";
+  if (remoteTime > localTime) return "remoto";
+  return "igual";
+}
+
+/** Nuvem vazia (conta nova) + dados locais = vale oferecer a importação. */
+export function shouldOfferImport(
+  local: Pick<SyncSnapshot, "songs">,
+  remote: Pick<SyncSnapshot, "songs"> | null,
+): boolean {
+  return local.songs.length > 0 && (remote === null || remote.songs.length === 0);
+}
+
+/**
+ * Fila offline: guarda só o snapshot mais recente pendente de envio.
+ * Como a estratégia é "última escrita vence" sobre o estado inteiro,
+ * snapshots intermediários não precisam ser enviados um a um.
+ */
+export interface OfflineQueue {
+  pending: SyncSnapshot | null;
+}
+
+export function enqueueSnapshot(
+  queue: OfflineQueue,
+  snapshot: SyncSnapshot,
+): OfflineQueue {
+  if (
+    queue.pending &&
+    Date.parse(queue.pending.updatedAt) > Date.parse(snapshot.updatedAt)
+  ) {
+    return queue;
+  }
+  return { pending: snapshot };
+}
+
+export function dequeueSnapshot(queue: OfflineQueue): {
+  snapshot: SyncSnapshot | null;
+  queue: OfflineQueue;
+} {
+  return { snapshot: queue.pending, queue: { pending: null } };
+}
+
+/**
+ * Isolamento por usuário: filtra registros pelo dono. As rotas da API usam
+ * sempre `userId` da sessão nas consultas; esta função é a rede de segurança
+ * testável da mesma regra para qualquer lista em memória.
+ */
+export function onlyOwnedBy<T extends { userId: string }>(
+  records: T[],
+  userId: string,
+): T[] {
+  return records.filter((record) => record.userId === userId);
+}
+
+export function isOwnedBy(
+  record: { userId: string } | null | undefined,
+  userId: string,
+): boolean {
+  return Boolean(record) && record!.userId === userId;
+}

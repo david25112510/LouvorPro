@@ -1,0 +1,103 @@
+// LouvorPro — Fase 3 (conta, nuvem e offline)
+// PostgreSQL (Neon em produção). Veja .env.example e o README.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String        @id @default(cuid())
+  name         String?
+  email        String        @unique
+  passwordHash String
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  sessions     Session[]
+  songs        Song[]
+  setlist      Setlist?
+  settings     UserSettings?
+  syncState    SyncState?
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Só o SHA-256 do token fica no banco; o token puro vai no cookie httpOnly.
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+}
+
+model Song {
+  id        String          @id @default(cuid())
+  userId    String
+  user      User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Id gerado no navegador, preservado para o setlist e a sincronização.
+  clientId  String
+  title     String
+  artist    String?
+  phrases   Phrase[]
+  setlistIn SetlistItem[]
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  @@unique([userId, clientId])
+  @@index([userId])
+}
+
+model Phrase {
+  id       String  @id @default(cuid())
+  songId   String
+  song     Song    @relation(fields: [songId], references: [id], onDelete: Cascade)
+  clientId String
+  text     String
+  section  String?
+  position Int
+
+  @@index([songId, position])
+}
+
+model Setlist {
+  id        String        @id @default(cuid())
+  userId    String        @unique
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items     SetlistItem[]
+  updatedAt DateTime      @updatedAt
+}
+
+model SetlistItem {
+  id         String  @id @default(cuid())
+  setlistId  String
+  setlist    Setlist @relation(fields: [setlistId], references: [id], onDelete: Cascade)
+  songId     String
+  song       Song    @relation(fields: [songId], references: [id], onDelete: Cascade)
+  position   Int
+
+  @@unique([setlistId, songId])
+  @@index([setlistId, position])
+}
+
+model UserSettings {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  themeIndex  Int      @default(0)
+  wordMs      Int      @default(420)
+  bpm         Int      @default(96)
+  sensitivity Float    @default(1)
+  pulseMode   String   @default("off")
+  updatedAt   DateTime @updatedAt
+}
+
+/// Marca da última escrita na nuvem, para a estratégia "última escrita vence".
+model SyncState {
+  userId    String   @id
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  updatedAt DateTime @default(now()) @updatedAt
+}
