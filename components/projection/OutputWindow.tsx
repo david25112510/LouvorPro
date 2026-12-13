@@ -20,7 +20,7 @@ import {
   type OutputIdentity,
 } from "@/lib/projection";
 import { saveOutputWindowGeometry } from "@/lib/repository";
-import type { OutputRole, ProjectionState } from "@/lib/types";
+import type { OutputRole, ProjectionState, TempoInfo } from "@/lib/types";
 
 /**
  * Tela calma de espera/recuperação: identidade LouvorPro, sem texto
@@ -28,7 +28,7 @@ import type { OutputRole, ProjectionState } from "@/lib/types";
  * se algo falhar) — nunca uma tela de erro.
  */
 const WAITING_STATE: ProjectionState = {
-  version: 5,
+  version: 6,
   phrase: "",
   nextPhrase: "",
   songTitle: "",
@@ -65,7 +65,11 @@ const WAITING_STATE: ProjectionState = {
  */
 export function OutputWindow({ role }: { role: OutputRole }) {
   const [state, setState] = useState<ProjectionState>(WAITING_STATE);
-  const [pulse, setPulse] = useState({ strength: 0, seq: 0 });
+  const [pulse, setPulse] = useState<{
+    strength: number;
+    seq: number;
+    tempo?: TempoInfo;
+  }>({ strength: 0, seq: 0 });
   const [identity] = useState<OutputIdentity>(() => ({
     role,
     outputId: newId(`saida-${role}`),
@@ -130,10 +134,14 @@ export function OutputWindow({ role }: { role: OutputRole }) {
           current.frozen ||
           (current.displayMode !== undefined &&
             current.displayMode !== "content");
-        if (!calm && role === "main") {
+        // Fase 9: toda saída recebe o pulso; o Stage decide a
+        // intensidade pelo papel (telão pleno, retorno discreto,
+        // transmissão/celular desligados por padrão).
+        if (!calm) {
           setPulse((prev) => ({
             strength: message.strength,
             seq: prev.seq + 1,
+            tempo: message.tempo,
           }));
         }
       }

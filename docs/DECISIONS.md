@@ -342,3 +342,39 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   Archivo embutida são as do sistema. Desempenho do telão mantido:
   partículas com teto, vídeo mudo que pausa em emergência/pausa/
   `prefers-reduced-motion`, sem vazar rAF/listeners.
+
+## D18 — Detector puro separado da captura; reação por modo e saída
+
+- **Data:** 2026-12-13 (Fase 9 da evolução).
+- **Contexto:** o pulso do telão reagindo ao bumbo é a assinatura do
+  produto (David é o baterista), mas a detecção era um limiar simples
+  dentro do hook, nunca testada em culto real, sem seleção de
+  dispositivo, calibração, BPM ao vivo nem controle por saída.
+- **Decisão:** separar **decisão** de **captura**. A decisão é lógica
+  pura em `lib/beat-detector.ts` — faixas (graves/médios/agudos),
+  limiar adaptativo, dominância de graves contra voz, borda de
+  subida, tempo mínimo entre batidas, BPM com suavização/confiança,
+  tap tempo, calibração, resolução de reação e avanço automático —
+  testável com sinais sintéticos sem microfone. A captura
+  (`hooks/useBeat.ts`) só entrega espectro e recebe batidas:
+  metrônomo demo, microfone ou linha da mesa com seleção de
+  dispositivo e fallback, buffer reutilizado, limpeza de tracks e
+  queda do microfone sem derrubar a projeção. A **reação** é por modo
+  combinável (luz, halo, partículas, feixes, brilho da palavra) =
+  tema × operador × pulso do tema × fator da saída, com padrões que
+  preservam o visual aprovado e reação plena só no telão (retorno
+  discreto com BPM/compasso opcionais; transmissão/celular
+  desligados). A configuração mora em `Settings.audio` sem duplicar
+  o legado (`pulseMode`/`bpm`/`sensitivity` seguem autoritativos;
+  linha da mesa é um `inputKind`), com migração/clamp, backup v5,
+  sync/nuvem tolerantes, coluna JSON e `ProjectionState` v6
+  retrocompatível. BPM/compasso da música são referência musical; o
+  avanço automático nasce **desligado**, anda só dentro da música no
+  modo direto e qualquer ação manual cancela — o operador manda
+  sempre, e emergência nunca pulsa.
+- **Consequência:** a detecção evolui e é testada sem hardware, e o
+  operador calibra para a sala em segundos; em troca, a qualidade
+  real continua dependendo de microfone/posicionamento/mesa — a
+  homologação no culto (piloto) é quem valida, e os padrões
+  conservadores (dominância de graves, saídas discretas, automático
+  desligado) protegem o culto até lá.

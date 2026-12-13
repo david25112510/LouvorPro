@@ -103,9 +103,10 @@ focado clica o botão em vez de avançar.
   segundos. **Aguardando projeção**: ela ainda não abriu (use "Abrir
   projeção"). **Projeção reconectando…**: ela estava viva e parou de
   responder — reabra a janela; ela volta sozinha ao conteúdo atual.
-- **Áudio**: desligado, batida demo no BPM escolhido ou microfone
-  ouvindo, com a barrinha de nível. Sem acesso ao microfone, o app avisa
-  e o culto segue sem pulso.
+- **Áudio**: desligado, metrônomo no BPM de referência, microfone ou
+  linha da mesa ouvindo (com BPM estimado quando houver), com a
+  barrinha de nível. Sem acesso ao microfone, o app avisa e o culto
+  segue sem pulso. Detalhes em "Áudio reativo e sincronização musical".
 - **Online/offline e Sync**: sem internet o culto continua normalmente;
   logado, as alterações ficam na fila e sobem ao reconectar.
 
@@ -389,3 +390,74 @@ arquivo, mostra prévia e avisos (duplicado, mídia omitida, contraste
 baixo) e importa como cópia nova — nunca sobrescreve um tema
 existente. É o caminho para levar o tema da conferência para outro
 computador.
+
+## Áudio reativo e sincronização musical
+
+O fundo do telão pulsa com o bumbo. No painel do operador, o cartão
+**Áudio reativo e sincronização** concentra tudo — sem microfone,
+tudo continua funcionando (o tema anima sozinho; emergência nunca
+pulsa).
+
+### Fontes de áudio
+
+- **Desligado**: nenhum pulso; o visual aprovado continua.
+- **Metrônomo (demo)**: batida interna no BPM de referência, com
+  acento no tempo 1 — para testar o visual e ensaiar sem microfone.
+- **Microfone**: ouve o ambiente e detecta o bumbo pelos graves
+  (40–150 Hz), com limiar que se adapta ao ruído da sala e exigência
+  de dominância de graves para a voz não disparar o pulso. Escolha o
+  dispositivo na lista quando o navegador permitir; sem permissão, o
+  app explica o que fazer e o culto segue sem pulso.
+- **Linha da mesa**: a mesma detecção, mas pela entrada de linha/
+  interface de áudio ligada à mesa de som — o caminho mais limpo,
+  sem vazamento da sala. Selecione a interface na lista de
+  dispositivos.
+
+O medidor mostra graves/médios/agudos, batidas detectadas, BPM
+estimado com confiança, compasso/tempo e o limiar atual. Se o
+microfone cair no meio do culto, o telão volta ao estado calmo e o
+operador recebe o aviso — a projeção não cai junto.
+
+### Calibração assistida e posicionamento
+
+Com a fonte ligada, **Começar calibração** e toque o bumbo de 4 a 8
+vezes no volume do culto; **Aplicar calibração** ajusta
+sensibilidade e ganho para o ambiente. Dicas que fazem diferença:
+
+- Microfone **perto do bumbo** (dentro ou logo à frente do furo da
+  pele de resposta, apontado para o bumbo) capta o grave com muito
+  menos vazamento de voz e pratos.
+- Longe da caixa e dos pratos: agudo/médio demais derruba a
+  dominância de graves e a detecção rejeita a batida.
+- Se houver mesa de som, prefira a **linha da mesa** (saída auxiliar
+  ou do canal do bumbo para uma interface USB): sinal limpo, sem
+  depender da acústica da sala.
+- Ajustes finos: sensibilidade (limiar), ganho de entrada, tempo
+  mínimo entre batidas (segura disparos duplos em músicas rápidas) e
+  exigência de graves (suba se a voz disparar; desça se o bumbo não
+  entrar). O limiar adaptativo acompanha o ruído entre músicas.
+
+### Sincronização musical
+
+- **BPM da música**: se a música atual tem BPM cadastrado na
+  biblioteca, ele vira a referência do metrônomo/demo (opção
+  desligável). O compasso cadastrado (ex.: 6/8) manda na contagem.
+- **Tap tempo**: toque no botão no ritmo da música para medir o BPM
+  manual.
+- **Retorno do palco**: pode mostrar o BPM estimado e,
+  opcionalmente, compasso e tempo atual para a banda.
+- **Avanço automático de frases**: opção **desligada por padrão**.
+  Ligada, avança a frase a cada N compassos — só dentro da música
+  atual, só no modo direto e com a fonte ligada; nunca troca de
+  música sozinho. Qualquer ação manual (avançar, voltar, selecionar,
+  comando do telão) cancela na hora. O operador manda sempre.
+
+### Reação do fundo e intensidade por saída
+
+Cinco modos combináveis — pulso de luz, expansão do halo,
+partículas, feixes de luz e brilho da palavra — com intensidade no
+painel de áudio e também por tema, no estúdio de temas (multiplicam;
+100% em tudo é o visual aprovado). A reação plena é só do telão:
+retorno do palco nasce discreto, transmissão e celular desligados —
+suba no painel se a igreja quiser. Pausar animações, congelar,
+emergência e "menos movimento" do sistema calam a reação.

@@ -26,15 +26,18 @@ export const BACKUP_APP = "louvorpro";
  * Versão atual do backup. A v2 (Fase 5) carrega os campos completos da
  * biblioteca; a v3 (Fase 6) carrega os cultos/modelos/histórico; a v4
  * (Fase 8) carrega os temas personalizados e as seleções de tema
- * (padrão/música/culto/item) dentro das preferências e dos registros.
- * Backups v1–v3 continuam importáveis — os campos novos ganham os
+ * (padrão/música/culto/item) dentro das preferências e dos registros;
+ * a v5 (Fase 9) carrega a configuração de áudio reativo nas
+ * preferências (dispositivo escolhido incluído — em outro computador
+ * ele pode não existir e o operador cai para o padrão com aviso).
+ * Backups v1–v4 continuam importáveis — os campos novos ganham os
  * padrões seguros na leitura (lib/schemas.ts), o themeIndex legado
  * migra para themeId e o setlist vira um culto sem data, sem perda.
  * Arquivo de mídia local de tema nunca entra no backup (fica só neste
  * navegador); o tema guarda o nome para reenviar depois de restaurar.
  */
-export const BACKUP_VERSION = 4;
-export const SUPPORTED_BACKUP_VERSIONS = [1, 2, 3, 4] as const;
+export const BACKUP_VERSION = 5;
+export const SUPPORTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5] as const;
 
 export interface BackupData {
   songs: Song[];
@@ -52,7 +55,7 @@ export interface BackupFile extends BackupData {
 
 const backupSchema = z.object({
   app: z.literal(BACKUP_APP),
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5)]),
   exportedAt: z.string().max(40),
   songs: songsSchema,
   setlist: setlistSchema,

@@ -13,7 +13,8 @@ import {
   type OutputConnection,
 } from "@/lib/outputs";
 import { publishProjection, subscribeProjection } from "@/lib/projection";
-import type { OutputRole, ProjectionState } from "@/lib/types";
+import type { OutputRole, ProjectionState, TempoInfo } from "@/lib/types";
+import type { BeatPulse } from "./useBeat";
 
 /**
  * Publicação operador → janela de projeção: estado com `seq` crescente
@@ -48,7 +49,11 @@ export function useProjectionPublisher(
     suppressRef.current = suppressPulse;
   }, [suppressPulse]);
 
-  const [pulse, setPulse] = useState({ strength: 0, seq: 0 });
+  const [pulse, setPulse] = useState<{
+    strength: number;
+    seq: number;
+    tempo?: TempoInfo;
+  }>({ strength: 0, seq: 0 });
   const [beatFlash, setBeatFlash] = useState(false);
   // Com o telão calado, o Stage recebe pulso zerado, mesmo que uma
   // batida antiga ainda esteja no estado.
@@ -136,14 +141,22 @@ export function useProjectionPublisher(
     );
   }, []);
 
-  const handlePulse = useCallback((strength: number) => {
+  const handlePulse = useCallback((beat: BeatPulse) => {
     // Telão calado (emergência/preta/logo/ocultar/congelado/pausado):
     // nenhum pulso é publicado nem exibido.
     if (suppressRef.current) return;
-    setPulse((prev) => ({ strength, seq: prev.seq + 1 }));
+    setPulse((prev) => ({
+      strength: beat.strength,
+      seq: prev.seq + 1,
+      tempo: beat.tempo,
+    }));
     setBeatFlash(true);
     window.setTimeout(() => setBeatFlash(false), 90);
-    publishProjection({ type: "pulse", strength });
+    publishProjection({
+      type: "pulse",
+      strength: beat.strength,
+      tempo: beat.tempo,
+    });
   }, []);
 
   return {

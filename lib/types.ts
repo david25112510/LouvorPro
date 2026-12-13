@@ -91,6 +91,94 @@ export interface Song {
 export type PulseMode = "off" | "demo" | "mic";
 
 /**
+ * Áudio reativo e sincronização musical (Fase 9 da evolução, D18).
+ *
+ * `Settings.pulseMode`/`bpm`/`sensitivity` continuam sendo a fonte
+ * legada (cliente antigo lê e escreve); `Settings.audio` guarda o que
+ * a Fase 9 acrescenta. Fonte "linha/mesa" é `pulseMode: "mic"` com
+ * `audio.inputKind: "line"` — para o navegador é o mesmo dispositivo
+ * de entrada, muda a orientação ao operador. A lógica pura (detector,
+ * BPM, calibração, reação) vive em lib/beat-detector.ts.
+ */
+export type AudioInputKind = "mic" | "line";
+
+/** Modos de reação do fundo à batida, combináveis (0 = desligado, 1 = aprovado). */
+export interface ReactionSettings {
+  /** Pulso de luz: brilho/escala do fundo, névoa e brilho no chão. */
+  light: number;
+  /** Expansão dos anéis de halo. */
+  halo: number;
+  /** Partículas acelerando e brilhando. */
+  particles: number;
+  /** Feixes de luz acendendo. */
+  beams: number;
+  /** Brilho da palavra atual. */
+  wordGlow: number;
+}
+
+export interface AudioSettings {
+  /** Microfone ou entrada de linha/mesa (quando pulseMode é "mic"). */
+  inputKind: AudioInputKind;
+  /** Dispositivo de entrada escolhido; ausente = padrão do navegador. */
+  deviceId?: string;
+  /** Ganho aplicado antes da detecção (0,2–3). */
+  gain: number;
+  /** Tempo mínimo entre batidas, em ms (100–500). */
+  minIntervalMs: number;
+  /**
+   * Dominância mínima dos graves (0–0,9): fração da energia total que
+   * precisa estar nos graves para contar como bumbo — rejeita voz/ruído.
+   */
+  bassDominance: number;
+  /** Limiar que acompanha o ruído do ambiente (ligado por padrão). */
+  adaptiveThreshold: boolean;
+  /** Tempos por compasso para acento/contagem (2–12; compasso da música manda). */
+  beatsPerBar: number;
+  /** Reação do fundo escolhida pelo operador (multiplica a do tema). */
+  reaction: ReactionSettings;
+  /**
+   * Intensidade da reação por saída (0–1): telão pleno; retorno do
+   * palco discreto; transmissão/celular desligados por padrão.
+   */
+  outputIntensity: Record<OutputRole, number>;
+  /** Retorno do palco mostra BPM estimado. */
+  showStageTempo: boolean;
+  /** Retorno do palco mostra compasso/tempo atual. */
+  showStageBar: boolean;
+  /** BPM cadastrado da música vira referência do metrônomo/demo. */
+  useSongBpm: boolean;
+  /**
+   * Avanço automático de frases por compassos: DESLIGADO por padrão,
+   * só anda dentro da música e qualquer ação manual cancela.
+   */
+  autoAdvanceEnabled: boolean;
+  /** Compassos por frase no avanço automático (1–16). */
+  autoAdvanceBars: number;
+}
+
+/** Configuração de áudio que viaja no estado da projeção (v6). */
+export interface ProjectionAudio {
+  reaction: ReactionSettings;
+  outputIntensity: Record<OutputRole, number>;
+  showStageTempo: boolean;
+  showStageBar: boolean;
+}
+
+/** Tempo musical ao vivo, transportado junto de cada pulso. */
+export interface TempoInfo {
+  /** BPM estimado (microfone) ou do metrônomo; null sem estimativa. */
+  bpm: number | null;
+  /** Confiança da estimativa (0–1); metrônomo = 1. */
+  confidence: number;
+  /** Tempo dentro do compasso (0 = tempo 1, acento). */
+  beatInBar: number;
+  beatsPerBar: number;
+  /** Compasso atual desde que a fonte ligou (1 em diante). */
+  bar: number;
+  accent: boolean;
+}
+
+/**
  * Modo do operador (Fase 4 da evolução):
  * - "direct": selecionar/avançar vai ao telão na hora (fluxo do voluntário,
  *   padrão — preserva o comportamento das Fases 0–3);
@@ -290,6 +378,11 @@ export interface ResolvedTheme {
   /** Intensidade do pulso na batida (0–1,5; aprovado = 1). */
   pulseIntensity: number;
   /**
+   * Reação do tema por modo (Fase 9): multiplica a reação do operador.
+   * Ausente em tema antigo = todos os modos em 1 (visual aprovado).
+   */
+  reaction?: ReactionSettings;
+  /**
    * Transição própria do tema; ausente = herda a do operador.
    * Prioridade: item do plano > tema > operador.
    */
@@ -330,6 +423,8 @@ export interface Settings {
   shortcuts: ShortcutMap;
   /** Configuração por saída de projeção (Fase 7). */
   outputs: OutputSettings;
+  /** Áudio reativo (Fase 9); ausente em dado antigo ganha padrões. */
+  audio: AudioSettings;
 }
 
 /**
@@ -465,7 +560,9 @@ export interface BibleProjection {
  * mídia). Versão 4 (Fase 7): configuração das saídas (`outputs`).
  * Versão 5 (Fase 8): tema resolvido (`theme`/`themeId`) já com a
  * prioridade item > música > culto > padrão aplicada e a mídia local
- * injetada — aplicar tema não reinicia a projeção.
+ * injetada — aplicar tema não reinicia a projeção. Versão 6 (Fase 9):
+ * configuração de reação ao áudio (`audio`) — o tempo/BPM viaja junto
+ * de cada mensagem de pulso, não no estado.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -473,7 +570,7 @@ export interface BibleProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5;
+  version?: 1 | 2 | 3 | 4 | 5 | 6;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -517,6 +614,8 @@ export interface ProjectionState {
    * depois do operador; projeção antiga ignora o campo.
    */
   outputs?: OutputSettings;
+  /** Fase 9: reação ao áudio por modo/saída (padrões na leitura). */
+  audio?: ProjectionAudio;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;
@@ -524,7 +623,12 @@ export interface ProjectionState {
 
 export type ProjectionMessage =
   | { type: "state"; state: ProjectionState }
-  | { type: "pulse"; strength: number }
+  | {
+      type: "pulse";
+      strength: number;
+      /** Fase 9: tempo musical da batida; ausente em operador antigo. */
+      tempo?: TempoInfo;
+    }
   /**
    * Janela de saída pede o estado atual ao operador (reconexão).
    * `role`/`outputId` identificam qual saída (Fase 7); ausentes em

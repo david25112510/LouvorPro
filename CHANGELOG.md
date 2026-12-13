@@ -9,6 +9,46 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 9 da evolução — áudio reativo e sincronização musical)
+
+- Detector de bumbo refinado em lógica pura (`lib/beat-detector.ts`),
+  separada da Web Audio API: análise por faixas (graves 40–150 Hz,
+  médios, agudos), limiar adaptativo ao ambiente, sensibilidade e
+  ganho ajustáveis, tempo mínimo entre batidas, borda de subida
+  (grave sustentado não redispara), dominância de graves rejeitando
+  voz/ruído e BPM ao vivo com suavização e confiança.
+- Fontes de áudio: microfone com seleção de dispositivo
+  (`enumerateDevices` com fallback para a entrada padrão), entrada de
+  linha/mesa via interface de áudio, metrônomo/demo interno com BPM
+  configurável e tap tempo manual. Permissão negada/ausente e queda
+  do microfone viram aviso claro em pt-BR no operador, com a projeção
+  seguindo calmamente; sem microfone, tudo continua funcionando.
+- Modos de reação combináveis com intensidade por modo — pulso de
+  luz, expansão do halo, partículas, feixes e brilho da palavra —
+  no painel de áudio e por tema no estúdio (tema × operador, padrões
+  que preservam o visual aprovado). Reação plena só no telão; retorno
+  do palco discreto (com BPM e compasso opcionais); transmissão e
+  celular desligados por padrão. Emergência nunca pulsa; pausa,
+  congelar e `prefers-reduced-motion` são respeitados.
+- Calibração assistida no operador ("toque o bumbo algumas vezes")
+  ajustando sensibilidade/ganho, medidor por faixas, contador de
+  batidas, BPM estimado, confiança, dominância e limiar ao vivo.
+- Sincronização musical: BPM e compasso cadastrados da música atual
+  como referência do metrônomo/demo; avanço automático de frases por
+  compassos como opção desligada por padrão, só dentro da música e
+  no modo direto, cancelado por qualquer ação manual.
+- Desempenho/robustez: AnalyserNode com buffer reutilizado (sem
+  alocação por frame), limpeza de streams/tracks ao desligar/trocar
+  de dispositivo e troca de dispositivo sem travar.
+- Modelo evolutivo: `Settings.audio` com schema/clamp/migração
+  (legado `pulseMode`/`bpm`/`sensitivity` preservado), backup v5
+  (lê v1–v4), sync/nuvem tolerantes (cliente antigo não apaga),
+  coluna JSON `audio` no PostgreSQL com migration escrita à mão
+  (nuvem desligada) e `ProjectionState` v6 retrocompatível (lê
+  v1–v5; tempo viaja com cada pulso). Decisão D18, guia com dicas de
+  posicionamento do microfone e linha da mesa. Suíte de 185 testes
+  (29 novos de áudio).
+
 ### Adicionado (Fase 8 da evolução — estúdio de temas e fundos)
 
 - Estúdio visual de temas (operador e aba Músicas) com prévia ao vivo

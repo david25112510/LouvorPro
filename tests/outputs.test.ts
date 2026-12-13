@@ -326,9 +326,9 @@ test("mensagens de presença carregam papel e o aviso de fechamento", () => {
   assert.equal(parseProjectionMessage({ type: "heartbeat", at: 1 })?.type, "heartbeat");
 });
 
-// ---- ProjectionState v4/v5 retrocompatível ----
+// ---- ProjectionState v4/v5/v6 retrocompatível ----
 
-test("estado antigo ganha saídas padrão e normaliza para v5", () => {
+test("estado antigo ganha saídas padrão e normaliza para v6", () => {
   const parsed = parseProjectionState({
     phrase: "Frase",
     nextPhrase: "",
@@ -340,7 +340,7 @@ test("estado antigo ganha saídas padrão e normaliza para v5", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 5);
+  assert.equal(parsed.version, 6);
   assert.deepEqual(parsed.outputs, normalizeOutputSettings(undefined));
 });
 
@@ -388,7 +388,7 @@ test("configuração das saídas vale na hora, mesmo congelado e em prévia", ()
   });
   assert.equal(resolved.phrase, "Atual"); // conteúdo congelado não muda
   assert.equal(resolved.outputs?.main.aspect, "4:3"); // exibição muda já
-  assert.equal(resolved.version, 5);
+  assert.equal(resolved.version, 6);
 });
 
 // ---- Janela: geometria lembrada e detecção de telas ----

@@ -25,6 +25,11 @@
  * saída caída é detectada e reaberta num clique, sem derrubar as
  * outras; projetar nesta tela continua o fallback.
  *
+ * Fase 9 (áudio reativo): fonte (metrônomo/microfone/linha) com
+ * detector puro, BPM da música como referência e avanço automático
+ * opcional por compassos — desligado por padrão e cancelado por
+ * qualquer ação manual.
+ *
  * Fase 6 (plano do culto): o item atual do culto ativo manda no
  * conteúdo — música com frases/seções/arranjo, versículo, aviso,
  * contagem, relógio, mídia, preta/logo — e avançar atravessa os itens
@@ -103,7 +108,13 @@ import type {
   ShortcutAction,
   Song,
 } from "@/lib/types";
-import { useBeat } from "@/lib/useBeat";
+import {
+  beatsPerBarFromTimeSignature,
+  projectionAudioFromSettings,
+  referenceBpm,
+  shouldAutoAdvance,
+} from "@/lib/beat-detector";
+import { useBeat, type BeatPulse } from "@/lib/useBeat";
 
 
 type Tab = "operador" | "musicas" | "plano";
@@ -366,7 +377,7 @@ export function LouvorApp() {
         }
       : selection.theme;
     return {
-      version: 5,
+      version: 6,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -418,6 +429,7 @@ export function LouvorApp() {
       planItemId: item?.id,
       planItem: planProjection,
       outputs: settings.outputs,
+      audio: projectionAudioFromSettings(settings.audio),
     };
   }, [
     bible.pages,
@@ -443,6 +455,10 @@ export function LouvorApp() {
     settings.simpleMode || inPageProjection
       ? "direct"
       : settings.operatorMode;
+  const projectionAudio = useMemo(
+    () => projectionAudioFromSettings(settings.audio),
+    [settings.audio],
+  );
 
   const {
     live,
@@ -460,6 +476,7 @@ export function LouvorApp() {
     mode: effectiveMode,
     churchLogo,
     outputs: settings.outputs,
+    audio: projectionAudio,
   });
 
   const {
@@ -501,23 +518,67 @@ export function LouvorApp() {
     );
   }, [live, setSongs]);
 
-  const { micError, micActive, audioLevel } = useBeat({
+  // Fase 9: BPM/compasso da música atual como referência musical.
+  const bpmReference = referenceBpm({
+    songBpm: currentSong?.bpm,
+    manualBpm: settings.bpm,
+    useSongBpm: settings.audio.useSongBpm,
+  });
+  const effectiveBeatsPerBar = beatsPerBarFromTimeSignature(
+    currentSong?.timeSignature,
+    settings.audio.beatsPerBar,
+  );
+  const beatsFromSong = Boolean(
+    currentSong?.timeSignature &&
+      effectiveBeatsPerBar !== settings.audio.beatsPerBar,
+  );
+  // Avanço automático: compassos fechados nesta frase. Qualquer ação
+  // manual cancela (desliga a opção) — o operador manda sempre.
+  const [autoBarsElapsed, setAutoBarsElapsed] = useState(0);
+  const autoBarsRef = useRef(0);
+  const autoSeenFirstAccentRef = useRef(false);
+  const cancelAutoAdvance = useCallback(() => {
+    autoBarsRef.current = 0;
+    autoSeenFirstAccentRef.current = false;
+    setAutoBarsElapsed(0);
+    setSettings((current) =>
+      current.audio.autoAdvanceEnabled
+        ? { ...current, audio: { ...current.audio, autoAdvanceEnabled: false } }
+        : current,
+    );
+  }, [setSettings]);
+  // Trocar de frase recomeça a contagem de compassos.
+  const phraseKeyForAuto = previewState.phraseKey;
+  useEffect(() => {
+    autoBarsRef.current = 0;
+    autoSeenFirstAccentRef.current = false;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- zera o progresso ao trocar de frase
+    setAutoBarsElapsed(0);
+  }, [phraseKeyForAuto]);
+
+  const beatHandlerRef = useRef<(beat: BeatPulse) => void>(() => undefined);
+  const beat = useBeat({
     mode: settings.pulseMode,
-    bpm: settings.bpm,
+    bpm: bpmReference.bpm,
     sensitivity: settings.sensitivity,
-    onPulse: handlePulse,
+    audio: settings.audio,
+    beatsPerBar: effectiveBeatsPerBar,
+    onPulse: useCallback((pulse: BeatPulse) => {
+      beatHandlerRef.current(pulse);
+    }, []),
   });
 
   /** Conteúdo avulso da biblioteca (fora do plano). */
   const goTo = useCallback(
     (songId: string, index: number) => {
+      cancelAutoAdvance();
       setPlanSelection({ mode: "adhoc" });
       setCurrentSongId(songId);
       setPhraseIndex(index);
       bible.stopProjecting();
       clearLiveCommandsIfDirect();
     },
-    [bible, clearLiveCommandsIfDirect],
+    [bible, cancelAutoAdvance, clearLiveCommandsIfDirect],
   );
 
   /** Item do plano do culto (Fase 6), respeitando prévia × ao vivo. */
@@ -525,6 +586,7 @@ export function LouvorApp() {
     (itemId: string, index = 0) => {
       const item = planItems.find((candidate) => candidate.id === itemId);
       if (!item) return;
+      cancelAutoAdvance();
       setPlanSelection({ mode: "plan", itemId });
       setPhraseIndex(index);
       if (item.type === "song" && item.songId) {
@@ -539,11 +601,12 @@ export function LouvorApp() {
       if (item.type !== "bible") bible.stopProjecting();
       clearLiveCommandsIfDirect();
     },
-    [bible, clearLiveCommandsIfDirect, planItems],
+    [bible, cancelAutoAdvance, clearLiveCommandsIfDirect, planItems],
   );
 
   const restartCountdown = useCallback(() => {
     if (currentPlanItem?.type !== "countdown") return;
+    cancelAutoAdvance();
     setCountdown({
       itemId: currentPlanItem.id,
       endsAt: countdownEndsAt(
@@ -552,7 +615,7 @@ export function LouvorApp() {
       ),
     });
     clearLiveCommandsIfDirect();
-  }, [clearLiveCommandsIfDirect, currentPlanItem]);
+  }, [cancelAutoAdvance, clearLiveCommandsIfDirect, currentPlanItem]);
 
   /**
    * Avançar (espaço/seta/botão): frase → próxima frase; fim da música →
@@ -560,7 +623,7 @@ export function LouvorApp() {
    * próximo item; fora do plano, o fluxo antigo (fila de músicas e
    * Bíblia avulsa) continua igual para o voluntário.
    */
-  const next = useCallback(() => {
+  const nextInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
     if (bible.projecting && bible.passage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
@@ -601,7 +664,7 @@ export function LouvorApp() {
     safePhraseIndex,
   ]);
 
-  const prev = useCallback(() => {
+  const prevInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
     if (bible.projecting && bible.passage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
@@ -660,6 +723,60 @@ export function LouvorApp() {
     songs,
   ]);
 
+  /** Avançar/voltar manuais cancelam o avanço automático. */
+  const next = useCallback(() => {
+    cancelAutoAdvance();
+    nextInternal();
+  }, [cancelAutoAdvance, nextInternal]);
+  const prev = useCallback(() => {
+    cancelAutoAdvance();
+    prevInternal();
+  }, [cancelAutoAdvance, prevInternal]);
+  /** Enviar ao vivo/comandos manuais também cancelam o automático. */
+  const handleSendLive = useCallback(() => {
+    cancelAutoAdvance();
+    sendLive();
+  }, [cancelAutoAdvance, sendLive]);
+  const handleRunCommand = useCallback(
+    (command: Parameters<typeof runCommand>[0]) => {
+      cancelAutoAdvance();
+      runCommand(command);
+    },
+    [cancelAutoAdvance, runCommand],
+  );
+
+  // Batida → pulso no telão + avanço automático opcional por
+  // compassos (só dentro da música, só no direto, nunca calado).
+  useEffect(() => {
+    beatHandlerRef.current = (pulse: BeatPulse) => {
+      handlePulse(pulse);
+      if (!settings.audio.autoAdvanceEnabled || !pulse.tempo.accent) return;
+      if (!autoSeenFirstAccentRef.current) {
+        autoSeenFirstAccentRef.current = true;
+        return;
+      }
+      const bars = autoBarsRef.current + 1;
+      const advance = shouldAutoAdvance({
+        enabled: true,
+        barsElapsed: bars,
+        barsPerPhrase: settings.audio.autoAdvanceBars,
+        isLastPhrase:
+          !currentSong || safePhraseIndex >= currentPhrases.length - 1,
+        suppressed: suppressPulse,
+        directMode: effectiveMode === "direct",
+      });
+      if (advance) {
+        autoBarsRef.current = 0;
+        autoSeenFirstAccentRef.current = false;
+        setAutoBarsElapsed(0);
+        nextInternal();
+      } else {
+        autoBarsRef.current = bars;
+        setAutoBarsElapsed(bars);
+      }
+    };
+  });
+
   const cycleTheme = useCallback(() => {
     setSettings((prevSettings) => {
       const themes = allThemes(prevSettings.customThemes);
@@ -678,10 +795,11 @@ export function LouvorApp() {
   }, [setSettings]);
 
   const projectBible = useCallback(() => {
+    cancelAutoAdvance();
     setPlanSelection({ mode: "adhoc" });
     bible.project();
     clearLiveCommandsIfDirect();
-  }, [bible, clearLiveCommandsIfDirect]);
+  }, [bible, cancelAutoAdvance, clearLiveCommandsIfDirect]);
 
   /** Logo da igreja: guarda só neste navegador; devolve se salvou. */
   const handleLogoChange = useCallback((dataUrl: string | null) => {
@@ -702,6 +820,8 @@ export function LouvorApp() {
 
   const handleShortcut = useCallback(
     (action: ShortcutAction) => {
+      // Qualquer ação manual cancela o avanço automático (Fase 9).
+      cancelAutoAdvance();
       // Modo simplificado: só avançar/voltar/emergência (o resto nem
       // existe na tela do voluntário).
       if (
@@ -721,25 +841,25 @@ export function LouvorApp() {
           prev();
           break;
         case "sendLive":
-          if (effectiveMode === "preview") sendLive();
+          if (effectiveMode === "preview") handleSendLive();
           break;
         case "emergency":
-          runCommand("toggleEmergency");
+          handleRunCommand("toggleEmergency");
           break;
         case "black":
-          runCommand("toggleBlack");
+          handleRunCommand("toggleBlack");
           break;
         case "logo":
-          runCommand("toggleLogo");
+          handleRunCommand("toggleLogo");
           break;
         case "hidden":
-          runCommand("toggleHidden");
+          handleRunCommand("toggleHidden");
           break;
         case "freeze":
-          runCommand("toggleFreeze");
+          handleRunCommand("toggleFreeze");
           break;
         case "pauseAnimations":
-          runCommand("togglePauseAnimations");
+          handleRunCommand("togglePauseAnimations");
           break;
         case "theme":
           cycleTheme();
@@ -750,14 +870,15 @@ export function LouvorApp() {
       }
     },
     [
+      cancelAutoAdvance,
       cycleTheme,
       effectiveMode,
       focusBibleSearch,
+      handleRunCommand,
+      handleSendLive,
       inPageProjection,
       next,
       prev,
-      runCommand,
-      sendLive,
       settings.simpleMode,
     ],
   );
@@ -1069,7 +1190,7 @@ export function LouvorApp() {
             emergency={commands.emergency}
             onPrev={() => handleShortcut("prev")}
             onNext={() => handleShortcut("next")}
-            onToggleEmergency={() => runCommand("toggleEmergency")}
+            onToggleEmergency={() => handleRunCommand("toggleEmergency")}
             onExit={() =>
               setSettings((current) => ({ ...current, simpleMode: false }))
             }
@@ -1093,9 +1214,22 @@ export function LouvorApp() {
             currentSong={currentSong}
             executionPhrases={currentPhrases}
             safePhraseIndex={safePhraseIndex}
-            micActive={micActive}
-            micError={micError}
-            audioLevel={audioLevel}
+            micActive={beat.micActive}
+            micError={beat.micError}
+            audioLevel={beat.audioLevel}
+            beat={beat}
+            referenceBpm={bpmReference.bpm}
+            bpmFromSong={bpmReference.fromSong}
+            effectiveBeatsPerBar={effectiveBeatsPerBar}
+            beatsFromSong={beatsFromSong}
+            autoAdvanceProgress={
+              settings.audio.autoAdvanceEnabled
+                ? {
+                    bars: autoBarsElapsed,
+                    target: settings.audio.autoAdvanceBars,
+                  }
+                : null
+            }
             connection={connection}
             online={app.online}
             syncStatus={app.syncStatus}
@@ -1104,15 +1238,16 @@ export function LouvorApp() {
             bible={bible}
             onPrev={() => handleShortcut("prev")}
             onNext={() => handleShortcut("next")}
-            onSendLive={sendLive}
+            onSendLive={handleSendLive}
             onOpenProjection={openProjection}
             onProjectInPage={projectInPage}
-            onCommand={runCommand}
+            onCommand={handleRunCommand}
             onGoTo={goTo}
             onGoToPlanItem={(itemId) => goToPlanItem(itemId, 0)}
             onRestartCountdown={restartCountdown}
             onProjectBible={projectBible}
             onBackToSong={() => {
+              cancelAutoAdvance();
               bible.stopProjecting();
               setPlanSelection({ mode: "adhoc" });
               clearLiveCommandsIfDirect();

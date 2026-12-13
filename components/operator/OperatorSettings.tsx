@@ -3,16 +3,18 @@
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ThemePicker } from "@/components/themes/ThemePicker";
 import { ThemeStudio } from "@/components/themes/ThemeStudio";
-import { Alert, Button, Card, CardTitle, Tooltip } from "@/components/ui";
+import { Alert, Button, Card, CardTitle } from "@/components/ui";
+import type { BeatState } from "@/hooks/useBeat";
 import { validateChurchLogoFile } from "@/lib/operator";
 import type { ThemeMediaMap } from "@/lib/repository";
 import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
-import type { PulseMode, Settings } from "@/lib/types";
+import type { Settings } from "@/lib/types";
+import { AudioPanel } from "./AudioPanel";
 import { ShortcutEditor } from "./ShortcutEditor";
 
 /**
- * Ajustes do operador (Fase 4): tema/ritmo da letra, fundo pulsando com
- * nível de áudio, logo da igreja (upload local validado) e atalhos.
+ * Ajustes do operador (Fase 4): tema/ritmo da letra, áudio reativo
+ * (Fase 9, AudioPanel), logo da igreja (upload local validado) e atalhos.
  * Tema/ritmo/transição são da prévia — no modo prévia só vão ao telão
  * no "Enviar ao vivo"; no direto, na hora.
  */
@@ -21,9 +23,13 @@ export function OperatorSettings({
   setSettings,
   beatFlash,
   emergency,
-  micActive,
-  micError,
-  audioLevel,
+  beat,
+  referenceBpm,
+  bpmFromSong,
+  songTitle,
+  effectiveBeatsPerBar,
+  beatsFromSong,
+  autoAdvanceProgress,
   churchLogo,
   onLogoChange,
   themeMedia,
@@ -33,9 +39,13 @@ export function OperatorSettings({
   setSettings: Dispatch<SetStateAction<Settings>>;
   beatFlash: boolean;
   emergency: boolean;
-  micActive: boolean;
-  micError: string | null;
-  audioLevel: number;
+  beat: BeatState;
+  referenceBpm: number;
+  bpmFromSong: boolean;
+  songTitle: string | null;
+  effectiveBeatsPerBar: number;
+  beatsFromSong: boolean;
+  autoAdvanceProgress: { bars: number; target: number } | null;
   churchLogo: string | null;
   onLogoChange: (dataUrl: string | null) => boolean;
   themeMedia: ThemeMediaMap;
@@ -127,119 +137,19 @@ export function OperatorSettings({
           </label>
         </Card>
 
-        <Card>
-          <CardTitle className="mb-3">
-            Fundo pulsando
-            <Tooltip text="Acende a cada batida detectada">
-              <span
-                role="img"
-                aria-label={
-                  beatFlash && !emergency
-                    ? "Batida detectada agora"
-                    : "Indicador de batida"
-                }
-                className={`inline-block h-3.5 w-3.5 rounded-full transition ${
-                  beatFlash && !emergency
-                    ? "scale-150 bg-dourado shadow-brilho"
-                    : "bg-linha-forte"
-                }`}
-              />
-            </Tooltip>
-          </CardTitle>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["off", "Desligado"],
-                ["demo", "Batida demo"],
-                ["mic", "Microfone"],
-              ] as [PulseMode, string][]
-            ).map(([value, label]) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={settings.pulseMode === value ? "primary" : "secondary"}
-                aria-pressed={settings.pulseMode === value}
-                onClick={() =>
-                  setSettings((s) => ({ ...s, pulseMode: value }))
-                }
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          <div
-            className="mt-4"
-            role="meter"
-            aria-label="Nível de áudio"
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-valuenow={Math.round(audioLevel * 100)}
-          >
-            <div className="h-2.5 overflow-hidden rounded-pilula bg-superficie-fundo">
-              <div
-                className="h-full rounded-pilula bg-dourado transition-[width] duration-150"
-                style={{ width: `${Math.round(audioLevel * 100)}%` }}
-              />
-            </div>
-            <p className="mt-1 text-sm text-texto-suave">
-              Nível de áudio: {Math.round(audioLevel * 100)}%
-            </p>
-          </div>
-          {settings.pulseMode === "demo" && (
-            <label
-              htmlFor="bpm-demo"
-              className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-            >
-              BPM
-              <input
-                id="bpm-demo"
-                type="range"
-                min={60}
-                max={160}
-                step={1}
-                value={settings.bpm}
-                onChange={(event) =>
-                  setSettings((s) => ({ ...s, bpm: Number(event.target.value) }))
-                }
-                className="w-44 accent-dourado"
-              />
-              <span className="text-texto-suave">{settings.bpm} BPM</span>
-            </label>
-          )}
-          {settings.pulseMode === "mic" && (
-            <>
-              <label
-                htmlFor="sensibilidade-bumbo"
-                className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-              >
-                Sensibilidade do bumbo
-                <input
-                  id="sensibilidade-bumbo"
-                  type="range"
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={settings.sensitivity}
-                  onChange={(event) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sensitivity: Number(event.target.value),
-                    }))
-                  }
-                  className="w-44 accent-dourado"
-                />
-                <span className="text-texto-suave">
-                  {micActive ? "ouvindo…" : "aguardando microfone"}
-                </span>
-              </label>
-              {micError && (
-                <p role="alert" className="mt-2 text-perigo-texto">
-                  {micError}
-                </p>
-              )}
-            </>
-          )}
-        </Card>
+        <AudioPanel
+          settings={settings}
+          setSettings={setSettings}
+          beat={beat}
+          beatFlash={beatFlash}
+          emergency={emergency}
+          referenceBpm={referenceBpm}
+          bpmFromSong={bpmFromSong}
+          songTitle={songTitle}
+          effectiveBeatsPerBar={effectiveBeatsPerBar}
+          beatsFromSong={beatsFromSong}
+          autoAdvanceProgress={autoAdvanceProgress}
+        />
 
         <Card>
           <CardTitle className="mb-2">Logo da igreja</CardTitle>
