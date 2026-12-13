@@ -416,7 +416,7 @@ SaaS (22).
   QR do código e Bíblia pelo remoto ficam para evolução futura;
   CI aguarda permissão de workflows; nuvem desligada.
 
-### Fase 13 — Transmissão e streaming · implementada, aguardando publicação/merge
+### Fase 13 — Transmissão e streaming · mergeada (PR #17)
 
 - **Objetivo:** letra legível na live sem poluir o telão da igreja.
 - **Escopo:** saída lower-third transparente para OBS (browser source),
@@ -425,8 +425,8 @@ SaaS (22).
 - **Critérios de aceite:** OBS captura a saída e a letra acompanha o operador;
   congregação/palco/transmissão independentes; homologação em transmissão de
   teste real.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Modos próprios da live alternáveis pelo operador
+- **Estado:** implementada em 2026-12-13 e mergeada na `main`
+  (PR #17, merge `74e54b9`). Modos próprios da live alternáveis pelo operador
   sem afetar telão/retorno (lower-third configurável — posição,
   largura/altura, fundo sólido/transparente/chroma verde/magenta/
   azul, opacidade, borda/sombra, fonte própria, créditos da música
@@ -450,7 +450,7 @@ SaaS (22).
   captura; CI aguarda permissão de workflows; `npm audit` 403 neste
   ambiente; nuvem desligada.
 
-### Fase 14 — Offline-first · planejada
+### Fase 14 — Offline-first · implementada, aguardando publicação/merge
 
 - **Objetivo:** o culto nunca depende da internet; a nuvem é sincronização,
   não requisito.
@@ -460,6 +460,33 @@ SaaS (22).
 - **Critérios de aceite:** culto simulado de 2h inteiro offline, com edição
   de músicas no meio; ao reconectar, tudo sincroniza sem perda nem duplicação;
   atualizar o app preserva os dados locais.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Funcionamento completo offline (biblioteca,
+  plano, Bíblia, temas, 4 saídas, retorno, transmissão local e
+  controle na mesma máquina) com PWA instalável, cache versionado,
+  "Preparar para offline" (shell + 66 livros) e atualização segura
+  (versão nova espera confirmação; nunca reload forçado; modo culto
+  trava atualização e avisos intrusivos com indicador discreto).
+  Armazenamento robusto: espelho durável dos dados grandes no
+  IndexedDB com migração sem perda do localStorage, restauração e
+  fallback gracioso, uso de espaço visível e limpeza só de caches
+  antigos. Fila de sincronização persistida com ordem, idempotência
+  por operação, retry com backoff com teto, pendências visíveis
+  (quantas, desde quando), sync automática ao reconectar +
+  manual. Conflitos por metadados versionados e impressões digitais:
+  mesclagem item a item, mesmo item dos dois lados pede escolha em
+  pt-BR (manter minha/usar a outra/mesclar), servidor 409 sem
+  sobrescrever, histórico em linguagem simples. Conexão honesta
+  (online/offline/servidor inacessível/nuvem desligada/sem conta).
+  `Settings.sync` com migração tolerante (`syncAbsent`), backup v10
+  (lê v1–v9), coluna JSON `sync` + idempotência/versão em
+  `SyncState` (migration à mão, nuvem desligada), `ProjectionState`
+  v10 inalterado. Decisão D23, guia em `docs/USER_GUIDE.md`. 291
+  testes/lint/typecheck/build verdes e smoke HTTP das rotas, do
+  `/sw.js` e do manifest. Limites declarados: sincronização real
+  exige a nuvem ligada (Neon/Vercel, passos do David); sem teste em
+  aparelhos reais nem culto simulado de 2h offline (piloto); CI
+  aguarda permissão de workflows; `npm audit` 403 neste ambiente.
 
 ### Fase 15 — Banco de dados e infraestrutura · planejada
 

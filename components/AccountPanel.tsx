@@ -8,6 +8,10 @@ import {
   Input,
   StatusBadge,
 } from "@/components/ui";
+import {
+  CONNECTION_LABELS,
+  type ConnectionState,
+} from "@/lib/offline";
 
 export interface AccountUser {
   id: string;
@@ -16,13 +20,18 @@ export interface AccountUser {
 }
 
 /**
- * Conta e sincronização (Fase 3). Deslogado, o app funciona em modo local
- * como sempre; logado, músicas/cultos/preferências sincronizam com a nuvem.
+ * Conta e sincronização (Fase 3, estado honesto na Fase 14).
+ * Deslogado, o app funciona em modo local como sempre; logado,
+ * músicas/cultos/preferências sincronizam com a nuvem. Online,
+ * offline, servidor inacessível e nuvem desligada são estados
+ * diferentes e aparecem como são — nuvem desligada não é culpa da
+ * internet da igreja.
  */
 export function AccountPanel({
   user,
   cloudConfigured,
   online,
+  connectionState,
   syncStatus,
   importOffer,
   onAuth,
@@ -32,6 +41,7 @@ export function AccountPanel({
   user: AccountUser | null;
   cloudConfigured: boolean | null;
   online: boolean;
+  connectionState: ConnectionState;
   syncStatus: string;
   importOffer: boolean;
   onAuth: (user: AccountUser | null) => void;
@@ -93,16 +103,24 @@ export function AccountPanel({
     <Card className="mb-6 px-5 py-4">
       <div className="flex flex-wrap items-center gap-3">
         <StatusBadge
-          tone={online ? "sucesso" : "perigo"}
-          pulsing={online}
-          label={online ? "Online" : "Offline"}
+          tone={
+            connectionState === "online"
+              ? "sucesso"
+              : connectionState === "offline"
+                ? "perigo"
+                : connectionState === "servidor-inacessivel"
+                  ? "alerta"
+                  : "info"
+          }
+          pulsing={connectionState === "online"}
+          label={CONNECTION_LABELS[connectionState].label}
         />
         <p className="min-w-0 flex-1 text-sm text-texto-secundario">
           {user ? (
             <>
               Conta: <strong className="text-texto">{user.name || user.email}</strong>
               {" · "}
-              {online ? syncStatus : "offline — alterações ficam na fila e sincronizam ao reconectar"}
+              {syncStatus}
             </>
           ) : (
             <>

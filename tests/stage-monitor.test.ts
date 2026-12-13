@@ -306,7 +306,7 @@ test("backup v8 carrega o retorno; backup antigo sinaliza ausência", () => {
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 9); // Fase 13: backup v9
+  assert.equal(file.version, 10); // Fase 14: backup v10
   const parsed = parseBackup(JSON.stringify(file));
   assert.ok(parsed.ok);
   if (parsed.ok) {

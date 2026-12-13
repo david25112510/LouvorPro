@@ -559,3 +559,73 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   transmissão precisa existir na máquina do OBS/vMix e a homologação
   com OBS/vMix reais e live de teste segue para o piloto.
 
+
+## D23 — Offline-first: fila idempotente, mesclagem item a item e modo culto
+
+- **Data:** 2026-12-13 (Fase 14 da evolução).
+- **Contexto:** o Wi-Fi da igreja cai no meio do culto e nada pode
+  parar nem se perder. Até aqui, a fila offline guardava só o
+  snapshot mais recente, o conflito era "última escrita vence" sobre
+  o estado inteiro (D6 — edição simultânea em dois aparelhos perdia
+  um lado em silêncio), o service worker assumia a versão nova na
+  hora (`skipWaiting` na instalação, com reload potencial em uso ao
+  vivo), os dados grandes viviam só no localStorage (~5 MB) e
+  "offline", "servidor fora" e "nuvem desligada" apareciam como a
+  mesma coisa. A nuvem continua desligada (Neon/Vercel são passos do
+  David), então a sincronização real precisa nascer pronta e
+  testável sem servidor.
+- **Decisão:** núcleo puro em `lib/offline.ts`. **Fila de operações
+  persistida** (mesma chave de antes, formato antigo migra sem
+  perda): ordem, id único por operação (o servidor guarda a última
+  aplicada por conta em `SyncState.lastOperationId` + versão
+  monotônica — reenvio confirma sem duplicar), retry com backoff
+  exponencial com teto de 5 min, coalescência só de operação nunca
+  tentada (tentada congela pelo id) e indicador de pendências
+  (quantas, desde quando). Sync automática ao reconectar (preferência
+  `Settings.sync`, desligável) + manual sob demanda. **Conflitos:**
+  metadados versionados (`SyncMeta`: aparelho, base comum e
+  impressões digitais de conteúdo por item) permitem mesclagem item
+  a item contra a base — músicas diferentes mesclam sozinhas; mesmo
+  item dos dois lados (ou exclusão × edição) vira conflito para o
+  operador escolher em pt-BR (manter minha / usar a outra / mesclar
+  = edição mais recente do item), nunca sobrescrita silenciosa;
+  servidor responde 409 com o snapshot atual quando a base está
+  desatualizada por outro aparelho; entre abas, a mesma detecção
+  contra o último estado compartilhado. Cliente antigo sem
+  metadados segue no comportamento anterior, com `syncAbsent`
+  preservando a configuração local (backup v10 lê v1–v9; fila,
+  histórico, metadados e modo culto são do aparelho e nunca sobem).
+  **Armazenamento:** dados grandes (biblioteca, cultos, preferências,
+  mídia de temas/logo, traduções importadas, fila) ganham espelho
+  durável no IndexedDB (`lib/platform/idb.ts`) com migração planejada
+  sem perda (só local copia, só espelho restaura, divergência vence o
+  mais recente conhecido e sem marca o local vence), escrita
+  coalescida, restauração na abertura sem atropelar edição ao vivo e
+  fallback gracioso sem IndexedDB; a leitura do culto continua
+  síncrona no localStorage. Uso de espaço visível
+  (`navigator.storage` quando disponível) e limpeza só de caches
+  antigos do próprio app. **PWA:** cache versionado `louvorpro-v6`
+  com shell completo (operador, 4 saídas, remoto, plano), "Preparar
+  para offline" baixando shell + 66 livros, e atualização segura —
+  versão nova instala e espera; banner discreto fora do culto,
+  aplicar só com confirmação, nunca reload forçado. **Estado de
+  conexão honesto** (online × offline × servidor inacessível × nuvem
+  desligada × sem conta), última sincronização, histórico de
+  sincronizações/erros em linguagem simples e **modo culto** local:
+  trava atualização e avisos intrusivos durante o uso ao vivo
+  (conflito espera sair dele), com indicador discreto; erro de
+  armazenamento e projeção caída continuam visíveis. Coluna JSON
+  `sync` + metadados em `SyncState` no PostgreSQL (migration à mão,
+  nuvem desligada). `ProjectionState` segue v10: saída nenhuma mostra
+  estado de sync, então não há campo novo para versionar.
+- **Consequência:** o culto inteiro roda offline depois do preparo e
+  nenhuma alteração se perde ao fechar o navegador ou cair a rede;
+  em troca, a mesclagem de preferências é do bloco inteiro (não campo
+  a campo), "mesclar" num item conflitante fica com a edição mais
+  recente daquele item (escolha explícita, declarada na interface),
+  o espelho IndexedDB é cópia de segurança e não a leitura primária
+  (promover a leitura assíncrona é evolução futura, sem risco para o
+  culto), e a sincronização real entre aparelhos, o culto simulado
+  de 2h offline e a homologação em aparelhos reais seguem para
+  quando a nuvem for ligada e para o piloto; CI aguarda permissão de
+  workflows e `npm audit` segue 403 neste ambiente.

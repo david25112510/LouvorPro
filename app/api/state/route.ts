@@ -22,6 +22,24 @@ export async function PUT(request: Request) {
   if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
   // Fase 8: snapshot de cliente antigo vem sem os campos de tema
   // (undefined no schema) e a gravação preserva os temas da nuvem.
-  const snapshot = await replaceSnapshot(user.id, parsed.data as SyncSnapshot);
-  return NextResponse.json({ snapshot });
+  // Fase 14: operação repetida confirma sem reaplicar; base
+  // desatualizada de outro aparelho responde 409 com o snapshot
+  // atual da nuvem, para o cliente mesclar/pedir decisão — nunca
+  // sobrescreve silenciosamente a alteração do outro aparelho.
+  const result = await replaceSnapshot(user.id, parsed.data as SyncSnapshot);
+  if (result.conflict) {
+    return NextResponse.json(
+      {
+        error:
+          "Outro aparelho sincronizou alterações depois da última sincronização deste aparelho.",
+        snapshot: result.snapshot,
+        conflict: true,
+      },
+      { status: 409 },
+    );
+  }
+  return NextResponse.json({
+    snapshot: result.snapshot,
+    deduplicated: result.deduplicated,
+  });
 }

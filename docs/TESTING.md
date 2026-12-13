@@ -67,9 +67,22 @@ versículo caindo para tela cheia —, geometria/fundo do lower-third,
 cadastro com interruptores, **isolamento da live** — mensagem do
 palco/remoto fora do modelo, emergência limpando até a frase —,
 migração/clamp de `Settings.stream`, backup v9 e projeção v10
-retrocompatível, alternância imediata em prévia/congelado — Fase 13;
-262 testes no total. OBS/vMix reais, chroma sobre vídeo de verdade e
-live de teste não são testáveis aqui e homologam no piloto.
+retrocompatível, alternância imediata em prévia/congelado — Fase 13)
+e `tests/offline.test.ts` (cache versionado espelhado no `sw.js` sem
+`skipWaiting` forçado, preparo offline com os 66 livros, limpeza só
+de caches antigos, decisão de atualização/modo culto, fila com
+ordem/idempotência/coalescência/backoff e migração da fila antiga,
+histórico, estado de conexão honesto, conflitos item a item —
+mesclagem, exclusão × edição, sem base comum —, decisão do servidor
+aplicar/duplicada/conflito, plano de migração de armazenamento sem
+perda, uso de espaço, `syncAbsent` em schema/snapshot/abas, backup
+v10 e persistência de fila/metadados/histórico/modo culto no
+repositório com localStorage falso — Fase 14; 291 testes no total.
+Sincronização real entre aparelhos, IndexedDB/service worker em
+navegador de verdade e culto simulado de 2h offline não são
+testáveis aqui e homologam com a nuvem ligada e no piloto; o smoke
+HTTP cobre rotas, `/sw.js` e manifest. OBS/vMix reais, chroma sobre
+vídeo de verdade e live de teste também homologam no piloto.
 Transporte real — nuvem, rede local da
 igreja, celular do voluntário, latência no culto simulado de 2h —
 não é testável aqui e homologa no piloto; o fluxo HTTP completo de

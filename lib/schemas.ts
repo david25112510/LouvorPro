@@ -31,6 +31,11 @@ import {
   normalizeStreamSettings,
 } from "./stream";
 import {
+  defaultSyncSettings,
+  normalizeSyncMeta,
+  normalizeSyncSettings,
+} from "./offline";
+import {
   builtinThemeAt,
   builtinThemeIdAt,
   builtinThemeIndex,
@@ -87,6 +92,8 @@ export const DEFAULT_SETTINGS: Settings = {
   remote: defaultRemoteSettings(),
   // Fase 13: transmissão (lower-third como sempre foi, configurável).
   stream: defaultStreamSettings(),
+  // Fase 14: offline/sincronização (automática, histórico no painel).
+  sync: defaultSyncSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -560,6 +567,17 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeStreamSettings(value),
     ),
+  // Fase 14 — offline/sincronização (automática/histórico). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva a configuração gravada em vez de apagar, e o clamp
+  // local ganha os padrões. Fila/histórico/modo culto são locais e
+  // nunca viajam nas preferências.
+  sync: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeSyncSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -567,6 +585,14 @@ export const snapshotSchema = z.object({
   setlist: setlistSchema,
   settings: settingsSchema,
   updatedAt: z.string().max(40),
+  // Fase 14: metadados/operação de sync (opcionais — cliente antigo
+  // não envia e segue na estratégia anterior; saneados na leitura).
+  syncMeta: z
+    .unknown()
+    .optional()
+    .transform((value) => normalizeSyncMeta(value) ?? undefined),
+  syncOperationId: z.string().min(1).max(160).optional(),
+  syncBaseUpdatedAt: z.string().max(40).optional(),
   // Fase 6: opcionais para cliente/backup antigos continuarem válidos;
   // a leitura migra o setlist quando não há cultos.
   services: servicesSchema.optional().default([]),
@@ -844,6 +870,11 @@ export interface LocalStateMessage {
    * quem recebe preserva modo/lower-third atuais em vez de apagar.
    */
   streamAbsent?: boolean;
+  /**
+   * Fase 14: a aba que enviou é antiga e não conhece offline/sync —
+   * quem recebe preserva a configuração atual em vez de apagar.
+   */
+  syncAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -964,6 +995,9 @@ export function clampSettings(
     // Fase 13: ausente/quebrado ganha padrões (lower-third clássico);
     // campo errado saneia sozinho.
     stream: normalizeStreamSettings(raw.stream ?? defaults.stream, defaults.stream),
+    // Fase 14: ausente/quebrado ganha padrões (sync automática);
+    // campo errado saneia sozinho, sem desligar a sync por acidente.
+    sync: normalizeSyncSettings(raw.sync ?? defaults.sync, defaults.sync),
   };
 }
 
@@ -1030,6 +1064,12 @@ export interface ParsedSnapshot {
   remoteAbsent?: boolean;
   /** Fase 13: snapshot antigo sem transmissão (preservar a local). */
   streamAbsent?: boolean;
+  /** Fase 14: snapshot antigo sem offline/sync (preservar o local). */
+  syncAbsent?: boolean;
+  /** Fase 14: metadados de sync saneados, quando presentes. */
+  syncMeta?: import("./types").SyncMeta;
+  syncOperationId?: string;
+  syncBaseUpdatedAt?: string;
 }
 
 /**
@@ -1054,6 +1094,18 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     stageAbsent: !(rawSettings && "stageMonitor" in rawSettings),
     remoteAbsent: !(rawSettings && "remote" in rawSettings),
     streamAbsent: !(rawSettings && "stream" in rawSettings),
+    syncAbsent: !(rawSettings && "sync" in rawSettings),
+    syncMeta: normalizeSyncMeta(raw.syncMeta) ?? undefined,
+    syncOperationId:
+      typeof raw.syncOperationId === "string" &&
+      raw.syncOperationId.length <= 160
+        ? raw.syncOperationId
+        : undefined,
+    syncBaseUpdatedAt:
+      typeof raw.syncBaseUpdatedAt === "string" &&
+      raw.syncBaseUpdatedAt.length <= 40
+        ? raw.syncBaseUpdatedAt
+        : undefined,
     services,
     activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
@@ -1167,6 +1219,11 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "stream" in (rawSettings as Record<string, unknown>)
   );
+  const syncAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "sync" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
@@ -1174,6 +1231,7 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     stageAbsent,
     remoteAbsent,
     streamAbsent,
+    syncAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

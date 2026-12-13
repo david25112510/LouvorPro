@@ -698,7 +698,7 @@ test("backup v5 preserva temas personalizados e seleções, sem mídia", () => {
     activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-13T00:00:00.000Z");
-  assert.equal(file.version, 9); // Fase 13: backup v9
+  assert.equal(file.version, 10); // Fase 14: backup v10
   const json = serializeBackup(data, "2026-12-13T00:00:00.000Z");
   assert.ok(!json.includes("base64")); // mídia local fora do backup
   const parsed = parseBackup(json);

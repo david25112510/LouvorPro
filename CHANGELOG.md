@@ -9,6 +9,47 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 14 da evolução — offline-first e sincronização)
+
+- **Culto inteiro sem internet** depois do preparo: biblioteca, plano,
+  Bíblia, temas, projeção nas quatro saídas, retorno, transmissão
+  local e controle na mesma máquina. PWA instalável com cache
+  versionado e botão **Preparar para offline** (app + 66 livros da
+  Bíblia guardados no aparelho antes do culto).
+- **Atualização segura do app:** versão nova baixa em segundo plano e
+  espera — banner discreto "nova versão disponível — atualizar quando
+  puder", aplicar só com confirmação do operador, nunca reload
+  forçado no meio do culto. Limpeza de caches antigos sem apagar
+  dados do usuário.
+- **Armazenamento local robusto:** dados grandes (biblioteca, mídia de
+  temas/logo, traduções bíblicas importadas, fila) com cópia durável
+  no IndexedDB, migração automática do armazenamento atual sem perda,
+  restauração se o armazenamento comum sumir/encher e fallback
+  gracioso onde não há IndexedDB. Uso de espaço e limites visíveis
+  no painel.
+- **Fila de sincronização confiável:** alterações offline enfileiradas
+  com ordem, id único por operação (reenvio não duplica), retry com
+  espera crescente com teto, indicador de pendências (quantas, desde
+  quando), sincronização automática ao reconectar (desligável) +
+  manual, e fila persistida — nada se perde ao fechar o navegador.
+- **Conflitos sem sobrescrita silenciosa:** edição simultânea em dois
+  aparelhos/abas mescla item a item (músicas diferentes mesclam
+  sozinhas); mesmo item dos dois lados pede escolha em pt-BR (manter
+  minha versão / usar a outra / mesclar). Histórico de sincronizações
+  e erros em linguagem simples no painel.
+- **Estado de conexão honesto e modo culto:** online, offline,
+  servidor inacessível e nuvem desligada distinguidos (nuvem
+  desligada não é culpa da internet da igreja), última sincronização
+  e pendências visíveis. **Modo culto** trava atualização do app e
+  avisos intrusivos durante o uso ao vivo, com indicador discreto.
+- Modelo evolutivo: `Settings.sync` com migração tolerante
+  (`syncAbsent`), metadados de sync versionados, backup v10 (lê
+  v1–v9; fila/histórico/modo culto são do aparelho e não entram),
+  coluna JSON `sync` + idempotência/versão em `SyncState` no
+  PostgreSQL (migration à mão, nuvem desligada) e `ProjectionState`
+  v10 inalterado. Decisão D23, guia em `docs/USER_GUIDE.md`
+  ("Offline e sincronização", com o preparo antes do culto).
+
 ### Adicionado (Fase 13 da evolução — transmissão e streaming)
 
 - Saída de transmissão profissional em `/projecao/transmissao`, com

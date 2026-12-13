@@ -60,6 +60,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccountPanel } from "./AccountPanel";
+import { SyncPanel } from "./SyncPanel";
+import { shouldShowNotice } from "@/lib/offline";
 import { Stage } from "./Stage";
 import { BackupPanel } from "@/components/library/BackupPanel";
 import { Library } from "@/components/library/Library";
@@ -1383,14 +1385,15 @@ export function LouvorApp() {
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
     // Backup antigo sem dados da Bíblia/retorno do palco/remoto/
-    // transmissão não apaga favoritos/listas, layout/mensagens
-    // prontas, a preferência do controle remoto nem a configuração
-    // da live atuais.
+    // transmissão/offline não apaga favoritos/listas, layout/
+    // mensagens prontas, a preferência do controle remoto, a
+    // configuração da live nem a de sincronização atuais.
     setSettings(
       data.bibleAbsent ||
         data.stageAbsent ||
         data.remoteAbsent ||
-        data.streamAbsent
+        data.streamAbsent ||
+        data.syncAbsent
         ? {
             ...data.settings,
             ...(data.bibleAbsent ? { bible: settings.bible } : {}),
@@ -1399,6 +1402,7 @@ export function LouvorApp() {
               : {}),
             ...(data.remoteAbsent ? { remote: settings.remote } : {}),
             ...(data.streamAbsent ? { stream: settings.stream } : {}),
+            ...(data.syncAbsent ? { sync: settings.sync } : {}),
           }
         : data.settings,
     );
@@ -1450,11 +1454,39 @@ export function LouvorApp() {
         user={app.user}
         cloudConfigured={app.cloudConfigured}
         online={app.online}
+        connectionState={app.connectionState}
         syncStatus={app.syncStatus}
-        importOffer={app.importOffer}
+        importOffer={
+          app.importOffer &&
+          shouldShowNotice("importar-local", app.serviceMode)
+        }
         onAuth={app.handleAuth}
         onImportLocal={app.importLocal}
         onDismissImport={app.dismissImport}
+      />
+
+      <SyncPanel
+        connectionState={app.connectionState}
+        syncStatus={app.syncStatus}
+        queue={app.queue}
+        pending={app.pending}
+        history={app.history}
+        lastSyncAt={app.lastSyncAt}
+        serviceMode={app.serviceMode}
+        onToggleServiceMode={app.toggleServiceMode}
+        onSyncNow={app.syncNow}
+        pendingConflict={app.pendingConflict}
+        onResolveConflict={app.resolvePendingConflict}
+        updateAvailable={app.updateAvailable}
+        updateDismissed={app.updateDismissed}
+        onApplyUpdate={app.applyUpdate}
+        onDismissUpdate={app.dismissUpdate}
+        storageInfo={app.storageInfo}
+        onPrepareOffline={app.prepareOffline}
+        onClearOldCaches={app.clearOldCaches}
+        settings={settings}
+        setSettings={setSettings}
+        loggedIn={Boolean(app.user)}
       />
 
       {app.storageError && (
@@ -1532,7 +1564,8 @@ export function LouvorApp() {
           {biblePlanNotice}
         </Alert>
       )}
-      {app.crossTabNotice && (
+      {app.crossTabNotice &&
+        shouldShowNotice("outra-aba", app.serviceMode) && (
         <Alert tone="info" className="mb-4 text-sm">
           {app.crossTabNotice}
         </Alert>

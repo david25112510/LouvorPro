@@ -1,15 +1,17 @@
 "use client";
 
 import { useEffect } from "react";
+import { registerServiceWorker } from "@/lib/platform/sw-update";
 
-/** Registra o service worker do PWA (offline depois do primeiro carregamento). */
+/**
+ * Registra o service worker do PWA (offline depois do primeiro
+ * carregamento). Fase 14: versão nova espera confirmação do
+ * operador — nunca assume nem recarrega no meio do culto
+ * (lib/platform/sw-update.ts).
+ */
 export function ServiceWorker() {
   useEffect(() => {
-    if (!("serviceWorker" in navigator)) return;
-    if (process.env.NODE_ENV !== "production") return;
-    navigator.serviceWorker.register("/sw.js").catch(() => {
-      // Sem service worker o app segue online normalmente.
-    });
+    registerServiceWorker();
   }, []);
   return null;
 }

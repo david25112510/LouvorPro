@@ -627,7 +627,7 @@ test("backup v8 carrega a preferência; backup antigo sinaliza ausência", () =>
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 9); // Fase 13: backup v9
+  assert.equal(file.version, 10); // Fase 14: backup v10
   // Dispositivo/token nunca entram no backup.
   assert.ok(!JSON.stringify(file).includes("tokenHash"));
   const parsed = parseBackup(JSON.stringify(file));

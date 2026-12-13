@@ -108,7 +108,10 @@ focado clica o botão em vez de avançar.
   barrinha de nível. Sem acesso ao microfone, o app avisa e o culto
   segue sem pulso. Detalhes em "Áudio reativo e sincronização musical".
 - **Online/offline e Sync**: sem internet o culto continua normalmente;
-  logado, as alterações ficam na fila e sobem ao reconectar.
+  logado, as alterações ficam na fila persistida e sobem ao
+  reconectar. Online, offline, servidor inacessível e nuvem
+  desligada são estados diferentes no painel — detalhes em
+  "Offline e sincronização" no fim deste guia.
 
 ## Histórico exibido
 
@@ -889,3 +892,93 @@ encerre o servidor com Ctrl+C.
   operador está aberta, visível e como principal (“Você é o
   operador principal” no painel) e se a projeção não está congelada
   ou em modo prévia aguardando “Enviar ao vivo”.
+
+## Offline e sincronização (o culto não depende da internet)
+
+O LouvorPro foi feito para o Wi-Fi da igreja cair no meio do culto sem
+nada parar nem se perder: biblioteca, plano do culto, Bíblia, temas,
+projeção em todas as saídas (telão, retorno do palco, transmissão
+local e celular), e o controle na mesma máquina funcionam **sem
+nenhuma rede** depois do preparo. A nuvem é só sincronização entre
+computadores — nunca requisito para operar.
+
+### Preparo antes do culto (com internet, uma vez)
+
+1. Abra o LouvorPro no computador do culto com internet e, se a
+   igreja usa conta, faça login e deixe sincronizar.
+2. No painel de sincronização (logo abaixo do painel de conta),
+   clique em **Preparar para offline**: o app e os 66 livros da
+   Bíblia ficam guardados neste aparelho.
+3. Confira o plano do culto, os temas e o logo — eles já moram neste
+   aparelho. Tradução bíblica importada também fica aqui (importe
+   antes, se for usar).
+4. Ao começar, ative o **Modo culto** no mesmo painel.
+
+Pode instalar o LouvorPro como aplicativo (o navegador oferece
+"Instalar app" no endereço): ele abre em janela própria e continua
+funcionando offline igual.
+
+### Modo culto
+
+Com o modo culto ativo (selo dourado no painel), atualização do app e
+avisos que não são do culto — conflito de sincronização, aviso de
+outra aba, oferta de importação — ficam só num indicador discreto e
+aparecem quando você sair do modo culto. Nada interrompe a projeção.
+Erro ao salvar neste aparelho e projeção caída continuam visíveis,
+porque são do culto. O modo culto é só deste aparelho e continua
+ligado se fechar e reabrir o navegador — lembre de desligar ao
+terminar, para resolver pendências e atualizar o app.
+
+### O que cada estado de conexão quer dizer
+
+- **Online** — conectado; as alterações sincronizam com a nuvem.
+- **Offline** — sem internet neste aparelho (Wi-Fi caiu). O culto
+  continua; as alterações ficam na fila e sobem ao reconectar.
+- **Servidor inacessível** — há internet, mas o servidor do
+  LouvorPro não respondeu. O culto continua e a sincronização tenta
+  de novo sozinha, com espera crescente entre tentativas.
+- **Nuvem desligada** — a sincronização na nuvem ainda não foi
+  ligada neste servidor. **Não é a internet da igreja**: tudo fica
+  salvo neste aparelho.
+- **Modo local** — sem conta conectada; tudo salvo neste aparelho.
+
+O painel mostra ainda a **última sincronização**, **quantas
+alterações estão pendentes e desde quando**, o **uso de
+armazenamento** deste aparelho e o **histórico** de sincronizações e
+erros em linguagem simples.
+
+### Fila de sincronização
+
+Toda alteração feita logado entra numa fila guardada neste aparelho
+antes de enviar: fechar o navegador no meio não perde nada. Ao
+reconectar, a fila sobe sozinha na ordem (se a sincronização
+automática estiver ligada no painel) — reenviar nunca duplica, mesmo
+se a resposta do servidor se perder no caminho. Com a automática
+desligada, use **Sincronizar agora** quando quiser.
+
+### Quando dois aparelhos (ou duas abas) editam ao mesmo tempo
+
+Músicas diferentes editadas em cada aparelho **mesclam sozinhas**.
+Se o **mesmo item** foi alterado dos dois lados, nada é sobrescrito
+em silêncio: o painel pede sua escolha item a item — **manter minha
+versão**, **usar a outra versão** ou **mesclar** (fica a edição mais
+recente daquele item) — ou uma escolha para todos de uma vez. Em
+modo culto, o pedido espera você sair dele; enquanto isso, sua
+versão continua valendo aqui.
+
+### Atualização do app
+
+Versão nova baixa em segundo plano e **nunca entra sozinha**: aparece
+um aviso discreto "nova versão disponível — atualizar quando puder".
+Atualize fora do culto, pelo botão **Atualizar agora**; seus dados
+locais são preservados. Em modo culto, só um selo discreto indica que
+há versão aguardando.
+
+### Armazenamento e limpeza
+
+Os dados grandes (biblioteca, mídia de temas/logo, traduções
+importadas) têm cópia durável neste aparelho além do armazenamento
+comum do navegador, com migração automática sem perda. Se o painel
+avisar que o espaço está perto do limite, exporte um backup (aba
+Músicas) e use **Limpar caches antigos** — ele apaga só caches velhos
+do próprio LouvorPro, nunca suas músicas, cultos ou temas.

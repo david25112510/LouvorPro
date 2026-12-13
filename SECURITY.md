@@ -43,6 +43,16 @@ corrigida.
   renderizados como texto pelo React.
 - **API fora do cache offline:** o service worker nunca cacheia `/api/*`;
   conta e sincronização são sempre rede.
+- **Offline/sincronização (Fase 14):** fila pendente, histórico,
+  metadados de sync e modo culto são só do aparelho do operador —
+  nunca sobem para nuvem nem entram no backup (restaurar em outro
+  computador não finge que pendência já subiu). Cada operação de sync
+  tem id único e o servidor confirma reenvio sem reaplicar; base
+  desatualizada de outro aparelho responde conflito em vez de
+  sobrescrever. Atualização do PWA só com confirmação do operador e
+  limpeza de caches restrita aos caches antigos do próprio app —
+  dados do usuário (localStorage/IndexedDB) nunca são apagados pela
+  atualização. Sem credencial no código nem serviço pago novo.
 - **Sem banco, sem conta:** sem `DATABASE_URL`, as rotas de conta respondem
   503 explicado e o app segue em modo local — nada de conta "meio ligada".
 - **Controle remoto (Fase 12):** nasce desligado (opt-in). Pareamento em

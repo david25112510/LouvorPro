@@ -236,6 +236,30 @@ congregação:
   retorno/operador, emergência com instrução calma e reconexão
   automática restaurando frase, aviso e tempos.
 
+## Offline-first e sincronização (Fase 14 da evolução)
+
+O culto **não depende da internet**: depois do preparo (abrir o app
+com internet e clicar em **Preparar para offline**), biblioteca,
+plano, Bíblia, temas, projeção nas quatro saídas, retorno,
+transmissão local e controle na mesma máquina funcionam sem nenhuma
+rede. PWA instalável com cache versionado e **atualização segura**
+(versão nova espera confirmação do operador; nunca reload forçado no
+culto). Dados grandes têm cópia durável no IndexedDB com migração
+sem perda; uso de espaço visível no painel.
+
+Logado, alterações entram numa **fila persistida** com ordem,
+idempotência (reenvio não duplica) e retry com espera crescente —
+fechar o navegador não perde nada, e ao reconectar sincroniza
+sozinho (ou pelo botão **Sincronizar agora**). Edição simultânea em
+dois aparelhos/abas **mescla item a item**; mesmo item dos dois lados
+pede escolha em pt-BR, sem sobrescrita silenciosa. O painel distingue
+**online, offline, servidor inacessível e nuvem desligada**, mostra
+última sincronização, pendências e histórico em linguagem simples, e
+o **modo culto** trava atualização e avisos intrusivos durante o uso
+ao vivo. Guia completo em `docs/USER_GUIDE.md` ("Offline e
+sincronização"); decisão D23. A sincronização real depende da nuvem
+ligada (Neon/Vercel, abaixo).
+
 ## Transmissão e streaming (Fase 13 da evolução)
 
 A saída **/projecao/transmissao** é a tela da live, capturada pelo
@@ -291,14 +315,13 @@ máquina.
   Músicas, cultos e preferências sincronizam com a nuvem (PostgreSQL/Neon
   via Prisma) e carregam em qualquer computador. No primeiro login com a
   conta vazia, o app oferece **importar os dados locais**.
-- **Conflito:** estratégia simples e declarada — **última escrita vence**
-  sobre o estado inteiro (músicas + cultos + preferências), comparando o
-  horário da última alteração. Um operador por vez, sem mescla item a item.
-- **Offline (PWA):** depois do primeiro carregamento, o app abre sem
-  internet (service worker + manifest; livros da Bíblia já abertos ficam em
-  cache). Alterações feitas offline entram numa **fila** e sobem sozinhas
-  ao reconectar. O painel no topo mostra online/offline e o estado da
-  sincronização.
+- **Conflito:** desde a Fase 14, mesclagem **item a item** contra a
+  base comum da última sincronização; mesmo item editado em dois
+  aparelhos pede escolha do operador, sem sobrescrita silenciosa
+  ("última escrita vence" é só a reserva para cliente antigo).
+- **Offline (PWA):** ver "Offline-first e sincronização (Fase 14)"
+  acima — preparo offline, fila persistida idempotente, atualização
+  segura e modo culto.
 - **Isolamento:** toda consulta da API carrega o usuário da sessão; uma
   conta nunca acessa dados de outra.
 - Sem confirmação de e-mail nem recuperação de senha nesta etapa.
@@ -396,9 +419,11 @@ docs/plano-mvp.md     Plano completo do MVP
 - ✅ **Evolução — Fase 11 (monitor de retorno do palco):** mergeada
   (PR #15).
 - ✅ **Evolução — Fase 12 (controle remoto):** mergeada (PR #16).
-- 🔧 **Evolução — Fase 13 (transmissão e streaming):** implementada,
-  aguardando publicação/merge. A evolução do produto segue as 22
-  fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 13 (transmissão e streaming):** mergeada
+  (PR #17).
+- 🔧 **Evolução — Fase 14 (offline-first e sincronização):**
+  implementada, aguardando publicação/merge. A evolução do produto
+  segue as 22 fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

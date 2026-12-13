@@ -520,7 +520,7 @@ test("backup v5 preserva áudio; backup v4 sem áudio importa com padrões", () 
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 9); // Fase 13: backup v9
+  assert.equal(file.version, 10); // Fase 14: backup v10
   const restored = parseBackup(serializeBackup({
     songs: [],
     setlist: [],

@@ -18,6 +18,28 @@ import {
 } from "./service-plan";
 import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
+import {
+  estimateBrowserStorage,
+  idbGetMany,
+  idbSet,
+  isIndexedDbAvailable,
+  scheduleIdbMirror,
+} from "./platform/idb";
+import {
+  appendHistory,
+  createSyncMeta,
+  createSyncOperation,
+  emptySyncQueue,
+  normalizeSyncMeta,
+  parseSyncHistory,
+  parseSyncQueue,
+  planStorageMigration,
+  storedTextBytes,
+  type StorageMigrationStep,
+  type SyncHistoryEntry,
+  type SyncQueueState,
+} from "./offline";
+import type { SyncMeta } from "./types";
 import { isValidLogoDataUrl } from "./operator";
 import { isValidThemeMediaDataUrl } from "./theme-studio";
 import { createSong } from "./library";
@@ -35,11 +57,19 @@ import type { OutputRole, ServicePlan, Settings, Song } from "./types";
 export { DEFAULT_SETTINGS };
 
 /**
- * Camada de persistência local do LouvorPro (localStorage).
+ * Camada de persistência local do LouvorPro (localStorage + IndexedDB).
  *
  * Fase 3: o navegador continua sendo a fonte imediata (o culto não pode
  * depender da internet); logado, o snapshot local sincroniza com a nuvem
  * via /api/state — ver lib/sync.ts e components/AccountPanel.tsx.
+ *
+ * Fase 14 (offline-first, decisão D23): os dados grandes (biblioteca,
+ * cultos, preferências, mídia de temas/logo, traduções importadas e a
+ * fila de sync) ganham espelho durável no IndexedDB, com migração sem
+ * perda do localStorage atual e restauração quando o armazenamento
+ * síncrono some/enche. Sem IndexedDB, tudo segue só no localStorage
+ * (fallback gracioso, limite declarado no painel). A leitura do culto
+ * continua síncrona e imediata; o espelho é assíncrono e coalescido.
  *
  * Toda leitura é validada (lib/schemas.ts): dado corrompido é descartado
  * com fallback seguro. Toda escrita devolve sucesso/falha e avisa os
@@ -73,7 +103,39 @@ export const STORAGE_KEYS = {
   // navegador — fora de Settings/backup/nuvem, como a mídia de tema.
   // O cadastro (nome/crédito/licença) viaja em Settings.bible.
   bibleTranslations: "louvorpro.bible-translations.v1",
+  // Fase 14: metadados de sync (aparelho/base comum), histórico de
+  // sincronizações, modo culto, id do aparelho e marcas de gravação
+  // para a migração IndexedDB. Tudo local deste navegador — fila,
+  // histórico, metadados e modo culto nunca sobem para nuvem/backup.
+  syncMeta: "louvorpro.sync-meta.v1",
+  syncHistory: "louvorpro.sync-history.v1",
+  serviceMode: "louvorpro.service-mode.v1",
+  deviceId: "louvorpro.device-id.v1",
+  storageMeta: "louvorpro.storage-meta.v1",
+  // Dono da fila pendente: trocar de conta não pode enviar a fila
+  // da conta anterior para a nova (os dados locais continuam aqui).
+  syncOwner: "louvorpro.sync-owner.v1",
 } as const;
+
+/**
+ * Chaves espelhadas no IndexedDB (Fase 14): os dados grandes e os que
+ * não podem se perder ao fechar o navegador. Chaves pequenas de
+ * sessão (seed, geometria de janela) ficam só no localStorage.
+ */
+export const MIRRORED_STORAGE_KEYS: readonly string[] = [
+  STORAGE_KEYS.songs,
+  STORAGE_KEYS.services,
+  STORAGE_KEYS.settings,
+  STORAGE_KEYS.setlist,
+  STORAGE_KEYS.activeService,
+  STORAGE_KEYS.queue,
+  STORAGE_KEYS.churchLogo,
+  STORAGE_KEYS.themeMedia,
+  STORAGE_KEYS.bibleTranslations,
+  STORAGE_KEYS.syncMeta,
+  STORAGE_KEYS.syncHistory,
+  STORAGE_KEYS.updatedAt,
+];
 
 const KEYS = STORAGE_KEYS;
 
@@ -169,10 +231,40 @@ function readJson(key: string): unknown {
   }
 }
 
+/** Marcas de gravação por chave (para a migração IndexedDB decidir). */
+function readStorageMeta(): Record<string, number> {
+  const raw = readJson(KEYS.storageMeta);
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const meta: Record<string, number> = {};
+  for (const [key, at] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof at === "number" && Number.isFinite(at)) meta[key] = at;
+  }
+  return meta;
+}
+
+function markStorageWritten(key: string, at: number): void {
+  try {
+    browserStorage.set(
+      KEYS.storageMeta,
+      JSON.stringify({ ...readStorageMeta(), [key]: at }),
+    );
+  } catch {
+    // Marca é auxiliar da migração; sem ela, o local vence (seguro).
+  }
+}
+
 /** Grava e devolve true/false; em falha, notifica os ouvintes. */
 export function writeLocal(key: string, value: unknown): boolean {
   try {
-    browserStorage.set(key, JSON.stringify(value));
+    const text = JSON.stringify(value);
+    browserStorage.set(key, text);
+    // Fase 14: espelho durável dos dados grandes no IndexedDB
+    // (assíncrono/coalescido; falha do espelho nunca trava o culto).
+    if (MIRRORED_STORAGE_KEYS.includes(key)) {
+      const at = Date.now();
+      markStorageWritten(key, at);
+      scheduleIdbMirror(key, { value: text, savedAt: at });
+    }
     for (const listener of storageSuccessListeners) {
       try {
         listener(key);
@@ -182,6 +274,19 @@ export function writeLocal(key: string, value: unknown): boolean {
     }
     return true;
   } catch {
+    // localStorage cheio/bloqueado: o espelho no IndexedDB ainda
+    // guarda o dado (restaurado na próxima abertura), mas o retorno
+    // continua false para o banner honesto aparecer.
+    if (MIRRORED_STORAGE_KEYS.includes(key)) {
+      try {
+        scheduleIdbMirror(key, {
+          value: JSON.stringify(value),
+          savedAt: Date.now(),
+        });
+      } catch {
+        // Sem espelho também: o banner já avisa para exportar backup.
+      }
+    }
     notifyStorageError(key);
     return false;
   }
@@ -190,6 +295,9 @@ export function writeLocal(key: string, value: unknown): boolean {
 function removeLocal(key: string): boolean {
   try {
     browserStorage.remove(key);
+    if (MIRRORED_STORAGE_KEYS.includes(key)) {
+      scheduleIdbMirror(key, null);
+    }
     return true;
   } catch {
     notifyStorageError(key);
@@ -424,6 +532,7 @@ export function loadLocalSnapshot(): SyncSnapshot {
     services,
     activeServiceId,
     updatedAt: loadLocalUpdatedAt(),
+    syncMeta: loadSyncMeta(),
   };
 }
 
@@ -454,28 +563,8 @@ export function saveLocalSnapshot(snapshot: SyncSnapshot): boolean {
   return results.every(Boolean);
 }
 
-export function loadOfflineQueue(): SyncSnapshot | null {
-  const parsed = parseStoredSnapshot(readJson(KEYS.queue));
-  if (!parsed) return null;
-  const { services, activeServiceId } = ensureServices({
-    services: parsed.services,
-    activeServiceId: parsed.activeServiceId,
-    setlist: parsed.setlist,
-    songs: parsed.songs,
-  });
-  const active = activeService(services, activeServiceId);
-  return {
-    ...parsed,
-    services,
-    activeServiceId,
-    setlist: active
-      ? deriveSetlist(active, parsed.songs)
-      : pruneSetlist(parsed.setlist, parsed.songs),
-  };
-}
-
-export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
-  if (!snapshot) return removeLocal(KEYS.queue);
+/** Snapshot saneado para guardar/enviar (cultos garantidos, setlist derivado). */
+function sanitizeSnapshot(snapshot: SyncSnapshot): SyncSnapshot {
   const songs = parseSongs(snapshot.songs);
   const { services, activeServiceId } = ensureServices({
     services: parseServices(snapshot.services),
@@ -484,7 +573,7 @@ export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
     songs,
   });
   const active = activeService(services, activeServiceId);
-  return writeLocal(KEYS.queue, {
+  return {
     songs,
     setlist: active
       ? deriveSetlist(active, songs)
@@ -493,7 +582,229 @@ export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
     services,
     activeServiceId,
     updatedAt: snapshot.updatedAt,
+    ...(snapshot.syncMeta ? { syncMeta: snapshot.syncMeta } : {}),
+  };
+}
+
+/**
+ * Fila de sincronização persistida (Fase 14): operações com ordem,
+ * id único (idempotência) e retry com backoff — nada se perde ao
+ * fechar o navegador. A fila antiga (só o snapshot pendente, mesma
+ * chave) migra sem perda na leitura (lib/offline.ts).
+ */
+export function loadSyncQueue(): SyncQueueState {
+  const queue = parseSyncQueue(readJson(KEYS.queue));
+  return {
+    version: 1,
+    operations: queue.operations.flatMap((operation) => {
+      const parsed = parseStoredSnapshot(operation.snapshot);
+      if (!parsed) return [];
+      return [{ ...operation, snapshot: sanitizeSnapshot(parsed) }];
+    }),
+  };
+}
+
+export function saveSyncQueue(queue: SyncQueueState): boolean {
+  if (queue.operations.length === 0) return removeLocal(KEYS.queue);
+  return writeLocal(KEYS.queue, {
+    version: 1,
+    operations: queue.operations.map((operation) => ({
+      ...operation,
+      snapshot: sanitizeSnapshot(operation.snapshot),
+    })),
   });
+}
+
+/** Compatibilidade: snapshot pendente mais antigo da fila, se houver. */
+export function loadOfflineQueue(): SyncSnapshot | null {
+  return loadSyncQueue().operations[0]?.snapshot ?? null;
+}
+
+/** Compatibilidade: guarda um snapshot pendente (ou limpa a fila). */
+export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
+  if (!snapshot) return saveSyncQueue(emptySyncQueue());
+  return saveSyncQueue({
+    version: 1,
+    operations: [
+      createSyncOperation(
+        sanitizeSnapshot(snapshot),
+        `legado-${snapshot.updatedAt}`,
+        snapshot.updatedAt,
+      ),
+    ],
+  });
+}
+
+// ---- Fase 14: metadados, histórico, modo culto e aparelho ----
+
+/** Id estável deste aparelho/navegador (gerado uma vez, só local). */
+export function loadDeviceId(): string {
+  const existing = readJson(KEYS.deviceId);
+  if (typeof existing === "string" && existing.length > 0 && existing.length <= 120) {
+    return existing;
+  }
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().slice(0, 12)
+      : Math.random().toString(36).slice(2, 14);
+  const deviceId = `aparelho-${random}`;
+  writeLocal(KEYS.deviceId, deviceId);
+  return deviceId;
+}
+
+/** Metadados de sync deste aparelho; ausente/quebrado = base vazia. */
+export function loadSyncMeta(): SyncMeta {
+  return normalizeSyncMeta(readJson(KEYS.syncMeta)) ?? createSyncMeta(loadDeviceId());
+}
+
+export function saveSyncMeta(meta: SyncMeta): boolean {
+  const normalized = normalizeSyncMeta(meta);
+  if (!normalized) return false;
+  return writeLocal(KEYS.syncMeta, normalized);
+}
+
+/** Histórico de sincronizações/erros em linguagem simples (só local). */
+export function loadSyncHistory(): SyncHistoryEntry[] {
+  return parseSyncHistory(readJson(KEYS.syncHistory));
+}
+
+export function saveSyncHistory(history: SyncHistoryEntry[]): boolean {
+  return writeLocal(KEYS.syncHistory, parseSyncHistory(history));
+}
+
+/** Acrescenta um registro ao histórico e devolve a lista nova. */
+export function recordSyncHistory(
+  entry: SyncHistoryEntry,
+  limit: number,
+): SyncHistoryEntry[] {
+  const history = appendHistory(loadSyncHistory(), entry, limit);
+  saveSyncHistory(history);
+  return history;
+}
+
+/**
+ * Modo culto (Fase 14): trava atualização do app e avisos intrusivos
+ * durante o uso ao vivo. Só neste aparelho — ligar aqui não liga no
+ * computador de outra pessoa — e persiste ao fechar/reabrir.
+ */
+export function loadServiceMode(): boolean {
+  return readJson(KEYS.serviceMode) === true;
+}
+
+export function saveServiceMode(enabled: boolean): boolean {
+  return writeLocal(KEYS.serviceMode, enabled);
+}
+
+/** Conta dona da fila/metadados de sync deste aparelho. */
+export function loadSyncOwner(): string | null {
+  const value = readJson(KEYS.syncOwner);
+  return typeof value === "string" && value.length <= 200 ? value : null;
+}
+
+export function saveSyncOwner(owner: string | null): boolean {
+  if (!owner) return removeLocal(KEYS.syncOwner);
+  return writeLocal(KEYS.syncOwner, owner);
+}
+
+// ---- Fase 14: migração IndexedDB e uso de espaço ----
+
+export interface StorageMigrationResult {
+  /** IndexedDB disponível neste navegador. */
+  available: boolean;
+  steps: StorageMigrationStep[];
+  /** Chaves restauradas do IndexedDB para o localStorage. */
+  restoredKeys: string[];
+  /** Chaves copiadas do localStorage para o IndexedDB. */
+  copiedKeys: string[];
+}
+
+/**
+ * Migração sem perda dos dados grandes para o IndexedDB, executada
+ * na abertura do operador: copia o que só existe local, restaura o
+ * que só existe no espelho (localStorage limpo/cheio) e resolve
+ * divergência pelo mais recente conhecido (sem marca, local vence).
+ * Nenhuma ação apaga dado do usuário. Sem IndexedDB, devolve
+ * `available: false` e o app segue só com localStorage.
+ */
+export async function migrateStorageToIndexedDb(): Promise<StorageMigrationResult> {
+  if (!isIndexedDbAvailable()) {
+    return { available: false, steps: [], restoredKeys: [], copiedKeys: [] };
+  }
+  const keys = [...MIRRORED_STORAGE_KEYS];
+  const idbEntries = await idbGetMany(keys);
+  const marks = readStorageMeta();
+  const steps = planStorageMigration(
+    keys.map((key) => ({
+      key,
+      localValue: readRaw(key),
+      localSavedAt: marks[key] ?? null,
+      idbValue: idbEntries.get(key)?.value ?? null,
+      idbSavedAt: idbEntries.get(key)?.savedAt ?? null,
+    })),
+  );
+  const restoredKeys: string[] = [];
+  const copiedKeys: string[] = [];
+  for (const step of steps) {
+    if (step.action === "restaurar-do-idb") {
+      const entry = idbEntries.get(step.key);
+      if (!entry) continue;
+      try {
+        browserStorage.set(step.key, entry.value);
+        markStorageWritten(step.key, entry.savedAt);
+        restoredKeys.push(step.key);
+        // Outras telas/abas releem pelo mesmo caminho de sempre.
+        try {
+          window.dispatchEvent(
+            new StorageEvent("storage", {
+              key: step.key,
+              newValue: entry.value,
+            }),
+          );
+        } catch {
+          // Sem StorageEvent construtível: a recarga do estado cobre.
+        }
+      } catch {
+        // localStorage ainda cheio: o dado segue no espelho.
+      }
+    } else if (
+      step.action === "copiar-para-idb" ||
+      step.action === "conflito-local-vence"
+    ) {
+      const localValue = readRaw(step.key);
+      if (localValue === null) continue;
+      const savedAt = marks[step.key] ?? Date.now();
+      if (await idbSet(step.key, { value: localValue, savedAt })) {
+        copiedKeys.push(step.key);
+        if (!marks[step.key]) markStorageWritten(step.key, savedAt);
+      }
+    }
+  }
+  return { available: true, steps, restoredKeys, copiedKeys };
+}
+
+/** Tamanho aproximado dos dados do LouvorPro no localStorage. */
+export function localStorageUsageBytes(): number {
+  let total = 0;
+  for (const key of Object.values(STORAGE_KEYS)) {
+    const value = readRaw(key);
+    if (value !== null) total += storedTextBytes(key) + storedTextBytes(value);
+  }
+  return total;
+}
+
+/** Uso/cota do navegador (navigator.storage) + tamanho local. */
+export async function storageUsage(): Promise<{
+  usageBytes: number | null;
+  quotaBytes: number | null;
+  localBytes: number;
+  indexedDbAvailable: boolean;
+}> {
+  const estimate = await estimateBrowserStorage();
+  return {
+    ...estimate,
+    localBytes: localStorageUsageBytes(),
+    indexedDbAvailable: isIndexedDbAvailable(),
+  };
 }
 
 // ---- Sincronização entre abas do operador ----
@@ -518,6 +829,8 @@ export interface LocalState {
   remoteAbsent?: boolean;
   /** Aba antiga sem transmissão: preservar a atual (Fase 13). */
   streamAbsent?: boolean;
+  /** Aba antiga sem offline/sync: preservar o atual (Fase 14). */
+  syncAbsent?: boolean;
 }
 
 /**
@@ -571,6 +884,7 @@ export function subscribeLocalState(
       stageAbsent: message.stageAbsent,
       remoteAbsent: message.remoteAbsent,
       streamAbsent: message.streamAbsent,
+      syncAbsent: message.syncAbsent,
     });
   });
 }

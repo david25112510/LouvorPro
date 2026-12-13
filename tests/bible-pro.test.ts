@@ -411,7 +411,7 @@ test("backup v6 carrega dados da Bíblia; backup antigo sinaliza ausência", () 
     activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-13T00:00:00.000Z");
-  assert.equal(file.version, 9); // Fase 13: backup v9
+  assert.equal(file.version, 10); // Fase 14: backup v10
   const parsed = parseBackup(serializeBackup(data, "2026-12-13T00:00:00.000Z"));
   assert.equal(parsed.ok, true);
   if (parsed.ok) {
