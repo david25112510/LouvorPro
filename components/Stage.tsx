@@ -2,10 +2,10 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoSymbol } from "@/components/brand/Logo";
+import { StageMonitor } from "@/components/projection/StageMonitor";
 import {
   normalizeProjectionAudio,
   resolveReaction,
-  tempoLabel,
 } from "@/lib/beat-detector";
 import { bibleFontScale } from "@/lib/bible";
 import { normalizeTransition } from "@/lib/operator";
@@ -71,6 +71,10 @@ interface StageProps {
  * lib/beat-detector.ts; plena só no telão, retorno discreto com
  * BPM/compasso opcionais, transmissão/celular desligados por padrão.
  * Emergência/pausa/congelar/prefers-reduced-motion calam tudo.
+ *
+ * Fase 11: a saída palco é o monitor de retorno profissional
+ * (components/projection/StageMonitor) — alto contraste, layouts,
+ * mensagens exclusivas e cronômetro; o tema do telão não entra nela.
  *
  * Fase 8: renderiza o tema resolvido do estado (v5) — cores, efeitos,
  * fonte, fundo gradiente/cor/imagem/vídeo, pulso e transição do tema.
@@ -322,6 +326,51 @@ export function Stage({
   // chroma na transmissão — a barra nunca vaza cor errada para a live.
   const outerBackground = chroma ?? (keyed ? "transparent" : "#000000");
 
+  // Fase 11: retorno do palco tem apresentação própria (monitor da
+  // banda) dentro da mesma caixa da saída — proporção, área segura e
+  // espelhamento da Fase 7 valem; tela preta/logo/ocultar do telão não
+  // apagam o retorno, e a mensagem do operador só existe aqui.
+  if (role === "stage") {
+    const stageBoxStyle: React.CSSProperties = {
+      width: ratio ? `min(100%, ${(ratio * 100).toFixed(4)}cqh)` : "100%",
+      height: ratio ? `min(100%, ${(100 / ratio).toFixed(4)}cqw)` : "100%",
+      transform: `translate(-50%, -50%)${config.mirror ? " scaleX(-1)" : ""}`,
+      containerType: "size",
+      background: "#05070d",
+    };
+    return (
+      <div
+        ref={rootRef}
+        className="stage-font relative h-full w-full overflow-hidden bg-black text-white"
+        style={{ containerType: "size" }}
+        data-output-role={role}
+      >
+        <div
+          className="absolute top-1/2 left-1/2 overflow-hidden"
+          style={stageBoxStyle}
+        >
+          <div
+            className="absolute"
+            style={{
+              top: `${config.safeMarginYPercent}%`,
+              bottom: `${config.safeMarginYPercent}%`,
+              left: `${config.safeMarginXPercent}%`,
+              right: `${config.safeMarginXPercent}%`,
+            }}
+          >
+            <StageMonitor
+              state={state}
+              config={config}
+              tempo={pulse.tempo}
+              showTempo={projectionAudio.showStageTempo}
+              showBar={projectionAudio.showStageBar}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Tela preta é preta de verdade: sem fundo, sem letra, sem pulso.
   // Na transmissão com fundo transparente/chroma, blackout é "nada"
   // (a live não ganha um retângulo preto). Emergência manda por cima.
@@ -389,11 +438,10 @@ export function Stage({
       : effectiveVertical === "bottom"
         ? "flex-end"
         : "center";
-  // Decoração plena no telão; retorno discreto (fator da saída);
-  // transmissão/celular sem decoração (legibilidade do lower-third).
-  const showDecor = !keyed && (isMain || role === "stage");
-  // Base da decoração fora do telão acompanha o fator da saída
-  // (retorno discreto por padrão; 0 = sem decoração).
+  // Decoração plena só no telão (o retorno do palco é o StageMonitor,
+  // sem decoração; transmissão/celular idem, por legibilidade).
+  const showDecor = !keyed && isMain;
+  // Base da decoração fora do telão acompanha o fator da saída.
   const decorFactor = isMain ? 1 : projectionAudio.outputIntensity[role];
   const showThemeBackground = !keyed;
 
@@ -706,10 +754,7 @@ export function Stage({
               compact={compact}
               theme={theme}
               fontScale={config.fontScale}
-              showNext={
-                (role === "stage" || role === "mobile") &&
-                config.showNextPhrase
-              }
+              showNext={role === "mobile" && config.showNextPhrase}
             />
           </div>
         ) : (
@@ -718,7 +763,7 @@ export function Stage({
             className={transitionClass}
             style={transitionStyle}
           >
-            {(role === "stage" || role === "mobile" || role === "stream") &&
+            {(role === "mobile" || role === "stream") &&
               state.songTitle && (
                 <p
                   className={`font-bold tracking-[0.24em] uppercase ${
@@ -790,42 +835,9 @@ export function Stage({
                 );
               })}
             </p>
-            {role === "stage" &&
-              !calm &&
-              tempoLabel(pulse.tempo, {
-                showTempo: projectionAudio.showStageTempo,
-                showBar: projectionAudio.showStageBar,
-              }) && (
-                <p
-                  className={`font-bold tracking-[0.24em] uppercase ${
-                    compact ? "mt-3 text-[10px]" : "mt-[3cqh]"
-                  }`}
-                  style={{
-                    color: theme.highlightColor,
-                    fontSize: compact
-                      ? undefined
-                      : `calc(clamp(14px, 2cqw, 26px) * ${config.fontScale})`,
-                  }}
-                  aria-label={`Tempo: ${tempoLabel(pulse.tempo, {
-                    showTempo: projectionAudio.showStageTempo,
-                    showBar: projectionAudio.showStageBar,
-                  })}`}
-                >
-                  {tempoLabel(pulse.tempo, {
-                    showTempo: projectionAudio.showStageTempo,
-                    showBar: projectionAudio.showStageBar,
-                  })}
-                </p>
-              )}
             {config.showNextPhrase && state.nextPhrase && (
               <div
-                className={
-                  compact
-                    ? "mt-4"
-                    : role === "stage"
-                      ? "mt-[5cqh] rounded-2xl border border-white/25 bg-black/35 px-[3cqw] py-[2.5cqh]"
-                      : "mt-[4.5cqh]"
-                }
+                className={compact ? "mt-4" : "mt-[4.5cqh]"}
               >
                 <div
                   className="mb-2 flex items-center gap-3"
@@ -870,15 +882,10 @@ export function Stage({
                     compact ? "text-xs" : ""
                   }`}
                   style={{
-                    color: rgbaString(
-                      keyed ? "#ffffff" : theme.textColor,
-                      role === "stage" ? 0.9 : 0.5,
-                    ),
+                    color: rgbaString(keyed ? "#ffffff" : theme.textColor, 0.5),
                     fontSize: compact
                       ? undefined
-                      : role === "stage"
-                        ? `calc(clamp(22px, 3.4cqw, 46px) * ${config.fontScale})`
-                        : `calc(clamp(15px, 2cqw, 26px) * ${config.fontScale})`,
+                      : `calc(clamp(15px, 2cqw, 26px) * ${config.fontScale})`,
                   }}
                 >
                   {state.nextPhrase}

@@ -167,7 +167,7 @@ export function ThemeStudio({
   }, [previewPulseOn, previewPaused]);
 
   const previewState: ProjectionState = {
-    version: 6,
+    version: 8,
     phrase: samplePhrase || "Frase de exemplo",
     nextPhrase: "Que a manhã já vem raiando",
     songTitle: "Prévia do tema",

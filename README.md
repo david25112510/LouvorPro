@@ -215,6 +215,27 @@ arquivos-fonte oficiais do projeto Bíblia Livre
 carregados sob demanda — depois que um livro é aberto uma vez, ele fica em
 cache no navegador e a busca não depende de API externa no culto.
 
+## Monitor de retorno do palco (Fase 11 da evolução)
+
+A saída **/projecao/palco** é o monitor da banda — alto contraste e
+fonte enorme para ler de longe, no escuro, sem distrair a
+congregação:
+
+- Frase atual grande e próxima frase em destaque, seção
+  atual/próxima, próximo item/música do plano, tom e BPM, referência
+  bíblica atual/próxima, relógio, cronômetro do culto e do item (com
+  estimativas do plano) e contagem regressiva.
+- **Avisos exclusivos do palco**: mensagens prontas editáveis de um
+  toque (“repete o refrão”, “última vez”, “prepara a ceia”, “sobe o
+  tom”, “encerra suave”) ou texto livre, com expiração configurável
+  e botão de limpar — aparecem **só no retorno**, nunca no telão, na
+  transmissão ou no celular (isolamento testado).
+- Quatro layouts salvos (letra grande; letra + relógio; só
+  relógio/cronômetro; grade de informações), cronômetro do culto
+  iniciar/pausar/zerar com alerta discreto de estouro só no
+  retorno/operador, emergência com instrução calma e reconexão
+  automática restaurando frase, aviso e tempos.
+
 ## Conta, nuvem e offline (Fase 3)
 
 - **Modo local (sem conta):** tudo continua salvo no navegador
@@ -325,9 +346,11 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #12).
 - ✅ **Evolução — Fase 9 (áudio reativo e sincronização musical):**
   mergeada (PR #13).
-- 🔧 **Evolução — Fase 10 (Bíblia profissional):** implementada,
-  aguardando merge. A evolução do produto segue as 22 fases do
-  [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 10 (Bíblia profissional):** mergeada
+  (PR #14).
+- 🔧 **Evolução — Fase 11 (monitor de retorno do palco):**
+  implementada, aguardando publicação/merge. A evolução do produto
+  segue as 22 fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

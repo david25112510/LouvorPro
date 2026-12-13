@@ -629,7 +629,7 @@ test("estado v5/v6 carrega tema resolvido saneado com mídia local", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 7); // Fase 10: estado normaliza para v7
+  assert.equal(parsed.version, 8); // Fase 11: estado normaliza para v8
   assert.equal(parsed.theme?.id, "tema-igreja");
   assert.equal(
     parsed.theme?.background.mediaDataUrl,
@@ -651,7 +651,7 @@ test("estado antigo v1–v4 ganha tema embutido do themeIndex", () => {
       updatedAt: 10,
     });
     assert.ok(parsed);
-    assert.equal(parsed.version, 7); // Fase 10: estado normaliza para v7
+    assert.equal(parsed.version, 8); // Fase 11: estado normaliza para v8
     assert.equal(parsed.theme?.id, "dourado");
     assert.equal(parsed.themeId, "dourado");
     assert.equal(parsed.theme?.background.css, THEMES[4].background);
@@ -698,7 +698,7 @@ test("backup v5 preserva temas personalizados e seleções, sem mídia", () => {
     activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-13T00:00:00.000Z");
-  assert.equal(file.version, 6); // Fase 10: backup v6
+  assert.equal(file.version, 7); // Fase 11: backup v7
   const json = serializeBackup(data, "2026-12-13T00:00:00.000Z");
   assert.ok(!json.includes("base64")); // mídia local fora do backup
   const parsed = parseBackup(json);

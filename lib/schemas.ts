@@ -16,6 +16,11 @@ import {
 } from "./bible-library";
 import { normalizeOutputSettings } from "./outputs";
 import {
+  defaultStageMonitorSettings,
+  normalizeStageMonitorSettings,
+  normalizeStageProjection,
+} from "./stage-monitor";
+import {
   builtinThemeAt,
   builtinThemeIdAt,
   builtinThemeIndex,
@@ -66,6 +71,8 @@ export const DEFAULT_SETTINGS: Settings = {
   audio: normalizeAudioSettings(undefined),
   // Fase 10: Bíblia profissional (BLIVRE selecionada, sem dados pessoais).
   bible: defaultBibleSettings(),
+  // Fase 11: retorno do palco (letra grande, mensagens prontas de fábrica).
+  stageMonitor: defaultStageMonitorSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -507,6 +514,18 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeBibleSettings(value),
     ),
+  // Fase 11 — retorno do palco (layout/mensagens prontas). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva a configuração gravada em vez de apagar, e o clamp local
+  // ganha os padrões.
+  stageMonitor: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? undefined
+        : normalizeStageMonitorSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -567,11 +586,12 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v7 (Fase 10), retrocompatível: campos novos são
+ * Estado da projeção v8 (Fase 11), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v5
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v8
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
- * segue como reserva do tema). O tema resolvido é saneado campo a
+ * segue como reserva do tema; a mensagem do palco, em `stage`, nunca é
+ * renderizada fora da saída palco). O tema resolvido é saneado campo a
  * campo; mídia local só entra aqui como data URL validado.
  */
 export const projectionStateSchema = z.object({
@@ -584,6 +604,7 @@ export const projectionStateSchema = z.object({
       z.literal(5),
       z.literal(6),
       z.literal(7),
+      z.literal(8),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -636,6 +657,15 @@ export const projectionStateSchema = z.object({
     ),
   // Fase 10: versículo do dia da tela de espera/logo.
   verseOfDay: verseOfDaySchema.optional(),
+  // Fase 11: retorno do palco (layout, mensagem exclusiva com
+  // expiração, cronômetro por timestamp, contexto); saneado campo a
+  // campo na leitura (lib/stage-monitor.ts).
+  stage: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeStageProjection(value),
+    ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
     .object({
@@ -745,6 +775,11 @@ export interface LocalStateMessage {
    * Bíblia — quem recebe preserva favoritos/histórico/listas atuais.
    */
   bibleAbsent?: boolean;
+  /**
+   * Fase 11: a aba que enviou é antiga e não conhece o retorno do
+   * palco — quem recebe preserva layout/mensagens prontas atuais.
+   */
+  stageAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -853,6 +888,12 @@ export function clampSettings(
     // Fase 10: ausente/quebrado ganha padrões; a migração do
     // histórico antigo entra na leitura local (lib/repository.ts).
     bible: normalizeBibleSettings(raw.bible ?? defaults.bible),
+    // Fase 11: ausente/quebrado ganha padrões (letra grande e
+    // mensagens prontas de fábrica); campo errado saneia sozinho.
+    stageMonitor: normalizeStageMonitorSettings(
+      raw.stageMonitor ?? defaults.stageMonitor,
+      defaults.stageMonitor,
+    ),
   };
 }
 
@@ -913,6 +954,8 @@ export interface ParsedSnapshot {
   activeServiceId: string | null;
   /** Fase 10: snapshot antigo sem dados da Bíblia (preservar os locais). */
   bibleAbsent?: boolean;
+  /** Fase 11: snapshot antigo sem retorno do palco (preservar o local). */
+  stageAbsent?: boolean;
 }
 
 /**
@@ -934,6 +977,7 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     setlist: parseSetlist(raw.setlist),
     settings: clampSettings(raw.settings),
     bibleAbsent: !(rawSettings && "bible" in rawSettings),
+    stageAbsent: !(rawSettings && "stageMonitor" in rawSettings),
     services,
     activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
@@ -954,7 +998,10 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 7,
+    version: 8,
+    // Estado anterior à Fase 11 ganha o retorno padrão (letra grande,
+    // sem mensagem, cronômetro parado).
+    stage: raw.stage ?? normalizeStageProjection(undefined),
     // Estado anterior à Fase 9 ganha a reação padrão (telão pleno,
     // transmissão/celular desligados).
     audio: raw.audio ?? normalizeProjectionAudio(undefined),
@@ -1023,10 +1070,16 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "bible" in (rawSettings as Record<string, unknown>)
   );
+  const stageAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "stageMonitor" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
     bibleAbsent,
+    stageAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

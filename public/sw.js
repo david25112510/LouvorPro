@@ -6,10 +6,12 @@
  * - livros da Bíblia já abertos (/biblia/*.json) cache-first — a
  *   busca por palavra-chave (Fase 10) carrega os livros sob demanda e,
  *   depois da primeira busca completa, funciona offline;
+ * - retorno do palco (Fase 11) no shell: /projecao/palco abre offline
+ *   e restaura o estado pelo armazenamento local/handshake;
  * - /api/* nunca é cacheado (conta/sincronização sempre rede; offline,
  *   as alterações ficam na fila do app e sobem ao reconectar).
  */
-const CACHE = "louvorpro-v4";
+const CACHE = "louvorpro-v5";
 const SHELL = ["/", "/projecao", "/projecao/palco", "/projecao/transmissao", "/projecao/celular", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-maskable.svg", "/brand/simbolo.svg"];
 
 self.addEventListener("install", (event) => {

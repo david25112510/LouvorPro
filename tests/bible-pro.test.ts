@@ -411,7 +411,7 @@ test("backup v6 carrega dados da Bíblia; backup antigo sinaliza ausência", () 
     activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-13T00:00:00.000Z");
-  assert.equal(file.version, 6);
+  assert.equal(file.version, 7); // Fase 11: backup v7
   const parsed = parseBackup(serializeBackup(data, "2026-12-13T00:00:00.000Z"));
   assert.equal(parsed.ok, true);
   if (parsed.ok) {
@@ -468,7 +468,7 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 7);
+  assert.equal(parsed.version, 8); // Fase 11: normaliza para v8
   assert.equal(parsed.bible?.pages[0][0].role, "dirigente");
   assert.equal(parsed.bible?.nextText, "Próximo texto.");
   assert.equal(parsed.verseOfDay?.label, "Salmos 118:24");
@@ -493,6 +493,6 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(old);
-  assert.equal(old.version, 7);
+  assert.equal(old.version, 8); // Fase 11: estado antigo normaliza para v8
   assert.equal(old.verseOfDay, undefined);
 });

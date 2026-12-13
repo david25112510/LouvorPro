@@ -557,3 +557,63 @@ tradução e crédito.
 Referências cruzadas automáticas ainda não existem: não há fonte
 livre estruturada embutida para isso — use as anotações por passagem
 enquanto essa fonte não é definida.
+
+## Retorno do palco (monitor da banda)
+
+A janela **/projecao/palco** (abra em “Retorno do palco” no painel do
+operador ou em “Saídas de projeção”) é o monitor da banda: fundo
+escuro, alto contraste e fonte enorme para ler de longe, no escuro,
+sem distrair a congregação. Ela mostra a frase atual grande, a
+próxima frase em destaque, a seção atual e a próxima (verso, refrão,
+ponte), o próximo item/música do plano, tom e BPM da música atual, a
+referência bíblica atual/próxima, relógio, cronômetro do culto e do
+item e a contagem regressiva quando o item é de contagem. Arraste a
+janela para o monitor/TV do palco e clique para tela cheia — a
+posição fica lembrada, e fechar/recarregar no meio do culto volta
+sozinho à frase atual.
+
+### Avisos exclusivos do palco
+
+Em “Retorno do palco”, toque numa **mensagem pronta** (“Repete o
+refrão”, “Última vez”, “Prepara a ceia”, “Sobe o tom”, “Encerra
+suave”…) ou digite um **aviso livre** e envie. O aviso aparece em
+destaque **só no retorno do palco** — nunca no telão, na transmissão
+ou no celular —, fica pelo tempo configurado (5 a 300 segundos) e
+sai sozinho; “Limpar aviso” tira na hora. As mensagens prontas são
+editáveis (“Editar mensagens prontas”, uma por linha) e ficam salvas
+no backup e na nuvem. O aviso vale na hora mesmo em modo prévia ou
+com o telão congelado: é comando para a banda, não conteúdo.
+
+### Layouts do retorno
+
+Quatro layouts salvos para a saída palco:
+
+- **Letra grande** — frase atual enorme e próxima em destaque, com
+  seção, tom/BPM e próximo item no rodapé.
+- **Letra + relógio** — letra atual/próxima com relógio e
+  cronômetro sempre visíveis.
+- **Só relógio e cronômetro** — relógio gigante para pregação, ceia
+  e momentos sem letra (a contagem regressiva aparece quando ativa).
+- **Grade de informações** — frase, próxima, seção, tom/BPM,
+  relógio, cronômetros, próximo item e referência bíblica numa grade.
+
+Relógio, cronômetro, próximo item, tom/BPM, seção e alerta de tempo
+podem ser ligados/desligados. Proporção, área segura, espelhamento
+(teleprompter) e escala de fonte da janela continuam em “Saídas de
+projeção”, na configuração da saída palco.
+
+### Cronômetro do culto
+
+“Iniciar cronômetro” começa a contar o culto e o item atual;
+“Pausar” congela os dois; “Zerar” volta ao zero. O tempo do item
+recomeça sozinho quando o item ao vivo muda. Ao lado de cada tempo
+aparece a estimativa do plano (durações informadas nos itens/
+músicas); ao estourar, um alerta discreto aparece **só no retorno e
+no painel do operador** — a congregação nunca vê. Sem duração
+estimada no plano, não há alerta: nada é inventado.
+
+Tela preta, logo ou letras ocultas no telão **não apagam o retorno**:
+a banda continua vendo onde está, com um aviso discreto do estado do
+telão. Na emergência, o retorno mostra uma instrução calma
+(“Respirem. Aguardem a orientação do operador.”) junto do aviso que
+você enviar — nunca um erro técnico para a banda.
