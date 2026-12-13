@@ -1,7 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP, Fases 0–3 + redesign do telão, mergeado em
-2026-12-12) e a direção da refatoração da Fase 2 da evolução. Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fase 1 da
+evolução mergeados; Fase 2 da evolução — refatoração — implementada em
+2026-12-12, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -50,47 +51,66 @@ flowchart LR
 | Bíblia | Bíblia Livre (BLIVRE, CC BY 3.0 BR) em JSON por livro | `public/biblia/*.json`, 66 arquivos, carregados sob demanda |
 | Testes | `node:test` via `tsx` | Lógica pura; ver `docs/TESTING.md` |
 
-## Estrutura de pastas (real, hoje)
+## Estrutura de pastas (após a Fase 2 da evolução)
+
+Fronteiras: **apresentação** em `components/`, **estado/efeitos** em
+`hooks/`, **domínio e serviços** em `lib/`, **adaptadores do navegador**
+em `lib/platform/` e **servidor** em `lib/server/`. Componente não fala
+com `localStorage`/`BroadcastChannel` direto; hook não renderiza; domínio
+não conhece React.
 
 ```
 app/
   layout.tsx            Layout raiz, fonte Archivo, registro do PWA
-  page.tsx              Tela principal (operador/biblioteca/setlist)
+  page.tsx              Tela principal → LouvorApp
   projecao/page.tsx     Janela do telão
   globals.css           Estilos globais e animações
-  api/
-    auth/               register, login, logout, me
-    state/              GET/PUT do snapshot completo (sync)
-    songs/              CRUD de músicas (e songs/[id])
-    setlist/            Setlist do usuário
-    settings/           Preferências do usuário
+  api/                  auth, state, songs, setlist, settings (rotas finas)
 components/
-  LouvorApp.tsx         Operador + biblioteca + setlist + Bíblia (1308 linhas — ver Fase 2)
+  LouvorApp.tsx         Raiz de composição (~410 linhas): orquestra hooks e abas
+  operator/OperatorPanel.tsx  Prévia, controles, tema/ritmo, pulso, frases
+  library/Library.tsx   Biblioteca + editor de frases
+  library/BackupPanel.tsx     Exportar/importar backup JSON
+  setlist/SetlistEditor.tsx   Ordem do culto
+  bible/BiblePanel.tsx  Busca por referência e prévia do versículo
+  ui/styles.ts          Classes compartilhadas (botões, inputs)
   AccountPanel.tsx      Conta, sincronização, indicador online/offline
   Stage.tsx             A tela que a igreja vê (letra animada + fundo pulsante)
   ServiceWorker.tsx     Registro do service worker
+hooks/
+  useAppState.ts        Músicas/setlist/preferências: local, abas, nuvem, fila
+  useBible.ts           Trecho, página, projeção e histórico da Bíblia
+  useProjectionPublisher.ts   Estado seq/sessão, reconexão, pulsos
+  useKeyboardShortcuts.ts     Atalhos com proteções anti-avanço involuntário
+  useAutoHideControls.ts      Controles da projeção que esmaecem
+  useBeat.ts            Batida demo e detecção do bumbo pelo microfone
 lib/
   types.ts              Tipos do domínio (Song, Phrase, Settings, ProjectionState…)
   lyrics.ts             Quebra da letra em frases/seções (puro, testado)
   bible.ts              Livros, parser de referência, paginação (puro, testado)
   sync.ts               Conflito/fila offline/isolamento (puro, testado)
+  setlist.ts            Podar/reordenar setlist (puro, testado)
+  backup.ts             Serializar/validar backup (puro, testado)
+  schemas.ts            Validação zod de tudo que vem de fora
   themes.ts             Os 5 temas originais
   repository.ts         Persistência local + snapshot + fila offline
   projection.ts         Publicação/assinatura operador → projeção
-  useBeat.ts            Batida demo e detecção do bumbo pelo microfone
+  platform/
+    storage.ts          KeyValueStorage (web: localStorage; desktop: trocar aqui)
+    channel.ts          MessageChannelPort (web: BroadcastChannel)
   server/
     auth.ts             Senha, sessão, rate limit
     data.ts             Leitura/escrita isoladas por usuário (Prisma)
     db.ts               Cliente Prisma / banco configurado?
     http.ts             Erros JSON, "banco indisponível"
-    validation.ts       Schemas zod
+    validation.ts       Schemas zod das rotas
 prisma/                 Schema e migrations (PostgreSQL)
 public/
   biblia/               Texto da Bíblia Livre, um JSON por livro
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync (21 testes)
+tests/                  lyrics, bible, sync, regressao-fase1 (42 testes)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -160,30 +180,17 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
-## Direção modular da Fase 2 (refatoração)
+## Refatoração da Fase 2 (feita, aguardando merge)
 
-Objetivo: mesma comportamento, fronteiras claras. A ordem abaixo é a
-sugerida; cada passo é um PR pequeno com os testes verdes.
+Entregue sem mudança de comportamento (42 testes, lint, typecheck e build
+verdes): `LouvorApp.tsx` saiu de 1720 para ~410 linhas como raiz de
+composição; operador/biblioteca/setlist/Bíblia viraram componentes
+próprios; estado do culto, Bíblia, publicação da projeção, atalhos e
+controles que esmaecem viraram hooks; armazenamento e canal entre janelas
+ficaram atrás de adaptadores em `lib/platform/`, que é a costura para o
+desktop (Tauri, Fase 20) trocar a implementação sem tocar em domínio nem
+telas. Decisão registrada em `docs/DECISIONS.md` (D11).
 
-1. **Extrair do `LouvorApp.tsx`** (hoje 1308 linhas com operador, biblioteca,
-   editor de frases, setlist e painel da Bíblia no mesmo arquivo) componentes
-   e hooks por responsabilidade — por exemplo `components/operator/`,
-   `components/library/`, `components/bible/` e hooks de estado do culto —
-   mantendo `Stage.tsx` como apresentação pura da projeção.
-2. **Contrato de projeção versionado e validado:** `ProjectionState` com
-   campo de versão e validação na leitura (zod ou guarda manual), preparando
-   o heartbeat/reconexão da Fase 7 e as saídas da Fase 11/13.
-3. **Persistência atrás de uma interface:** `repository.ts` vira a
-   implementação local de um contrato único (hoje `localStorage`; Fase 14
-   pode trocar por armazenamento estruturado sem tocar nas telas), com
-   validação de schema na leitura em vez de cast direto.
-4. **Domínio puro ampliado e testado:** regras que hoje vivem dentro de
-   componentes (avanço de frases, fila do culto, emergência) descem para
-   `lib/` com testes, no padrão de `lyrics`/`bible`/`sync`.
-5. **Servidor em camadas explícitas:** rotas finas (validar → autenticar →
-   chamar serviço), serviços em `lib/server/` sem depender de `Request`/
-   `Response`, preparando permissões (Fase 16) e testes de integração
-   (Fase 21).
-
-Critérios e limites dessa fase estão no `ROADMAP.md` (Fase 2). Refatoração
-não muda comportamento percebido; se mudar, é outro PR, declarado.
+Próximas fronteiras naturais, nas fases próprias: contrato de projeção
+versionado com heartbeat (Fase 7), persistência estruturada offline
+(Fase 14) e servidor em camadas com permissões (Fases 15–17).

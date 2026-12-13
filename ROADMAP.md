@@ -98,7 +98,7 @@ SaaS (22).
 - **Estado:** em andamento (auditoria e documentação entregues; correções de
   código em frente paralela, pendentes de verificação — ver auditoria).
 
-### Fase 2 — Refatoração da arquitetura · planejada
+### Fase 2 — Refatoração da arquitetura · implementada, aguardando merge
 
 - **Objetivo:** sair do componente monolítico atual (`LouvorApp.tsx`, 1308
   linhas) para módulos com fronteiras claras, sem mudar comportamento.
@@ -108,6 +108,14 @@ SaaS (22).
 - **Critérios de aceite:** nenhum arquivo de componente acima de ~400 linhas
   sem justificativa; comportamento idêntico verificado pelos testes existentes
   mais testes novos da lógica extraída; build/testes verdes.
+- **Estado:** implementada em 2026-12-12 (branch
+  `feature/evolucao-fase-2-refatoracao`, PR aguardando merge do David).
+  `LouvorApp.tsx` virou raiz de composição (~410 linhas); operador,
+  biblioteca, setlist e Bíblia viraram componentes próprios; estado do
+  culto, Bíblia, publicação da projeção, atalhos e controles que esmaecem
+  viraram hooks; armazenamento/canal entre janelas atrás de adaptadores em
+  `lib/platform/` (preparação para o desktop/Tauri). Suíte de 42 testes,
+  lint, typecheck e build verdes, sem mudança de comportamento.
 
 ### Fase 3 — Identidade visual e design system · planejada
 

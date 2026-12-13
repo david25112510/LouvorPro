@@ -1,0 +1,333 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { AccountUser } from "@/components/AccountPanel";
+import { newId } from "@/lib/lyrics";
+import {
+  loadInitialLocalState,
+  loadLocalSnapshot,
+  loadLocalUpdatedAt,
+  loadOfflineQueue,
+  onStorageWriteError,
+  onStorageWriteSuccess,
+  parseStoredSetlist,
+  parseStoredSettings,
+  parseStoredSongs,
+  publishLocalState,
+  saveLocalSnapshot,
+  saveLocalUpdatedAt,
+  saveOfflineQueue,
+  saveSetlist,
+  saveSettings,
+  saveSongs,
+  STORAGE_KEYS,
+  subscribeLocalState,
+  type LocalState,
+} from "@/lib/repository";
+import { parseStoredSnapshot } from "@/lib/schemas";
+import { pruneSetlist } from "@/lib/setlist";
+import {
+  resolveSync,
+  shouldOfferImport,
+  type SyncSnapshot,
+} from "@/lib/sync";
+import type { Settings, Song } from "@/lib/types";
+
+/**
+ * Estado do culto: músicas, setlist e preferências com persistência
+ * local imediata, sincronização entre abas do operador e, logado,
+ * sincronização com a nuvem (última escrita vence, fila offline).
+ * `onRemoteApplied` avisa a tela quando dados da nuvem substituem os
+ * locais (para resetar a música/frase atual).
+ */
+export function useAppState(onRemoteApplied: () => void) {
+  const onRemoteAppliedRef = useRef(onRemoteApplied);
+  useEffect(() => {
+    onRemoteAppliedRef.current = onRemoteApplied;
+  }, [onRemoteApplied]);
+
+  const [initialLocal] = useState(loadInitialLocalState);
+  const [songs, setSongs] = useState<Song[]>(initialLocal.songs);
+  const [setlist, setSetlist] = useState<string[]>(initialLocal.setlist);
+  const [settings, setSettings] = useState<Settings>(initialLocal.settings);
+  // Avisos compreensíveis (salvar local, pop-up, outra aba, backup).
+  const [storageError, setStorageError] = useState<{ key: string; message: string } | null>(null);
+  const [crossTabNotice, setCrossTabNotice] = useState<string | null>(null);
+  const crossTabTimerRef = useRef<number | null>(null);
+  // Identidade desta aba (sync entre abas).
+  const [tabId] = useState(() => newId("aba"));
+
+  const [user, setUser] = useState<AccountUser | null>(null);
+  const [cloudConfigured, setCloudConfigured] = useState<boolean | null>(null);
+  const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
+  const [syncStatus, setSyncStatus] = useState("sincronizado");
+  const [importOffer, setImportOffer] = useState(false);
+  const userRef = useRef<AccountUser | null>(null);
+  const hydratedRef = useRef(false);
+  const applyingRemoteRef = useRef(false);
+  const syncTimerRef = useRef<number | null>(null);
+  const stateRef = useRef({ songs, setlist, settings });
+  useEffect(() => {
+    stateRef.current = { songs, setlist, settings };
+  }, [songs, setlist, settings]);
+
+
+  // Falha ao salvar localmente vira banner, sem travar o culto.
+  useEffect(() => {
+    const offError = onStorageWriteError((error) => {
+      setStorageError(error);
+    });
+    const offSuccess = onStorageWriteSuccess((key) => {
+      setStorageError((current) =>
+        current && current.key === key ? null : current,
+      );
+    });
+    return () => {
+      offError();
+      offSuccess();
+    };
+  }, []);
+
+  const pushSnapshot = useCallback(async (snapshot: SyncSnapshot) => {
+    try {
+      const response = await fetch("/api/state", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(snapshot),
+      });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const data = (await response.json()) as { snapshot?: unknown };
+      const remote = parseStoredSnapshot(data.snapshot);
+      if (!remote) throw new Error("Resposta inválida do servidor.");
+      saveOfflineQueue(null);
+      saveLocalUpdatedAt(remote.updatedAt);
+      setSyncStatus("sincronizado com a nuvem");
+      return true;
+    } catch {
+      // Offline ou servidor fora: guarda na fila para enviar ao reconectar.
+      saveOfflineQueue(snapshot);
+      setSyncStatus("alterações na fila, aguardando conexão");
+      return false;
+    }
+  }, []);
+
+  const scheduleSync = useCallback(() => {
+    if (!userRef.current) return;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    setSyncStatus("sincronizando…");
+    syncTimerRef.current = window.setTimeout(() => {
+      const snapshot: SyncSnapshot = {
+        ...stateRef.current,
+        updatedAt: loadLocalUpdatedAt(),
+      };
+      void pushSnapshot(snapshot);
+    }, 800);
+  }, [pushSnapshot]);
+
+  const firstSaveRef = useRef(true);
+  // Salva local sempre; logado, agenda o envio para a nuvem (com fila offline).
+  // Mudança vinda de outra aba/nuvem não é regravada nem republicada
+  // (sem loop de gravação entre abas).
+  useEffect(() => {
+    if (applyingRemoteRef.current) return;
+    saveSongs(songs);
+    saveSetlist(pruneSetlist(setlist, songs));
+    saveSettings(settings);
+    if (firstSaveRef.current) {
+      firstSaveRef.current = false;
+      return;
+    }
+    publishLocalState({ songs, setlist, settings }, tabId);
+    saveLocalUpdatedAt(new Date().toISOString());
+    if (hydratedRef.current) scheduleSync();
+  }, [songs, setlist, settings, scheduleSync, tabId]);
+
+  const applyRemote = useCallback((snapshot: SyncSnapshot) => {
+    const pruned: SyncSnapshot = {
+      ...snapshot,
+      setlist: pruneSetlist(snapshot.setlist, snapshot.songs),
+    };
+    applyingRemoteRef.current = true;
+    saveLocalSnapshot(pruned);
+    setSongs(pruned.songs);
+    setSetlist(pruned.setlist);
+    setSettings(pruned.settings);
+    onRemoteAppliedRef.current();
+    window.setTimeout(() => {
+      applyingRemoteRef.current = false;
+    }, 0);
+  }, []);
+
+  /** Estado vindo de outra aba do operador: aplica sem regravar/republicar. */
+  const applyFromOtherTab = useCallback((state: LocalState) => {
+    const current = stateRef.current;
+    const next: LocalState = {
+      songs: state.songs,
+      setlist: pruneSetlist(state.setlist, state.songs),
+      settings: state.settings,
+    };
+    if (JSON.stringify(current) === JSON.stringify(next)) return;
+    applyingRemoteRef.current = true;
+    setSongs(next.songs);
+    setSetlist(next.setlist);
+    setSettings(next.settings);
+    setCrossTabNotice(
+      "Dados atualizados em outra aba do LouvorPro — esta tela já está com a versão mais recente.",
+    );
+    if (crossTabTimerRef.current) {
+      window.clearTimeout(crossTabTimerRef.current);
+    }
+    crossTabTimerRef.current = window.setTimeout(
+      () => setCrossTabNotice(null),
+      6000,
+    );
+    window.setTimeout(() => {
+      applyingRemoteRef.current = false;
+    }, 0);
+  }, []);
+
+  // Conflito entre abas: BroadcastChannel (com id de origem) + evento
+  // storage como reserva. Quem recebe aplica; ninguém ecoa.
+  useEffect(() => {
+    const unsubscribe = subscribeLocalState(tabId, applyFromOtherTab);
+    const onStorage = (event: StorageEvent) => {
+      if (event.newValue === null) return;
+      const current = stateRef.current;
+      if (event.key === STORAGE_KEYS.songs) {
+        const songsFromTab = parseStoredSongs(event.newValue);
+        applyFromOtherTab({
+          songs: songsFromTab,
+          setlist: pruneSetlist(current.setlist, songsFromTab),
+          settings: current.settings,
+        });
+      } else if (event.key === STORAGE_KEYS.setlist) {
+        applyFromOtherTab({
+          ...current,
+          setlist: pruneSetlist(parseStoredSetlist(event.newValue), current.songs),
+        });
+      } else if (event.key === STORAGE_KEYS.settings) {
+        applyFromOtherTab({
+          ...current,
+          settings: parseStoredSettings(event.newValue),
+        });
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [applyFromOtherTab, tabId]);
+
+  /** Ao logar: nuvem vazia oferece importar o local; senão, última escrita vence. */
+  const reconcile = useCallback(
+    async (account: AccountUser) => {
+      try {
+        const response = await fetch("/api/state");
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        const data = (await response.json()) as { snapshot?: unknown };
+        const parsedRemote = parseStoredSnapshot(data.snapshot);
+        if (!parsedRemote) throw new Error("Resposta inválida do servidor.");
+        const remote: SyncSnapshot = {
+          ...parsedRemote,
+          setlist: pruneSetlist(parsedRemote.setlist, parsedRemote.songs),
+        };
+        const local = loadLocalSnapshot();
+        if (shouldOfferImport(local, remote)) {
+          setImportOffer(true);
+          setSyncStatus("conta vazia — importe os dados locais quando quiser");
+          return;
+        }
+        const decision = resolveSync(local, remote);
+        if (decision === "remoto") {
+          applyRemote(remote);
+          setSyncStatus("dados da nuvem carregados");
+        } else if (decision === "local") {
+          await pushSnapshot(local);
+        } else {
+          setSyncStatus("sincronizado com a nuvem");
+        }
+      } catch {
+        setSyncStatus("sem conexão com a nuvem — modo local ativo");
+      }
+      void account;
+    },
+    [applyRemote, pushSnapshot],
+  );
+
+  const handleAuth = useCallback(
+    (account: AccountUser | null) => {
+      userRef.current = account;
+      setUser(account);
+      setImportOffer(false);
+      if (account) {
+        setCloudConfigured(true);
+        void reconcile(account);
+      } else {
+        setSyncStatus("sincronizado");
+      }
+    },
+    [reconcile],
+  );
+
+  // Sessão existente + estado online/offline + envio da fila ao reconectar.
+  useEffect(() => {
+    const goOnline = () => {
+      setOnline(true);
+      const queued = loadOfflineQueue();
+      if (queued && userRef.current) void pushSnapshot(queued);
+    };
+    const goOffline = () => setOnline(false);
+    window.addEventListener("online", goOnline);
+    window.addEventListener("offline", goOffline);
+    void (async () => {
+      try {
+        const response = await fetch("/api/auth/me");
+        const data = (await response.json()) as {
+          user: AccountUser | null;
+          cloudConfigured: boolean;
+        };
+        setCloudConfigured(data.cloudConfigured);
+        if (data.user) handleAuth(data.user);
+      } catch {
+        setCloudConfigured(false);
+      } finally {
+        hydratedRef.current = true;
+      }
+    })();
+    return () => {
+      window.removeEventListener("online", goOnline);
+      window.removeEventListener("offline", goOffline);
+    };
+  }, [handleAuth, pushSnapshot]);
+  /** Primeiro login com conta vazia: envia os dados locais para a nuvem. */
+  const importLocal = useCallback(() => {
+    setImportOffer(false);
+    const local = loadLocalSnapshot();
+    const snapshot = { ...local, updatedAt: new Date().toISOString() };
+    saveLocalUpdatedAt(snapshot.updatedAt);
+    void pushSnapshot(snapshot);
+  }, [pushSnapshot]);
+
+  const dismissImport = useCallback(() => setImportOffer(false), []);
+
+  return {
+    songs,
+    setSongs,
+    setlist,
+    setSetlist,
+    settings,
+    setSettings,
+    storageError,
+    setStorageError,
+    crossTabNotice,
+    user,
+    cloudConfigured,
+    online,
+    syncStatus,
+    importOffer,
+    handleAuth,
+    importLocal,
+    dismissImport,
+  };
+}

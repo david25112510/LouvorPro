@@ -9,6 +9,19 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Alterado (Fase 2 da evolução — refatoração da arquitetura)
+
+- `LouvorApp.tsx` (1720 linhas) dividido em raiz de composição (~410),
+  componentes por responsabilidade (`components/operator`, `library`,
+  `setlist`, `bible`, `ui`) e hooks (`useAppState`, `useBible`,
+  `useProjectionPublisher`, `useKeyboardShortcuts`,
+  `useAutoHideControls`, `useBeat`).
+- Armazenamento e canal entre janelas atrás de adaptadores
+  (`lib/platform/storage.ts`, `lib/platform/channel.ts`), preparando o
+  futuro app desktop sem reescrever domínio nem telas.
+- Sem mudança de comportamento: os 42 testes (incl. as 21 regressões da
+  Fase 1), lint, typecheck e build seguem verdes.
+
 ### Adicionado
 
 - Documentação inicial da evolução (Fase 1): `ROADMAP.md` com as 22 fases,

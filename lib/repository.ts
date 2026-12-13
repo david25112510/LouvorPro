@@ -9,6 +9,8 @@ import {
   parseStoredSnapshot,
   type LocalStateMessage,
 } from "./schemas";
+import { browserChannel } from "./platform/channel";
+import { browserStorage } from "./platform/storage";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
 import type { Settings, Song } from "./types";
@@ -118,7 +120,7 @@ function notifyStorageError(key: string): void {
 
 function readRaw(key: string): string | null {
   try {
-    return window.localStorage.getItem(key);
+    return browserStorage.get(key);
   } catch {
     return null;
   }
@@ -137,7 +139,7 @@ function readJson(key: string): unknown {
 /** Grava e devolve true/false; em falha, notifica os ouvintes. */
 export function writeLocal(key: string, value: unknown): boolean {
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    browserStorage.set(key, JSON.stringify(value));
     for (const listener of storageSuccessListeners) {
       try {
         listener(key);
@@ -154,7 +156,7 @@ export function writeLocal(key: string, value: unknown): boolean {
 
 function removeLocal(key: string): boolean {
   try {
-    window.localStorage.removeItem(key);
+    browserStorage.remove(key);
     return true;
   } catch {
     notifyStorageError(key);
@@ -377,33 +379,21 @@ export function publishLocalState(state: LocalState, originId: string): void {
     settings: clampSettings(state.settings),
     sentAt: Date.now(),
   };
-  try {
-    const channel = new BroadcastChannel(OPERATOR_CHANNEL);
-    channel.postMessage(message);
-    channel.close();
-  } catch {
-    // Sem BroadcastChannel: o evento storage das gravações ainda sincroniza.
-  }
+  // Sem BroadcastChannel: o evento storage das gravações ainda sincroniza.
+  browserChannel(OPERATOR_CHANNEL).publish(message);
 }
 
 export function subscribeLocalState(
   ownOriginId: string,
   onState: (state: LocalState) => void,
 ): () => void {
-  let channel: BroadcastChannel | null = null;
-  try {
-    channel = new BroadcastChannel(OPERATOR_CHANNEL);
-    channel.onmessage = (event: MessageEvent<unknown>) => {
-      const message = parseLocalStateMessage(event.data);
-      if (!message || message.originId === ownOriginId) return;
-      onState({
-        songs: message.songs,
-        setlist: pruneSetlist(message.setlist, message.songs),
-        settings: message.settings,
-      });
-    };
-  } catch {
-    channel = null;
-  }
-  return () => channel?.close();
+  return browserChannel(OPERATOR_CHANNEL).subscribe((data) => {
+    const message = parseLocalStateMessage(data);
+    if (!message || message.originId === ownOriginId) return;
+    onState({
+      songs: message.songs,
+      setlist: pruneSetlist(message.setlist, message.songs),
+      settings: message.settings,
+    });
+  });
 }
