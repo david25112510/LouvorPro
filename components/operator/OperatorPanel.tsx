@@ -24,7 +24,9 @@ import {
   type ProjectionConnection,
 } from "@/lib/operator";
 import { themeAt } from "@/lib/themes";
+import { filterSongs } from "@/lib/library";
 import type {
+  Phrase,
   ProjectionState,
   Settings,
   Song,
@@ -45,6 +47,8 @@ export interface OperatorPanelProps {
   queue: Song[];
   hasSetlist: boolean;
   currentSong: Song | null;
+  /** Frases da música atual já na ordem de execução (Fase 5). */
+  executionPhrases: Phrase[];
   safePhraseIndex: number;
   micActive: boolean;
   micError: string | null;
@@ -97,6 +101,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
     queue,
     hasSetlist,
     currentSong,
+    executionPhrases,
     safePhraseIndex,
     connection,
     history,
@@ -111,18 +116,15 @@ export function OperatorPanel(props: OperatorPanelProps) {
       (liveState.displayMode ?? "content") === "content",
   );
   const sections = useMemo(
-    () => sectionJumps(currentSong?.phrases ?? []),
-    [currentSong],
+    () => sectionJumps(executionPhrases),
+    [executionPhrases],
   );
-  const librarySongs = useMemo(() => {
-    const query = libraryQuery.trim().toLowerCase();
-    if (!query) return songs;
-    return songs.filter(
-      (song) =>
-        song.title.toLowerCase().includes(query) ||
-        (song.artist ?? "").toLowerCase().includes(query),
-    );
-  }, [libraryQuery, songs]);
+  // Fase 5: busca sem acento (título/trecho/autor/etiqueta) e só
+  // músicas ativas — arquivada/lixeira não aparece para projetar.
+  const librarySongs = useMemo(
+    () => filterSongs(songs, { query: libraryQuery }),
+    [libraryQuery, songs],
+  );
 
   const kbd = (code: string) => (
     <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">
@@ -218,7 +220,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Input
               label="Buscar na biblioteca"
               labelHidden
-              placeholder="Buscar música ou artista…"
+              placeholder="Buscar música, trecho, autor…"
               value={libraryQuery}
               onChange={(event) => setLibraryQuery(event.target.value)}
             />
@@ -237,7 +239,9 @@ export function OperatorPanel(props: OperatorPanelProps) {
                   >
                     <span className="block truncate">{song.title}</span>
                     <span className="text-xs opacity-75">
+                      {song.favorite ? "★ " : ""}
                       {song.phrases.length} frases
+                      {song.musicalKey ? ` · Tom ${song.musicalKey}` : ""}
                       {song.artist ? ` · ${song.artist}` : ""}
                     </span>
                   </button>
@@ -394,42 +398,43 @@ export function OperatorPanel(props: OperatorPanelProps) {
             </div>
           )}
           <ol className="mt-4 max-h-72 space-y-1.5 overflow-y-auto pr-1">
-            {currentSong?.phrases.map((phrase, index) => {
-              const isLivePhrase =
-                !liveState.bible &&
-                liveState.songTitle === currentSong.title &&
-                liveState.phrase === phrase.text &&
-                (liveState.displayMode ?? "content") === "content" &&
-                !liveState.emergency;
-              return (
-                <li key={phrase.id}>
-                  <button
-                    type="button"
-                    onClick={() => onGoTo(currentSong.id, index)}
-                    aria-current={index === safePhraseIndex || undefined}
-                    className={`w-full rounded-campo px-4 py-2.5 text-left transition duration-200 ease-suave ${
-                      index === safePhraseIndex
-                        ? "bg-dourado font-bold text-sobre-dourado shadow-brilho"
-                        : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
-                    }`}
-                  >
-                    {phrase.section && (
-                      <span className="mr-2 text-xs font-bold tracking-wider uppercase opacity-70">
-                        {phrase.section}
-                      </span>
-                    )}
-                    {phrase.text}
-                    {isLivePhrase && (
-                      <span className="ml-2">
-                        <Badge tone={index === safePhraseIndex ? "neutro" : "sucesso"}>
-                          ao vivo
-                        </Badge>
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
+            {currentSong &&
+              executionPhrases.map((phrase, index) => {
+                const isLivePhrase =
+                  !liveState.bible &&
+                  liveState.songTitle === currentSong.title &&
+                  liveState.phrase === phrase.text &&
+                  (liveState.displayMode ?? "content") === "content" &&
+                  !liveState.emergency;
+                return (
+                  <li key={`${phrase.id}-${index}`}>
+                    <button
+                      type="button"
+                      onClick={() => onGoTo(currentSong.id, index)}
+                      aria-current={index === safePhraseIndex || undefined}
+                      className={`w-full rounded-campo px-4 py-2.5 text-left transition duration-200 ease-suave ${
+                        index === safePhraseIndex
+                          ? "bg-dourado font-bold text-sobre-dourado shadow-brilho"
+                          : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                      }`}
+                    >
+                      {phrase.section && (
+                        <span className="mr-2 text-xs font-bold tracking-wider uppercase opacity-70">
+                          {phrase.section}
+                        </span>
+                      )}
+                      {phrase.text}
+                      {isLivePhrase && (
+                        <span className="ml-2">
+                          <Badge tone={index === safePhraseIndex ? "neutro" : "sucesso"}>
+                            ao vivo
+                          </Badge>
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                  );
+              })}
           </ol>
         </Card>
 

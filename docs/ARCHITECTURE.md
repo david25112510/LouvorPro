@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–3
-da evolução mergeadas; Fase 4 da evolução — painel profissional do
-operador — implementada em 2026-12-12, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–4
+da evolução mergeadas; Fase 5 da evolução — biblioteca profissional de
+louvores — implementada em 2026-12-12, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -72,7 +72,9 @@ components/
   operator/OperatorSettings.tsx  Tema/ritmo, pulso+nível, logo da igreja, atalhos
   operator/ShortcutEditor.tsx    Atalhos personalizáveis com validação
   operator/SimpleMode.tsx        Modo simplificado do voluntário
-  library/Library.tsx   Biblioteca + editor de frases
+  library/Library.tsx   Biblioteca: busca/filtros/visões, ações, exportação
+  library/SongEditor.tsx      Editor completo (cadastro, frases, arranjo, histórico)
+  library/ImportPanel.tsx     Importar texto/.txt/.json com prévia e duplicadas
   library/BackupPanel.tsx     Exportar/importar backup JSON
   setlist/SetlistEditor.tsx   Ordem do culto
   bible/BiblePanel.tsx  Busca por referência e prévia do versículo
@@ -91,7 +93,9 @@ hooks/
 lib/
   types.ts              Tipos do domínio (Song, Phrase, Settings, ProjectionState…)
   operator.ts           Prévia×ao vivo, comandos, histórico, atalhos, logo (puro, testado)
-  lyrics.ts             Quebra da letra em frases/seções (puro, testado)
+  library.ts            Biblioteca: busca/filtros, arranjo, arquivo/lixeira, uso (puro, testado)
+  song-io.ts            Importar/exportar música/biblioteca JSON+texto (puro, testado)
+  lyrics.ts             Quebra da letra em frases/seções normalizadas (puro, testado)
   bible.ts              Livros, parser de referência, paginação (puro, testado)
   sync.ts               Conflito/fila offline/isolamento (puro, testado)
   setlist.ts            Podar/reordenar setlist (puro, testado)
@@ -115,7 +119,7 @@ public/
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync, regressao-fase1, operator (67 testes)
+tests/                  lyrics, bible, sync, regressao-fase1, operator, library (90 testes)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -195,7 +199,31 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
-## Painel profissional do operador (Fase 4, aguardando merge)
+## Biblioteca profissional de louvores (Fase 5, aguardando merge)
+
+Cadastro completo no próprio `Song` (título alternativo, compositores,
+intérprete/ministério, álbum, ano, idioma, tom, BPM, compasso, duração,
+etiquetas, categorias, observações, CCLI/código interno, direitos e
+fonte quando informados, favorito, arquivada, lixeira com restauração,
+última utilização e contagem de uso, ordem de execução de seções
+repetível, histórico de alterações com teto de 100; frase ganha slide
+personalizado). Migração tolerante no schema zod: local, backup v1 e
+nuvem antiga ganham padrões seguros sem perda; backup atual é v2.
+Lógica pura em `lib/library.ts` (busca sem acento em título/trecho/
+autor/etiqueta, filtros combináveis, visões todas/favoritas/recentes/
+mais utilizadas/arquivadas/lixeira, ordenação, duplicação) e
+`lib/song-io.ts` (JSON próprio versionado + texto legível com ida e
+volta, prévia com duplicadas sinalizadas, nunca sobrescreve). A
+projeção e o painel navegam pelas frases da ordem de execução
+(`executionPhrases`); arquivada/lixeira sai de busca padrão, setlist
+(poda só com ativas) e culto. Uso registra quando a música entra no
+telão (`ProjectionState.songId`, opcional e retrocompatível).
+PostgreSQL ganha as colunas com padrão seguro (migration
+`20261213010000_fase5_biblioteca`, escrita à mão — nuvem desligada,
+validação do Prisma pendente neste ambiente). Decisão D14; guia em
+`docs/USER_GUIDE.md`.
+
+## Painel profissional do operador (Fase 4, mergeada no PR #8)
 
 Quatro áreas no operador (biblioteca de conteúdos com Bíblia, plano do
 culto, pré-visualização, projeção ao vivo) + barra de indicadores
@@ -209,7 +237,7 @@ operador (`louvorpro.church-logo.v1`), fora de nuvem e backup. Modo
 simplificado e projeção nesta tela operam sempre em direto. Guia de uso
 em `docs/USER_GUIDE.md`; decisão registrada em `docs/DECISIONS.md` (D13).
 
-## Refatoração da Fase 2 (feita, aguardando merge)
+## Refatoração da Fase 2 (mergeada no PR #6)
 
 Entregue sem mudança de comportamento (42 testes, lint, typecheck e build
 verdes): `LouvorApp.tsx` saiu de 1720 para ~410 linhas como raiz de

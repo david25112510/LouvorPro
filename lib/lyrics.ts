@@ -13,6 +13,85 @@ export function newId(prefix = "id"): string {
 
 const SECTION_PATTERN = /^\s*[\[(]\s*([^\])]+?)\s*[\])]\s*:?\s*$/;
 
+/**
+ * Seções nomeadas da Fase 5. O rótulo guardado na frase continua sendo
+ * texto livre (ex.: "Verso 1", "Aviso"), mas nomes conhecidos são
+ * normalizados para a forma canônica — assim [refrao], [REFRÃO] e
+ * [Chorus] viram "Refrão" e a ordem de execução casa sem esforço.
+ */
+export const SECTION_KINDS = [
+  "Introdução",
+  "Verso",
+  "Pré-refrão",
+  "Refrão",
+  "Ponte",
+  "Coro final",
+  "Instrumental",
+  "Espontâneo",
+] as const;
+
+const SECTION_ALIASES: Record<string, string> = {
+  intro: "Introdução",
+  introducao: "Introdução",
+  abertura: "Introdução",
+  verso: "Verso",
+  verse: "Verso",
+  estrofe: "Verso",
+  "pre-refrao": "Pré-refrão",
+  "pre refrao": "Pré-refrão",
+  prerefrao: "Pré-refrão",
+  "pre-chorus": "Pré-refrão",
+  "pre chorus": "Pré-refrão",
+  refrao: "Refrão",
+  chorus: "Refrão",
+  coro: "Refrão",
+  ponte: "Ponte",
+  bridge: "Ponte",
+  "coro final": "Coro final",
+  "refrao final": "Coro final",
+  final: "Coro final",
+  outro: "Coro final",
+  instrumental: "Instrumental",
+  solo: "Instrumental",
+  espontaneo: "Espontâneo",
+  spontaneous: "Espontâneo",
+  ministerio: "Espontâneo",
+};
+
+/** Sem acento, minúsculo, espaços colapsados — base das comparações. */
+export function foldText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * Normaliza um rótulo de seção: nome conhecido vira a forma canônica
+ * preservando o número ("verso 2" → "Verso 2", "v1" → "Verso 1",
+ * "r" → "Refrão"); nome livre só ganha a primeira letra maiúscula.
+ */
+export function normalizeSectionName(raw: string): string {
+  const cleaned = raw.trim().replace(/\s+/g, " ");
+  if (!cleaned) return cleaned;
+  const folded = foldText(cleaned);
+  const short = folded.match(/^([vrcp])(\d+)?$/);
+  if (short) {
+    const base = { v: "Verso", r: "Refrão", c: "Refrão", p: "Ponte" }[
+      short[1] as "v" | "r" | "c" | "p"
+    ];
+    return short[2] ? `${base} ${short[2]}` : base;
+  }
+  const numbered = folded.match(/^(.+?)\s+(\d+)$/);
+  if (numbered && SECTION_ALIASES[numbered[1]]) {
+    return `${SECTION_ALIASES[numbered[1]]} ${numbered[2]}`;
+  }
+  if (SECTION_ALIASES[folded]) return SECTION_ALIASES[folded];
+  return capitalize(cleaned);
+}
+
 /** Linhas mais longas que isto são quebradas em frases menores. */
 export const MAX_PHRASE_CHARS = 100;
 
@@ -71,7 +150,7 @@ export function parseLyrics(raw: string): Phrase[] {
 
     const sectionMatch = text.match(SECTION_PATTERN);
     if (sectionMatch) {
-      section = capitalize(sectionMatch[1].trim());
+      section = normalizeSectionName(sectionMatch[1]);
       continue;
     }
 

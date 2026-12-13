@@ -15,22 +15,92 @@ interface SongRow {
   clientId: string;
   title: string;
   artist: string | null;
+  // Fase 5: colunas podem vir nulas/ausentes em linhas antigas; o
+  // saneamento final é do schema (parseSongs na borda da API/cliente).
+  alternateTitle: string | null;
+  composers: unknown;
+  album: string | null;
+  year: number | null;
+  language: string | null;
+  musicalKey: string | null;
+  bpm: number | null;
+  timeSignature: string | null;
+  durationSec: number | null;
+  tags: unknown;
+  categories: unknown;
+  notes: string | null;
+  ccli: string | null;
+  copyright: string | null;
+  lyricsSource: string | null;
+  favorite: boolean | null;
+  archived: boolean | null;
+  deletedAt: Date | null;
+  lastUsedAt: Date | null;
+  useCount: number | null;
+  arrangement: unknown;
+  history: unknown;
   createdAt: Date;
   updatedAt: Date;
-  phrases: { clientId: string; text: string; section: string | null; position: number }[];
+  phrases: {
+    clientId: string;
+    text: string;
+    section: string | null;
+    custom: boolean | null;
+    position: number;
+  }[];
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value)
+    ? value.filter((item): item is string => typeof item === "string")
+    : [];
+}
+
+function historyList(value: unknown): Song["history"] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (item): item is Song["history"][number] =>
+      Boolean(item) &&
+      typeof item === "object" &&
+      typeof (item as { at?: unknown }).at === "string" &&
+      typeof (item as { summary?: unknown }).summary === "string",
+  );
 }
 
 function toSong(row: SongRow): Song {
   return {
     id: row.clientId,
     title: row.title,
+    alternateTitle: row.alternateTitle ?? undefined,
     artist: row.artist ?? undefined,
+    composers: stringList(row.composers),
+    album: row.album ?? undefined,
+    year: row.year ?? undefined,
+    language: row.language ?? "pt-BR",
+    musicalKey: row.musicalKey ?? undefined,
+    bpm: row.bpm ?? undefined,
+    timeSignature: row.timeSignature ?? undefined,
+    durationSec: row.durationSec ?? undefined,
+    tags: stringList(row.tags),
+    categories: stringList(row.categories),
+    notes: row.notes ?? undefined,
+    ccli: row.ccli ?? undefined,
+    copyright: row.copyright ?? undefined,
+    lyricsSource: row.lyricsSource ?? undefined,
+    favorite: row.favorite === true,
+    archived: row.archived === true,
+    deletedAt: row.deletedAt?.toISOString(),
+    lastUsedAt: row.lastUsedAt?.toISOString(),
+    useCount: row.useCount ?? 0,
+    arrangement: stringList(row.arrangement),
+    history: historyList(row.history),
     phrases: [...row.phrases]
       .sort((a, b) => a.position - b.position)
       .map((phrase) => ({
         id: phrase.clientId,
         text: phrase.text,
         section: phrase.section ?? undefined,
+        custom: phrase.custom === true ? true : undefined,
       })),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -55,10 +125,41 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
   const data = {
     title: song.title,
     artist: song.artist ?? null,
+    alternateTitle: song.alternateTitle ?? null,
+    composers: song.composers,
+    album: song.album ?? null,
+    year: song.year ?? null,
+    language: song.language,
+    musicalKey: song.musicalKey ?? null,
+    bpm: song.bpm ?? null,
+    timeSignature: song.timeSignature ?? null,
+    durationSec: song.durationSec ?? null,
+    tags: song.tags,
+    categories: song.categories,
+    notes: song.notes ?? null,
+    ccli: song.ccli ?? null,
+    copyright: song.copyright ?? null,
+    lyricsSource: song.lyricsSource ?? null,
+    favorite: song.favorite,
+    archived: song.archived,
+    deletedAt: song.deletedAt ? new Date(song.deletedAt) : null,
+    lastUsedAt: song.lastUsedAt ? new Date(song.lastUsedAt) : null,
+    useCount: song.useCount,
+    arrangement: song.arrangement,
+    history: song.history,
   };
+  const createdAt = new Date(song.createdAt);
   const row = (existing
     ? await db.song.update({ where: { id: existing.id }, data })
-    : await db.song.create({ data: { ...data, userId, clientId: song.id } })) as {
+    : await db.song.create({
+        data: {
+          ...data,
+          userId,
+          clientId: song.id,
+          // Preserva a data de criação do navegador na primeira subida.
+          ...(Number.isNaN(createdAt.getTime()) ? {} : { createdAt }),
+        },
+      })) as {
     id: string;
   };
   await db.phrase.deleteMany({ where: { songId: row.id } });
@@ -69,6 +170,7 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
         clientId: phrase.id,
         text: phrase.text,
         section: phrase.section ?? null,
+        custom: phrase.custom === true,
         position,
       },
     });

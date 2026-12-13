@@ -1,4 +1,4 @@
-import { newId, parseLyrics } from "./lyrics";
+import { parseLyrics } from "./lyrics";
 import {
   clampSettings,
   DEFAULT_SETTINGS,
@@ -12,6 +12,7 @@ import {
 import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
 import { isValidLogoDataUrl } from "./operator";
+import { createSong } from "./library";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
 import type { Settings, Song } from "./types";
@@ -59,15 +60,13 @@ Teu amor me alcançou no caminho
 E a festa já vai começar`;
 
 function exampleSong(): Song {
-  const now = new Date().toISOString();
-  return {
-    id: newId("musica"),
+  return createSong({
     title: "Exemplo — Manhã raiando",
     artist: "Texto original do LouvorPro",
+    categories: ["Exemplo"],
+    notes: "Música de exemplo com texto original, só para testar o fluxo.",
     phrases: parseLyrics(EXAMPLE_LYRICS),
-    createdAt: now,
-    updatedAt: now,
-  };
+  });
 }
 
 // ---- Erros de gravação: retorno + notificação ----

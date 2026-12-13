@@ -26,6 +26,13 @@ Fase 1 (2026-12-12, `npm test`: 21 pass, 0 fail):
 | `tests/bible.test.ts` (10) | Os 66 livros cadastrados, referência por extenso/com dois-pontos, sem acento, abreviação, capítulo inteiro, intervalo de versículos, Jó × João, livro de um capítulo, erros amigáveis, paginação sem cortar versículo |
 | `tests/sync.test.ts` (4) | "Última escrita vence" (`resolveSync`), oferta de importação em conta nova, fila offline guardando só o snapshot mais recente, isolamento por usuário (`onlyOwnedBy`/`isOwnedBy`) |
 
+Desde então a suíte cresceu com cada fase (90 testes na Fase 5):
+`tests/regressao-fase1.test.ts` (regressões da auditoria),
+`tests/operator.test.ts` (prévia×ao vivo, comandos, atalhos — Fase 4) e
+`tests/library.test.ts` (busca/filtros, ordem de execução,
+arquivo/lixeira, duplicação, importação/exportação, migração de dados
+antigos e contagem de uso — Fase 5).
+
 O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
 teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda
 não têm teste automatizado — são verificados manualmente, e isso é um limite

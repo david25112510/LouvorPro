@@ -1,5 +1,6 @@
 "use client";
 
+import { isActiveSong } from "@/lib/library";
 import { pruneSetlist, reorderSetlist } from "@/lib/setlist";
 import type { Song } from "@/lib/types";
 import { Button, Card, CardTitle, EmptyState } from "@/components/ui";
@@ -23,7 +24,9 @@ export function SetlistEditor({
   const items = pruned
     .map((id) => byId.get(id))
     .filter((song): song is Song => Boolean(song));
-  const available = songs.filter((song) => !pruned.includes(song.id));
+  const available = songs.filter(
+    (song) => isActiveSong(song) && !pruned.includes(song.id),
+  );
 
   return (
     <section className="grid gap-6 lg:grid-cols-2">
@@ -48,6 +51,8 @@ export function SetlistEditor({
                 <span className="block truncate font-bold text-texto">{song.title}</span>
                 <span className="text-sm text-texto-suave">
                   {song.phrases.length} frases
+                  {song.musicalKey ? ` · Tom ${song.musicalKey}` : ""}
+                  {song.bpm ? ` · ${song.bpm} BPM` : ""}
                 </span>
               </span>
               <Button
@@ -96,7 +101,16 @@ export function SetlistEditor({
               key={song.id}
               className="flex items-center justify-between gap-2 rounded-campo border border-linha/70 bg-superficie-fundo p-3 transition duration-200 ease-suave hover:border-linha-forte"
             >
-              <span className="font-semibold text-texto">{song.title}</span>
+              <span className="font-semibold text-texto">
+                {song.favorite ? "★ " : ""}
+                {song.title}
+                {song.musicalKey ? (
+                  <span className="font-normal text-texto-suave">
+                    {" "}
+                    · Tom {song.musicalKey}
+                  </span>
+                ) : null}
+              </span>
               <Button
                 size="sm"
                 onClick={() => onChange([...pruned, song.id])}

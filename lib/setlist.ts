@@ -1,3 +1,4 @@
+import { isActiveSong } from "./library";
 import { moveItem } from "./lyrics";
 import type { Song } from "./types";
 
@@ -10,13 +11,19 @@ import type { Song } from "./types";
  * bruto e move o item errado.
  */
 
-/** Remove ids sem música correspondente e duplicados, preservando a ordem. */
+/**
+ * Remove ids sem música correspondente e duplicados, preservando a ordem.
+ * Fase 5: música arquivada ou na lixeira também sai do setlist — ela não
+ * pode ir ao telão; desarquivar/restaurar não a recoloca sozinha.
+ */
 export function pruneSetlist(
   setlist: readonly string[],
   songs: readonly Song[] | readonly string[],
 ): string[] {
   const valid = new Set(
-    songs.map((song) => (typeof song === "string" ? song : song.id)),
+    songs
+      .filter((song) => typeof song === "string" || isActiveSong(song))
+      .map((song) => (typeof song === "string" ? song : song.id)),
   );
   const seen = new Set<string>();
   const pruned: string[] = [];

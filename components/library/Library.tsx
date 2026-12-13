@@ -1,19 +1,71 @@
 "use client";
 
-import { useState } from "react";
-import { moveItem, newId, parseLyrics } from "@/lib/lyrics";
-import type { Phrase, Song } from "@/lib/types";
+import { useMemo, useState } from "react";
 import {
+  archiveSong,
+  createSong,
+  duplicateSong,
+  emptyTrash,
+  filterSongs,
+  formatDuration,
+  isActiveSong,
+  libraryFacets,
+  parseCommaList,
+  restoreSong,
+  toggleFavorite,
+  trashDaysLeft,
+  trashSong,
+  TRASH_RETENTION_DAYS,
+  type LibrarySort,
+  type LibraryView,
+} from "@/lib/library";
+import { parseLyrics } from "@/lib/lyrics";
+import {
+  libraryFileName,
+  libraryToText,
+  serializeSongFile,
+  songFileName,
+  songToText,
+} from "@/lib/song-io";
+import type { Song } from "@/lib/types";
+import {
+  Alert,
   Badge,
   Button,
   Card,
   CardTitle,
   EmptyState,
   Input,
+  Select,
   Textarea,
 } from "@/components/ui";
+import { downloadTextFile } from "./download";
+import { ImportPanel } from "./ImportPanel";
+import { SongEditor } from "./SongEditor";
 
-/** Biblioteca de músicas: cadastro colando a letra, busca e edição de frases. */
+const VIEWS: { value: LibraryView; label: string }[] = [
+  { value: "todas", label: "Todas" },
+  { value: "favoritas", label: "Favoritas" },
+  { value: "recentes", label: "Recentes" },
+  { value: "mais-utilizadas", label: "Mais utilizadas" },
+  { value: "arquivadas", label: "Arquivadas" },
+  { value: "lixeira", label: "Lixeira" },
+];
+
+const SORTS: { value: LibrarySort; label: string }[] = [
+  { value: "titulo", label: "Título (A–Z)" },
+  { value: "mais-utilizadas", label: "Mais utilizadas" },
+  { value: "ultima-utilizacao", label: "Última utilização" },
+  { value: "atualizadas", label: "Atualizadas por último" },
+  { value: "criacao", label: "Criadas por último" },
+];
+
+/**
+ * Biblioteca profissional de louvores (Fase 5): cadastro colando a
+ * letra, busca instantânea sem acento, filtros combináveis,
+ * favoritos, duplicar, arquivar, lixeira com restauração, editor
+ * completo, importação com prévia e exportação JSON/texto.
+ */
 export function Library({
   songs,
   onChange,
@@ -26,245 +78,484 @@ export function Library({
   setlist: string[];
 }) {
   const [search, setSearch] = useState("");
+  const [view, setView] = useState<LibraryView>("todas");
+  const [sort, setSort] = useState<LibrarySort>("titulo");
+  const [category, setCategory] = useState("");
+  const [tag, setTag] = useState("");
+  const [musicalKey, setMusicalKey] = useState("");
+  const [language, setLanguage] = useState("");
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
+
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
   const [lyrics, setLyrics] = useState("");
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [newKey, setNewKey] = useState("");
+  const [newTags, setNewTags] = useState("");
+  const [newCategories, setNewCategories] = useState("");
 
-  const filtered = songs.filter((song) => {
-    const term = search.trim().toLowerCase();
-    if (!term) return true;
-    return (
-      song.title.toLowerCase().includes(term) ||
-      (song.artist ?? "").toLowerCase().includes(term) ||
-      song.phrases.some((phrase) => phrase.text.toLowerCase().includes(term))
-    );
-  });
+  const facets = useMemo(() => libraryFacets(songs), [songs]);
+  const filtered = useMemo(
+    () =>
+      filterSongs(songs, {
+        query: search,
+        view,
+        sort,
+        category: category || undefined,
+        tag: tag || undefined,
+        musicalKey: musicalKey || undefined,
+        language: language || undefined,
+      }),
+    [category, language, musicalKey, search, songs, sort, tag, view],
+  );
+  const activeCount = songs.filter(isActiveSong).length;
+  const trashCount = songs.filter((song) => song.deletedAt).length;
+
+  const replace = (next: Song) =>
+    onChange(songs.map((song) => (song.id === next.id ? next : song)));
 
   const create = () => {
     const phrases = parseLyrics(lyrics);
     if (!title.trim() || phrases.length === 0) return;
-    const now = new Date().toISOString();
     onChange([
       ...songs,
-      {
-        id: newId("musica"),
+      createSong({
         title: title.trim(),
         artist: artist.trim() || undefined,
+        musicalKey: newKey.trim() || undefined,
+        tags: parseCommaList(newTags),
+        categories: parseCommaList(newCategories),
         phrases,
-        createdAt: now,
-        updatedAt: now,
-      },
+      }),
     ]);
     setTitle("");
     setArtist("");
     setLyrics("");
+    setNewKey("");
+    setNewTags("");
+    setNewCategories("");
+    setFeedback(`"${title.trim()}" entrou na biblioteca.`);
   };
 
-  const updateSong = (song: Song) =>
-    onChange(
-      songs.map((item) =>
-        item.id === song.id
-          ? { ...song, updatedAt: new Date().toISOString() }
-          : item,
-      ),
+  const exportLibrary = (format: "json" | "txt") => {
+    const exportable = songs.filter((song) => !song.deletedAt);
+    const ok = downloadTextFile(
+      libraryFileName(format),
+      format === "json"
+        ? serializeSongFile(exportable, "biblioteca")
+        : libraryToText(exportable),
+      format === "json" ? "application/json" : "text/plain",
     );
+    setFeedback(
+      ok
+        ? `Biblioteca exportada (${exportable.length} música(s), sem a lixeira).`
+        : "Não consegui gerar o arquivo neste navegador.",
+    );
+  };
 
-  return (
-    <section className="grid gap-6 lg:grid-cols-2">
-      <Card>
-        <CardTitle>Nova música</CardTitle>
-        <p className="mt-1 mb-4 text-sm text-texto-suave">
-          Cole a letra: cada linha vira uma frase na tela. Use [Verso], [Refrão]
-          para marcar as seções.
-        </p>
-        <div className="space-y-3">
-          <Input
-            label="Título da música"
-            placeholder="Ex.: Nome do louvor"
-            maxLength={500}
-            value={title}
-            onChange={(event) => setTitle(event.target.value)}
-          />
-          <Input
-            label="Artista / ministério (opcional)"
-            placeholder="Quem canta ou compôs"
-            maxLength={500}
-            value={artist}
-            onChange={(event) => setArtist(event.target.value)}
-          />
-          <Textarea
-            label="Letra"
-            className="min-h-56"
-            placeholder={"[Verso]\nPrimeira frase da letra\nSegunda frase da letra\n[Refrão]\nFrase do refrão"}
-            value={lyrics}
-            onChange={(event) => setLyrics(event.target.value)}
-          />
-          <Button
-            variant="primary"
-            onClick={create}
-            disabled={!title.trim() || parseLyrics(lyrics).length === 0}
-          >
-            Salvar música
-          </Button>
-        </div>
-      </Card>
+  const exportSong = (song: Song, format: "json" | "txt") => {
+    const ok = downloadTextFile(
+      songFileName(song, format),
+      format === "json"
+        ? serializeSongFile([song], "musica")
+        : songToText(song),
+      format === "json" ? "application/json" : "text/plain",
+    );
+    setFeedback(
+      ok
+        ? `"${song.title}" exportada em ${format.toUpperCase()}.`
+        : "Não consegui gerar o arquivo neste navegador.",
+    );
+  };
 
-      <Card>
-        <CardTitle className="mb-4">Biblioteca ({songs.length})</CardTitle>
-        <Input
-          label="Buscar na biblioteca"
-          labelHidden
-          wrapperClassName="mb-4"
-          type="search"
-          placeholder="Buscar por título ou trecho da letra…"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-        />
-        <ul className="space-y-3">
-          {filtered.map((song) => (
-            <li
-              key={song.id}
-              className="rounded-campo border border-linha/70 bg-superficie-fundo p-4 transition duration-200 ease-suave hover:border-linha-forte"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="font-display font-bold text-texto">
-                    {song.title}
-                    {setlist.includes(song.id) && (
-                      <Badge tone="dourado" className="ml-2 align-middle">
-                        No setlist
-                      </Badge>
-                    )}
-                  </p>
-                  <p className="text-sm text-texto-suave">
-                    {song.artist ? `${song.artist} · ` : ""}
-                    {song.phrases.length} frases
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    size="sm"
-                    disabled={setlist.includes(song.id)}
-                    onClick={() => onAddToSetlist(song.id)}
-                  >
-                    {setlist.includes(song.id) ? "No setlist" : "+ Setlist"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    aria-expanded={editingId === song.id}
-                    onClick={() =>
-                      setEditingId(editingId === song.id ? null : song.id)
-                    }
-                  >
-                    {editingId === song.id ? "Fechar" : "Editar frases"}
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="danger"
-                    onClick={() => {
-                      if (window.confirm(`Excluir "${song.title}"?`)) {
-                        onChange(songs.filter((item) => item.id !== song.id));
-                      }
-                    }}
-                  >
-                    Excluir
-                  </Button>
-                </div>
-              </div>
-              {editingId === song.id && (
-                <PhraseEditor song={song} onChange={updateSong} />
-              )}
-            </li>
-          ))}
-          {filtered.length === 0 && (
-            <li>
-              <EmptyState
-                title="Nenhuma música encontrada"
-                description={
-                  search.trim()
-                    ? "Tente outro trecho do título ou da letra."
-                    : "Cadastre a primeira música colando a letra ao lado."
-                }
-              />
-            </li>
-          )}
-        </ul>
-      </Card>
-    </section>
-  );
-}
-
-function PhraseEditor({
-  song,
-  onChange,
-}: {
-  song: Song;
-  onChange: (song: Song) => void;
-}) {
-  const setPhrases = (phrases: Phrase[]) => onChange({ ...song, phrases });
-
-  return (
-    <div className="mt-4 space-y-2">
-      {song.phrases.map((phrase, index) => (
-        <div key={phrase.id} className="flex items-center gap-2">
-          <span className="w-16 shrink-0 text-xs font-bold tracking-wider text-texto-suave uppercase">
-            {phrase.section ?? ""}
-          </span>
-          <input
-            aria-label={`Frase ${index + 1}`}
-            className="min-w-0 flex-1 rounded-campo border border-linha bg-superficie-fundo px-3 py-2 text-texto transition duration-200 ease-suave outline-none hover:border-linha-forte focus:border-dourado focus:ring-2 focus:ring-dourado/30"
-            maxLength={2000}
-            value={phrase.text}
-            onChange={(event) =>
-              setPhrases(
-                song.phrases.map((item) =>
-                  item.id === phrase.id
-                    ? { ...item, text: event.target.value }
-                    : item,
-                ),
-              )
-            }
-          />
-          <Button
-            size="sm"
-            disabled={index === 0}
-            onClick={() => setPhrases(moveItem(song.phrases, index, index - 1))}
-            aria-label="Mover frase para cima"
-          >
-            ↑
-          </Button>
-          <Button
-            size="sm"
-            disabled={index === song.phrases.length - 1}
-            onClick={() => setPhrases(moveItem(song.phrases, index, index + 1))}
-            aria-label="Mover frase para baixo"
-          >
-            ↓
-          </Button>
-          <Button
-            size="sm"
-            variant="danger"
-            onClick={() =>
-              setPhrases(song.phrases.filter((item) => item.id !== phrase.id))
-            }
-            aria-label="Excluir frase"
-          >
-            ✕
-          </Button>
-        </div>
-      ))}
-      <Button
-        size="sm"
-        onClick={() =>
-          setPhrases([
-            ...song.phrases,
-            { id: newId("frase"), text: "Nova frase" },
-          ])
-        }
+  const facetSelect = (
+    label: string,
+    value: string,
+    onSelect: (value: string) => void,
+    options: string[],
+  ) =>
+    options.length > 0 ? (
+      <Select
+        label={label}
+        value={value}
+        onChange={(event) => onSelect(event.target.value)}
       >
-        + Adicionar frase
-      </Button>
-    </div>
+        <option value="">Todas</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </Select>
+    ) : null;
+
+  return (
+    <>
+      <section className="grid items-start gap-6 lg:grid-cols-2">
+        <Card>
+          <CardTitle>Nova música</CardTitle>
+          <p className="mt-1 mb-4 text-sm text-texto-suave">
+            Cole a letra: cada linha vira uma frase na tela. Use [Verso],
+            [Pré-refrão], [Refrão], [Ponte] para marcar as seções. Os
+            demais dados (compositores, tom, CCLI…) você completa depois
+            em Editar.
+          </p>
+          <div className="space-y-3">
+            <Input
+              label="Título da música"
+              placeholder="Ex.: Nome do louvor"
+              maxLength={500}
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+            />
+            <Input
+              label="Intérprete / ministério (opcional)"
+              placeholder="Quem canta"
+              maxLength={500}
+              value={artist}
+              onChange={(event) => setArtist(event.target.value)}
+            />
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Input
+                label="Tom (opcional)"
+                placeholder="G"
+                maxLength={20}
+                value={newKey}
+                onChange={(event) => setNewKey(event.target.value)}
+              />
+              <Input
+                label="Etiquetas"
+                placeholder="ceia, batismo"
+                value={newTags}
+                onChange={(event) => setNewTags(event.target.value)}
+              />
+              <Input
+                label="Categorias"
+                placeholder="Adoração"
+                value={newCategories}
+                onChange={(event) => setNewCategories(event.target.value)}
+              />
+            </div>
+            <Textarea
+              label="Letra"
+              className="min-h-56"
+              placeholder={"[Verso]\nPrimeira frase da letra\nSegunda frase da letra\n[Refrão]\nFrase do refrão"}
+              value={lyrics}
+              onChange={(event) => setLyrics(event.target.value)}
+            />
+            <Button
+              variant="primary"
+              onClick={create}
+              disabled={!title.trim() || parseLyrics(lyrics).length === 0}
+            >
+              Salvar música
+            </Button>
+          </div>
+        </Card>
+
+        <Card>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <CardTitle>Biblioteca ({activeCount})</CardTitle>
+            <span className="flex flex-wrap gap-2">
+              <Button size="sm" onClick={() => exportLibrary("json")}>
+                Exportar JSON
+              </Button>
+              <Button size="sm" onClick={() => exportLibrary("txt")}>
+                Exportar texto
+              </Button>
+            </span>
+          </div>
+
+          <div
+            className="mb-3 flex flex-wrap gap-2"
+            role="group"
+            aria-label="Visões da biblioteca"
+          >
+            {VIEWS.map((item) => (
+              <Button
+                key={item.value}
+                size="sm"
+                variant={view === item.value ? "primary" : "secondary"}
+                aria-pressed={view === item.value}
+                onClick={() => setView(item.value)}
+              >
+                {item.label}
+                {item.value === "lixeira" && trashCount > 0
+                  ? ` (${trashCount})`
+                  : ""}
+              </Button>
+            ))}
+          </div>
+
+          <Input
+            label="Buscar na biblioteca"
+            labelHidden
+            wrapperClassName="mb-3"
+            type="search"
+            placeholder="Buscar por título, trecho, autor, etiqueta… (sem acento também)"
+            value={search}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+          <div className="mb-4 grid gap-3 sm:grid-cols-2">
+            {facetSelect("Categoria", category, setCategory, facets.categories)}
+            {facetSelect("Etiqueta", tag, setTag, facets.tags)}
+            {facetSelect("Tom", musicalKey, setMusicalKey, facets.musicalKeys)}
+            {facetSelect("Idioma", language, setLanguage, facets.languages)}
+            <Select
+              label="Ordenar por"
+              value={sort}
+              onChange={(event) => setSort(event.target.value as LibrarySort)}
+            >
+              {SORTS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {view === "lixeira" && trashCount > 0 && (
+            <Alert tone="alerta" className="mb-4 text-sm">
+              <span>
+                A lixeira guarda as excluídas por {TRASH_RETENTION_DAYS} dias
+                (prazo de referência). Restaurar devolve a música;
+                esvaziar apaga de vez, sem volta.
+              </span>
+              <Button
+                size="sm"
+                variant="danger"
+                className="ml-3"
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      `Esvaziar a lixeira? ${trashCount} música(s) serão apagadas definitivamente.`,
+                    )
+                  ) {
+                    onChange(emptyTrash(songs));
+                    setFeedback("Lixeira esvaziada.");
+                  }
+                }}
+              >
+                Esvaziar lixeira
+              </Button>
+            </Alert>
+          )}
+
+          <ul className="space-y-3">
+            {filtered.map((song) => (
+              <li
+                key={song.id}
+                className="rounded-campo border border-linha/70 bg-superficie-fundo p-4 transition duration-200 ease-suave hover:border-linha-forte"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="font-display font-bold text-texto">
+                      {song.favorite && (
+                        <span aria-label="Favorita" title="Favorita">
+                          ★{" "}
+                        </span>
+                      )}
+                      {song.title}
+                      {setlist.includes(song.id) && (
+                        <Badge tone="dourado" className="ml-2 align-middle">
+                          No setlist
+                        </Badge>
+                      )}
+                      {song.archived && !song.deletedAt && (
+                        <Badge tone="neutro" className="ml-2 align-middle">
+                          Arquivada
+                        </Badge>
+                      )}
+                    </p>
+                    <p className="text-sm text-texto-suave">
+                      {[
+                        song.artist,
+                        song.composers.length
+                          ? song.composers.join(", ")
+                          : undefined,
+                        song.musicalKey ? `Tom ${song.musicalKey}` : undefined,
+                        song.bpm ? `${song.bpm} BPM` : undefined,
+                        formatDuration(song.durationSec) || undefined,
+                        `${song.phrases.length} frases`,
+                        song.useCount > 0
+                          ? `${song.useCount}× projetada`
+                          : undefined,
+                        song.lastUsedAt
+                          ? `última em ${new Date(song.lastUsedAt).toLocaleDateString("pt-BR")}`
+                          : undefined,
+                        song.deletedAt
+                          ? `na lixeira (restam ${trashDaysLeft(song)} dias)`
+                          : undefined,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </p>
+                    {(song.categories.length > 0 || song.tags.length > 0) && (
+                      <p className="mt-1.5 flex flex-wrap gap-1.5">
+                        {song.categories.map((item) => (
+                          <Badge key={`c-${item}`} tone="info">
+                            {item}
+                          </Badge>
+                        ))}
+                        {song.tags.map((item) => (
+                          <Badge key={`t-${item}`} tone="neutro">
+                            {item}
+                          </Badge>
+                        ))}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {song.deletedAt ? (
+                    <>
+                      <Button
+                        size="sm"
+                        variant="primary"
+                        onClick={() => replace(restoreSong(song))}
+                      >
+                        Restaurar
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Apagar "${song.title}" definitivamente? Não tem volta.`,
+                            )
+                          ) {
+                            onChange(
+                              songs.filter((item) => item.id !== song.id),
+                            );
+                          }
+                        }}
+                      >
+                        Apagar de vez
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      {isActiveSong(song) && (
+                        <Button
+                          size="sm"
+                          disabled={setlist.includes(song.id)}
+                          onClick={() => onAddToSetlist(song.id)}
+                        >
+                          {setlist.includes(song.id) ? "No setlist" : "+ Setlist"}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        aria-pressed={song.favorite}
+                        onClick={() => replace(toggleFavorite(song))}
+                      >
+                        {song.favorite ? "★ Favorita" : "☆ Favoritar"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        aria-expanded={editingId === song.id}
+                        onClick={() =>
+                          setEditingId(editingId === song.id ? null : song.id)
+                        }
+                      >
+                        {editingId === song.id ? "Fechar" : "Editar"}
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          const copy = duplicateSong(song);
+                          onChange([...songs, copy]);
+                          setFeedback(`Cópia criada: "${copy.title}".`);
+                        }}
+                      >
+                        Duplicar
+                      </Button>
+                      <Button
+                        size="sm"
+                        onClick={() =>
+                          replace(archiveSong(song, !song.archived))
+                        }
+                      >
+                        {song.archived ? "Desarquivar" : "Arquivar"}
+                      </Button>
+                      <Button size="sm" onClick={() => exportSong(song, "json")}>
+                        JSON
+                      </Button>
+                      <Button size="sm" onClick={() => exportSong(song, "txt")}>
+                        Texto
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="danger"
+                        onClick={() => {
+                          if (
+                            window.confirm(
+                              `Mover "${song.title}" para a lixeira? Dá para restaurar depois.`,
+                            )
+                          ) {
+                            replace(trashSong(song));
+                            if (editingId === song.id) setEditingId(null);
+                          }
+                        }}
+                      >
+                        Excluir
+                      </Button>
+                    </>
+                  )}
+                </div>
+
+                {editingId === song.id && !song.deletedAt && (
+                  <SongEditor
+                    key={`${song.id}-${song.updatedAt}`}
+                    song={song}
+                    onSave={(next) => {
+                      replace(next);
+                      setEditingId(null);
+                      setFeedback(`"${next.title}" salva.`);
+                    }}
+                    onCancel={() => setEditingId(null)}
+                  />
+                )}
+              </li>
+            ))}
+            {filtered.length === 0 && (
+              <li>
+                <EmptyState
+                  title="Nenhuma música aqui"
+                  description={
+                    view === "lixeira"
+                      ? "A lixeira está vazia."
+                      : view === "arquivadas"
+                        ? "Nenhuma música arquivada."
+                        : search.trim() || category || tag || musicalKey || language
+                          ? "Tente outro termo ou limpe os filtros."
+                          : "Cadastre a primeira música colando a letra ao lado."
+                  }
+                />
+              </li>
+            )}
+          </ul>
+        </Card>
+      </section>
+
+      <ImportPanel
+        existing={songs}
+        onImport={(imported) => {
+          if (imported.length > 0) onChange([...songs, ...imported]);
+        }}
+      />
+
+      {feedback && (
+        <Alert
+          tone="sucesso"
+          className="mt-4"
+          onDismiss={() => setFeedback(null)}
+        >
+          {feedback}
+        </Alert>
+      )}
+    </>
   );
 }
