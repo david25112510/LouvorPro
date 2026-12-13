@@ -215,7 +215,40 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
-## Motor de projeção profissional (Fase 7, aguardando merge)
+## Estúdio de temas e fundos (Fase 8, aguardando merge)
+
+Tema resolvido único (`ResolvedTheme` em `lib/types.ts`) descreve o
+telão inteiro: fundo (gradiente/cor sólida/imagem/vídeo local ou URL
+https, escurecimento), cores, névoa/feixes/halo/chão, partículas com
+teto, grão, vinheta, tipografia, animação palavra por palavra, pulso
+e transição. Embutidos em `lib/themes.ts` (5 originais aprovados
+intactos nos índices legados 0–4 + 5 variações de conferência, mesmo
+padrão); lógica pura em `lib/theme-studio.ts` (clamp/validação,
+contraste WCAG, prioridade **item > música > culto > padrão**,
+validação de mídia, pacotes exportar/importar sem sobrescrever);
+editor em `components/themes/ThemeStudio.tsx` (prévia com o `Stage`
+real, desfazer/restaurar, aviso de contraste) acessível do operador e
+da biblioteca, seletor compartilhado em
+`components/themes/ThemePicker.tsx` (padrão global, música, culto,
+item). Seleção por id (`Settings.defaultThemeId`/`customThemes`,
+`Song.themeId`, `ServicePlan.themeId`, `PlanItem.themeId`) com
+`themeIndex` legado como espelho/reserva e migração na leitura;
+tema resolvido viaja no `ProjectionState` v5 retrocompatível (lê
+v1–v4) para as 4 saídas, mídia local injetada só no estado ao vivo.
+Arquivo de fundo local (imagem ≤1,5 MB, vídeo ≤6 MB) mora só neste
+navegador (`lib/repository.ts`), fora de Settings/backup v4 (lê
+v1–v3)/nuvem/pacote; PostgreSQL ganha `defaultThemeId`/`customThemes`
+(JSON) e `themeId` em música/culto/item (migration
+`20261213040000_fase8_estudio_temas` escrita à mão — nuvem
+desligada). Cliente/aba antigos sem os campos de tema não apagam os
+personalizados ao sincronizar. Stage renderiza o tema resolvido
+mantendo o visual aprovado dos embutidos; transmissão chaveada
+mantém texto branco sem fundo/efeitos; emergência/preta/logo
+inalterados. Decisão D17; guia em `docs/USER_GUIDE.md`. Limites:
+mídia local limitada pelo armazenamento do navegador e fora de
+backup/nuvem/pacote; fontes além da Archivo são do sistema.
+
+## Motor de projeção profissional (Fase 7, mergeada no PR #11)
 
 Quatro saídas com papéis em janelas/rotas próprias recebendo o mesmo
 estado ao vivo: telão (`/projecao`, visual aprovado, palavra por

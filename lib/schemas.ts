@@ -7,6 +7,15 @@ import {
   normalizeTransition,
 } from "./operator";
 import { normalizeOutputSettings } from "./outputs";
+import {
+  builtinThemeAt,
+  builtinThemeIdAt,
+  builtinThemeIndex,
+  isBuiltinThemeId,
+  isValidThemeId,
+  normalizeCustomThemes,
+  normalizeResolvedTheme,
+} from "./theme-studio";
 import type {
   BibleProjection,
   Phrase,
@@ -29,6 +38,10 @@ import type {
 
 export const DEFAULT_SETTINGS: Settings = {
   themeIndex: 0,
+  // Fase 8: tema padrão por id + personalizados da igreja. O
+  // themeIndex acima fica como espelho legado do embutido padrão.
+  defaultThemeId: builtinThemeIdAt(0),
+  customThemes: [],
   wordMs: 420,
   bpm: 96,
   sensitivity: 1,
@@ -61,6 +74,12 @@ const optionalText = (max: number) =>
       const cleaned = value?.trim();
       return cleaned ? cleaned : undefined;
     });
+
+/** Id de tema (Fase 8) válido ou ausente — id quebrado vira "herdar". */
+const optionalThemeId = z
+  .unknown()
+  .optional()
+  .transform((value) => (isValidThemeId(value) ? value : undefined));
 
 export const phraseSchema = z.object({
   id: z.string().min(1).max(120),
@@ -193,6 +212,8 @@ export const songSchema = z.object({
         : 0,
     ),
   arrangement: stringList(100, 200),
+  // Fase 8: tema próprio da música; ausente em música antiga = herdar.
+  themeId: optionalThemeId,
   history: songHistorySchema,
   phrases: z.array(phraseSchema).max(2000),
   createdAt: z.string().max(40),
@@ -284,6 +305,9 @@ export const planItemSchema = z.object({
   notes: optionalText(4000),
   responsible: optionalText(200),
   durationSec: optionalIntInRange(0, 86400),
+  // Fase 8: tema do item por id; o themeIndex legado (Fase 6) migra
+  // para o id do embutido correspondente na leitura (transform abaixo).
+  themeId: optionalThemeId,
   themeIndex: optionalIntInRange(0, 20),
   transition: optionalTransition,
   group: optionalText(120),
@@ -292,7 +316,16 @@ export const planItemSchema = z.object({
   body: optionalText(4000),
   mediaRef: optionalText(2000),
   countdownSec: optionalIntInRange(1, 86400),
-});
+}).transform((item) => ({
+  ...item,
+  // Migração themeIndex → themeId: item antigo só com índice ganha o
+  // id do embutido; o índice fica como espelho para cliente antigo.
+  themeId:
+    item.themeId ??
+    (typeof item.themeIndex === "number"
+      ? builtinThemeIdAt(item.themeIndex)
+      : undefined),
+}));
 
 export const servicePlanSchema = z.object({
   id: z.string().min(1).max(120),
@@ -310,6 +343,8 @@ export const servicePlanSchema = z.object({
   leader: optionalText(200),
   notes: optionalText(4000),
   isTemplate: booleanOrFalse,
+  // Fase 8: tema padrão do culto; ausente = padrão global.
+  themeId: optionalThemeId,
   completedAt: optionalIsoDate,
   items: z
     .unknown()
@@ -425,6 +460,20 @@ export const settingsSchema = z.object({
     .unknown()
     .optional()
     .transform((value) => normalizeOutputSettings(value)),
+  // Fase 8 — tema padrão por id e temas personalizados (sem mídia
+  // embutida). Ausente (cliente/backup antigos) fica `undefined` de
+  // propósito: a nuvem preserva os temas gravados em vez de apagar, e
+  // o clamp local deriva o padrão do themeIndex legado.
+  defaultThemeId: z
+    .unknown()
+    .optional()
+    .transform((value) => (isValidThemeId(value) ? value : undefined)),
+  customThemes: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeCustomThemes(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -469,19 +518,39 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v4 (Fase 7), retrocompatível: campos novos são
+ * Estado da projeção v5 (Fase 8), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v2
- * lido por código antigo só tem campos a mais, ignorados.
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v5
+ * lido por código antigo só tem campos a mais, ignorados (o themeIndex
+ * segue como reserva do tema). O tema resolvido é saneado campo a
+ * campo; mídia local só entra aqui como data URL validado.
  */
 export const projectionStateSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
+  version: z
+    .union([
+      z.literal(1),
+      z.literal(2),
+      z.literal(3),
+      z.literal(4),
+      z.literal(5),
+    ])
+    .optional(),
   phrase: z.string().max(2000),
   nextPhrase: z.string().max(2000),
   songTitle: z.string().max(500),
   songId: z.string().min(1).max(120).optional(),
   section: optionalText(200),
   themeIndex: z.number().int().min(0).max(20),
+  themeId: optionalThemeId,
+  theme: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined
+        ? undefined
+        : (normalizeResolvedTheme(value, { allowMediaDataUrl: true }) ??
+          undefined),
+    ),
   wordMs: z.number().int().min(80).max(3000),
   emergency: z.boolean(),
   phraseKey: z.string().min(1).max(500),
@@ -590,6 +659,11 @@ export interface LocalStateMessage {
   sentAt: number;
   services: ServicePlan[];
   activeServiceId: string | null;
+  /**
+   * Fase 8: a aba que enviou é antiga e não conhece temas
+   * personalizados — quem recebe preserva os seus em vez de apagar.
+   */
+  themesAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -620,14 +694,32 @@ export function clampSettings(
 ): Settings {
   const raw =
     value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  // Fase 8: temas personalizados saneados (sem mídia embutida) e tema
+  // padrão por id. Preferência antiga só com themeIndex migra para o
+  // embutido correspondente; padrão embutido mantém o themeIndex como
+  // espelho; padrão personalizado preserva o índice legado de reserva.
+  const customThemes = normalizeCustomThemes(raw.customThemes);
+  const legacyThemeIndex = clampNumber(
+    raw.themeIndex,
+    defaults.themeIndex,
+    SETTINGS_LIMITS.themeIndex.min,
+    SETTINGS_LIMITS.themeIndex.max,
+    true,
+  );
+  const explicitDefaultThemeId = isValidThemeId(raw.defaultThemeId)
+    ? raw.defaultThemeId
+    : undefined;
+  const defaultThemeId =
+    explicitDefaultThemeId ?? builtinThemeIdAt(legacyThemeIndex);
   return {
-    themeIndex: clampNumber(
-      raw.themeIndex,
-      defaults.themeIndex,
-      SETTINGS_LIMITS.themeIndex.min,
-      SETTINGS_LIMITS.themeIndex.max,
-      true,
-    ),
+    // Com padrão explícito embutido, o índice é espelho dele; sem
+    // padrão explícito (legado), o índice clampado é preservado.
+    themeIndex:
+      explicitDefaultThemeId && isBuiltinThemeId(explicitDefaultThemeId)
+        ? builtinThemeIndex(explicitDefaultThemeId)
+        : legacyThemeIndex,
+    defaultThemeId,
+    customThemes,
     wordMs: clampNumber(
       raw.wordMs,
       defaults.wordMs,
@@ -762,10 +854,15 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   if (!parsed.success) return null;
   const raw = parsed.data as ProjectionState;
   // Retrocompatível: estado v1 (sem os campos da Fase 4) ganha os
-  // padrões seguros — conteúdo normal, sem congelar/pausar.
+  // padrões seguros — conteúdo normal, sem congelar/pausar. Estado
+  // anterior à Fase 8 (sem tema resolvido) ganha o embutido do
+  // themeIndex, com o visual aprovado de sempre.
+  const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 4,
+    version: 5,
+    theme,
+    themeId: raw.themeId ?? theme.id,
     // Estado antigo (sem saídas) ganha os padrões por papel.
     outputs: raw.outputs ?? normalizeOutputSettings(undefined),
     displayMode: raw.displayMode ?? "content",
@@ -808,7 +905,19 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
   const parsed = localStateMessageSchema.safeParse(value);
   if (!parsed.success) return null;
   const services = parseServices(parsed.data.services);
+  // Aba antiga (sem customThemes nas preferências): sinaliza para quem
+  // recebe preservar os temas personalizados atuais (Fase 8).
+  const rawSettings =
+    value && typeof value === "object"
+      ? (value as Record<string, unknown>).settings
+      : null;
+  const themesAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "customThemes" in (rawSettings as Record<string, unknown>)
+  );
   return {
+    themesAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

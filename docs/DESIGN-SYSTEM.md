@@ -49,7 +49,9 @@ Regras rápidas:
 
 ## Paleta oficial
 
-Derivada dos 5 temas do telão (`lib/themes.ts`) e do dourado da palavra
+Derivada dos temas originais do telão (`lib/themes.ts` — 5 aprovados
++ 5 variações de conferência da Fase 8, personalizáveis no estúdio
+de temas sem alterar os tokens da interface) e do dourado da palavra
 atual. O tema escuro é o padrão de operação (cabine de som/projeção é
 escura; o operador não pode brilhar mais que o telão). Tema claro do
 operador não faz sentido agora — a versão clara da marca existe para

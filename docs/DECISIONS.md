@@ -298,3 +298,47 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   em outro aparelho e browser source do OBS em outro processo são
   das Fases 12/13, declarados no guia. APIs de tela/tela cheia variam
   por navegador; homologação em equipamento real segue no piloto.
+
+## D17 — Tema resolvido por prioridade, mídia local fora de backup/nuvem
+
+- **Data:** 2026-12-13 (Fase 8 da evolução).
+- **Contexto:** o visual era 5 temas fixos por índice (`themeIndex`),
+  sem personalização da igreja, sem tema por música/culto e sem fundo
+  de imagem/vídeo; o item do plano já tinha tema próprio por índice
+  (Fase 6), mas nada além disso.
+- **Decisão:** um **tema resolvido** único (`ResolvedTheme`) descreve
+  tudo que o telão desenha — fundo (gradiente 2–3 paradas, cor
+  sólida, imagem ou vídeo local/URL, escurecimento manual), cores,
+  névoa, feixes, partículas (quantidade/velocidade/brilho com teto),
+  halo, grão, vinheta, fonte/peso/escala/espaçamento/sombra/brilho,
+  alinhamento/posição, animação palavra por palavra, intensidade do
+  pulso e transição — com clamp/validação puros em
+  `lib/theme-studio.ts`. Os 5 temas aprovados viram embutidos
+  intactos/restauráveis (mesmas camadas e valores) e ganham 5
+  variações originais de conferência; personalizar é duplicar para um
+  tema da igreja no **estúdio visual** (prévia com o `Stage` de
+  verdade, desfazer/restaurar, aviso de contraste WCAG). A seleção é
+  por **id** (`defaultThemeId`, `Song.themeId`, `ServicePlan.themeId`,
+  `PlanItem.themeId`) com prioridade documentada e testada **item >
+  música > culto > padrão global**; nível com tema excluído cai para o
+  próximo. O `themeIndex` legado continua como espelho/reserva e
+  migra para `themeId` na leitura. O tema resolvido viaja no
+  `ProjectionState` **v5 retrocompatível** (lê v1–v4) para as 4
+  saídas — aplicar tema não reinicia a projeção; transmissão
+  chaveada mantém texto branco e dispensa fundo/efeitos, e
+  emergência/preta/logo seguem mandando. **Mídia local** (imagem até
+  1,5 MB, vídeo em loop até 6 MB, validados) fica só neste navegador,
+  fora de `Settings`, backup (v4, lê v1–v3), nuvem (colunas JSON/id,
+  migration escrita à mão) e pacote exportado — o tema guarda o nome
+  e o editor/pacote avisam para reenviar; URL só https, esquemas
+  perigosos recusados, nada é baixado pelo produto. Pacote de tema é
+  JSON versionado com prévia e duplicado sinalizado (importa como
+  cópia, nunca sobrescreve). Cliente/aba antigos sincronizando não
+  apagam os temas personalizados (ausência do campo preserva).
+- **Consequência:** a igreja adapta o visual sem depender de temas
+  fixos e cada música/culto/item pode ter o seu; em troca, arquivo de
+  fundo local não acompanha backup/nuvem/pacote (limite do
+  armazenamento do navegador, declarado no guia) e fontes além da
+  Archivo embutida são as do sistema. Desempenho do telão mantido:
+  partículas com teto, vídeo mudo que pausa em emergência/pausa/
+  `prefers-reduced-motion`, sem vazar rAF/listeners.

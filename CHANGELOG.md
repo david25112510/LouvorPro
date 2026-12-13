@@ -9,6 +9,51 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 8 da evolução — estúdio de temas e fundos)
+
+- Estúdio visual de temas (operador e aba Músicas) com prévia ao vivo
+  de verdade (mesmo renderizador do telão, frase de exemplo, repetir
+  animação, pausar prévia, pulso demo), desfazer/restaurar tema salvo
+  e aviso de contraste texto/fundo insuficiente. Editar não mexe no
+  telão até salvar/aplicar; aplicar tema não reinicia a projeção.
+- Modelo de tema resolvido completo: fundo gradiente (2–3 paradas e
+  ângulo), cor sólida, imagem ou vídeo; escurecimento manual para
+  legibilidade; cores de texto/destaque; névoa, feixes, halo, brilho
+  no chão, partículas (quantidade com teto, velocidade, brilho),
+  grão e vinheta; fonte (Archivo embutida ou fontes do sistema),
+  peso, escala, espaçamento, altura de linha, sombra e brilho do
+  texto, maiúsculas, alinhamento e posição vertical; animação palavra
+  por palavra (estilo e velocidade), intensidade do pulso e transição
+  do tema — tudo com clamp/validação e rótulos em pt-BR.
+- Biblioteca de embutidos: os 5 temas originais aprovados intactos e
+  restauráveis (não editáveis/excluíveis) + 5 variações originais de
+  conferência no mesmo padrão (dourado clássico, azul profundo, vinho
+  conferência, verde esmeralda, monocromático).
+- Temas personalizados da igreja: criar a partir de qualquer tema,
+  duplicar, renomear, excluir com confirmação e aplicar como padrão
+  global. Tema por música (editor da biblioteca), por culto e por
+  item do plano, com prioridade documentada e testada: item >
+  música > culto > padrão global (tema excluído cai para o próximo
+  nível). Atalho de trocar tema gira por embutidos e personalizados.
+- Fundos de mídia: imagem local validada (PNG/JPG/WebP/GIF até
+  1,5 MB) e vídeo local em loop (MP4/WebM até 6 MB, mudo,
+  playsInline, pausa em emergência/pausa/menos movimento) guardados
+  só neste navegador, ou URL https; esquemas perigosos recusados,
+  nada é baixado pelo produto e mídia que não carrega cai para a cor
+  de reserva sem quebrar o culto. Mídia local fora de backup, nuvem
+  e pacote exportado (declarado no editor e no guia).
+- Pacotes de tema em JSON versionado: exportar/importar com
+  validação, prévia e duplicado sinalizado — importar cria cópia
+  nova, nunca sobrescreve em silêncio.
+- Modelo evolutivo: `themeIndex` legado migra para `themeId` e segue
+  como espelho/reserva; backup v4 (lê v1–v3) com temas e seleções;
+  sync/nuvem tolerantes (cliente/aba antigos não apagam temas);
+  colunas de tema no PostgreSQL com migration escrita à mão (nuvem
+  desligada); `ProjectionState` v5 retrocompatível (lê v1–v4)
+  transportando o tema resolvido para as 4 saídas, com transmissão
+  chaveada e emergência corretas. Decisão D17, guia em
+  `docs/USER_GUIDE.md`. Suíte de 156 testes (27 novos de temas).
+
 ### Adicionado (Fase 7 da evolução — motor de projeção profissional)
 
 - Quatro saídas com papéis, cada uma em janela/rota própria recebendo

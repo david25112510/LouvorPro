@@ -128,7 +128,7 @@ export function Showcase() {
 
       <Secao
         titulo="Paleta oficial"
-        descricao="Derivada dos 5 temas do telão e do dourado da palavra atual. Todas as duplas texto/fundo usadas na interface passam em WCAG AA (mínimo medido: 5,87:1)."
+        descricao="Derivada dos temas originais do telão (5 aprovados + variações de conferência da Fase 8) e do dourado da palavra atual. Todas as duplas texto/fundo usadas na interface passam em WCAG AA (mínimo medido: 5,87:1)."
       >
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {Object.entries(CORES).map(([nome, valor]) => (
@@ -151,7 +151,7 @@ export function Showcase() {
           ))}
         </ul>
         <p className="mt-6 mb-2 text-xs font-bold tracking-wider text-texto-suave uppercase">
-          Temas do telão (lib/themes.ts)
+          Temas embutidos do telão (lib/themes.ts) — personalizáveis no estúdio de temas
         </p>
         <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
           {THEMES.map((theme) => (

@@ -69,6 +69,9 @@ model Song {
   useCount       Int       @default(0)
   arrangement    Json      @default(dbgenerated("'[]'::jsonb"))
   history        Json      @default(dbgenerated("'[]'::jsonb"))
+  // Fase 8 da evolução (estúdio de temas): tema próprio da música
+  // (id embutido ou personalizado; nulo = herda culto/padrão).
+  themeId        String?
   phrases   Phrase[]
   setlistIn SetlistItem[]
   createdAt DateTime        @default(now())
@@ -134,6 +137,11 @@ model UserSettings {
   // (telão/palco/transmissão/celular) em JSON, saneada na leitura.
   // Posição/tamanho das janelas ficam só no computador do operador.
   outputs     Json     @default(dbgenerated("'{}'::jsonb"))
+  // Fase 8 da evolução (estúdio de temas): tema padrão por id e temas
+  // personalizados em JSON, saneados na leitura. Arquivo de mídia
+  // local de tema nunca vai para a nuvem (só o nome no tema).
+  defaultThemeId String?
+  customThemes   Json   @default(dbgenerated("'[]'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 
@@ -160,6 +168,8 @@ model Service {
   notes       String?
   isTemplate  Boolean       @default(false)
   completedAt DateTime?
+  // Fase 8: tema padrão do culto (nulo = padrão global).
+  themeId     String?
   items       ServiceItem[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
@@ -180,6 +190,9 @@ model ServiceItem {
   notes          String?
   responsible    String?
   durationSec    Int?
+  // Fase 8: tema do item por id; themeIndex legado fica como espelho
+  // do embutido para cliente antigo (migra para themeId na leitura).
+  themeId        String?
   themeIndex     Int?
   transitionType String?
   transitionMs   Int?

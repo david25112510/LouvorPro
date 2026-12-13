@@ -1,9 +1,12 @@
 "use client";
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { ThemePicker } from "@/components/themes/ThemePicker";
+import { ThemeStudio } from "@/components/themes/ThemeStudio";
 import { Alert, Button, Card, CardTitle, Tooltip } from "@/components/ui";
 import { validateChurchLogoFile } from "@/lib/operator";
-import { THEMES } from "@/lib/themes";
+import type { ThemeMediaMap } from "@/lib/repository";
+import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
 import type { PulseMode, Settings } from "@/lib/types";
 import { ShortcutEditor } from "./ShortcutEditor";
 
@@ -23,6 +26,8 @@ export function OperatorSettings({
   audioLevel,
   churchLogo,
   onLogoChange,
+  themeMedia,
+  onThemeMediaChange,
 }: {
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
@@ -33,7 +38,10 @@ export function OperatorSettings({
   audioLevel: number;
   churchLogo: string | null;
   onLogoChange: (dataUrl: string | null) => boolean;
+  themeMedia: ThemeMediaMap;
+  onThemeMediaChange: () => void;
 }) {
+  const [studioOpen, setStudioOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoNotice, setLogoNotice] = useState<string | null>(null);
@@ -69,21 +77,29 @@ export function OperatorSettings({
       <div className="space-y-6">
         <Card>
           <CardTitle className="mb-3">Tema e ritmo da letra</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            {THEMES.map((theme, index) => (
-              <Button
-                key={theme.name}
-                size="sm"
-                variant={settings.themeIndex === index ? "primary" : "secondary"}
-                aria-pressed={settings.themeIndex === index}
-                onClick={() =>
-                  setSettings((s) => ({ ...s, themeIndex: index }))
-                }
-              >
-                {theme.name}
-              </Button>
-            ))}
-          </div>
+          <ThemePicker
+            label="Tema padrão do telão"
+            value={settings.defaultThemeId}
+            customThemes={settings.customThemes}
+            hint="Música, culto e item do plano podem ter tema próprio — eles mandam sobre o padrão, nessa ordem: item, música, culto."
+            onChange={(themeId) => {
+              if (!themeId) return;
+              setSettings((s) => ({
+                ...s,
+                defaultThemeId: themeId,
+                themeIndex: isBuiltinThemeId(themeId)
+                  ? builtinThemeIndex(themeId)
+                  : s.themeIndex,
+              }));
+            }}
+          />
+          <Button
+            className="mt-3"
+            aria-expanded={studioOpen}
+            onClick={() => setStudioOpen((open) => !open)}
+          >
+            {studioOpen ? "Fechar estúdio de temas" : "Abrir estúdio de temas"}
+          </Button>
           <label
             htmlFor="velocidade-letra"
             className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
@@ -293,6 +309,17 @@ export function OperatorSettings({
           setSettings((s) => ({ ...s, shortcuts }))
         }
       />
+
+      {studioOpen && (
+        <Card className="lg:col-span-2">
+          <ThemeStudio
+            settings={settings}
+            setSettings={setSettings}
+            themeMedia={themeMedia}
+            onThemeMediaChange={onThemeMediaChange}
+          />
+        </Card>
+      )}
     </div>
   );
 }

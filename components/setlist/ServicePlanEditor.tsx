@@ -53,8 +53,10 @@ import {
   upcomingServices,
   validateMediaRef,
 } from "@/lib/service-plan";
-import { THEMES } from "@/lib/themes";
+import { ThemePicker } from "@/components/themes/ThemePicker";
+import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
 import type {
+  CustomTheme,
   PlanItem,
   PlanItemType,
   ServicePlan,
@@ -86,12 +88,15 @@ export function ServicePlanEditor({
   activeServiceId,
   onChange,
   onStart,
+  customThemes,
 }: {
   songs: Song[];
   services: ServicePlan[];
   activeServiceId: string | null;
   onChange: (services: ServicePlan[], activeServiceId: string | null) => void;
   onStart: (serviceId: string, itemId: string | null) => void;
+  /** Fase 8: temas da igreja para culto/item. */
+  customThemes: readonly CustomTheme[];
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");
   const [selectedId, setSelectedId] = useState<string | null>(activeServiceId);
@@ -430,6 +435,14 @@ export function ServicePlanEditor({
                   ({selected.items.length} item(ns))
                 </span>
               </div>
+              <ThemePicker
+                label="Tema padrão do culto"
+                value={selected.themeId}
+                customThemes={customThemes}
+                inheritLabel="Tema padrão global"
+                hint="Item e música com tema próprio mandam sobre o tema do culto."
+                onChange={(themeId) => updateSelected({ themeId })}
+              />
               <Textarea
                 label="Observações do culto"
                 rows={2}
@@ -654,6 +667,7 @@ export function ServicePlanEditor({
                             <ItemForm
                               item={item}
                               songs={songs}
+                              customThemes={customThemes}
                               onPatch={(patch) => updateItem(item.id, patch)}
                             />
                           )}
@@ -709,10 +723,12 @@ export function ServicePlanEditor({
 function ItemForm({
   item,
   songs,
+  customThemes,
   onPatch,
 }: {
   item: PlanItem;
   songs: Song[];
+  customThemes: readonly CustomTheme[];
   onPatch: (patch: Partial<PlanItem>) => void;
 }) {
   const activeSongs = songs.filter(isActiveSong);
@@ -774,25 +790,23 @@ function ItemForm({
           });
         }}
       />
-      <Select
+      <ThemePicker
         label="Tema/fundo do item"
-        value={item.themeIndex ?? ""}
-        onChange={(event) =>
+        value={item.themeId}
+        customThemes={customThemes}
+        inheritLabel="Herdar (música/culto/padrão)"
+        hint="Tema do item manda sobre música, culto e padrão."
+        onChange={(themeId) =>
           onPatch({
+            themeId,
+            // Espelho legado para cliente/projeção antigos.
             themeIndex:
-              event.target.value === ""
-                ? undefined
-                : Number(event.target.value),
+              themeId && isBuiltinThemeId(themeId)
+                ? builtinThemeIndex(themeId)
+                : undefined,
           })
         }
-      >
-        <option value="">Tema geral do operador</option>
-        {THEMES.map((theme, index) => (
-          <option key={theme.name} value={index}>
-            {theme.name}
-          </option>
-        ))}
-      </Select>
+      />
       <Select
         label="Transição do item"
         value={item.transition?.type ?? ""}

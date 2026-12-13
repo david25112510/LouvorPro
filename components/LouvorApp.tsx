@@ -55,10 +55,13 @@ import { buildPhraseKey } from "@/lib/phraseKey";
 import {
   loadChurchLogo,
   loadOutputWindowGeometries,
+  loadThemeMedia,
   markSeeded,
   removeChurchLogo,
   removeOutputWindowGeometry,
   saveChurchLogo,
+  STORAGE_KEYS,
+  type ThemeMediaMap,
 } from "@/lib/repository";
 import {
   geometryForScreen,
@@ -84,7 +87,13 @@ import {
   planItemTitle,
   songPlanItem,
 } from "@/lib/service-plan";
-import { THEMES } from "@/lib/themes";
+import {
+  allThemes,
+  builtinThemeIndex,
+  effectiveWordMs,
+  isBuiltinThemeId,
+  resolveThemeSelection,
+} from "@/lib/theme-studio";
 import type {
   OutputRole,
   PlanItem,
@@ -120,6 +129,21 @@ export function LouvorApp() {
     loadChurchLogo(),
   );
   const [inPageProjection, setInPageProjection] = useState(false);
+  // Fase 8: mídia local dos temas (só neste navegador). O estúdio
+  // avisa ao guardar/remover; outra aba avisa pelo evento storage.
+  const [themeMedia, setThemeMedia] = useState<ThemeMediaMap>(() =>
+    loadThemeMedia(),
+  );
+  const reloadThemeMedia = useCallback(() => {
+    setThemeMedia(loadThemeMedia());
+  }, []);
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.themeMedia) reloadThemeMedia();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [reloadThemeMedia]);
   const [popupError, setPopupError] = useState<string | null>(null);
 
   const resetCurrent = useCallback(() => {
@@ -311,8 +335,38 @@ export function LouvorApp() {
           }
         : undefined;
     const itemTitle = item ? planItemTitle(item, songs) : "";
+    // Fase 8: tema resolvido pela prioridade item > música > culto >
+    // padrão global (D17). Bíblia/avulso não herda tema da música;
+    // fora do plano, o tema do culto não entra. A mídia local deste
+    // navegador é injetada só no estado ao vivo.
+    const songForTheme =
+      bibleProjection || (item && item.type !== "song") ? null : currentSong;
+    const selection = resolveThemeSelection({
+      itemThemeId: item?.themeId,
+      itemThemeIndex: item?.themeIndex,
+      songThemeId: songForTheme?.themeId,
+      serviceThemeId: item ? planService?.themeId : undefined,
+      defaultThemeId: settings.defaultThemeId,
+      legacyThemeIndex: settings.themeIndex,
+      customThemes: settings.customThemes,
+    });
+    const themeKind = selection.theme.background.kind;
+    const localMedia =
+      (themeKind === "image" || themeKind === "video") &&
+      !selection.theme.background.mediaRef
+        ? themeMedia[selection.theme.id]
+        : undefined;
+    const resolvedTheme = localMedia
+      ? {
+          ...selection.theme,
+          background: {
+            ...selection.theme.background,
+            mediaDataUrl: localMedia,
+          },
+        }
+      : selection.theme;
     return {
-      version: 4,
+      version: 5,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -327,8 +381,10 @@ export function LouvorApp() {
           ? undefined
           : currentSong?.id,
       section: currentPhrase?.section,
-      themeIndex: item?.themeIndex ?? settings.themeIndex,
-      wordMs: settings.wordMs,
+      themeIndex: selection.themeIndex,
+      themeId: resolvedTheme.id,
+      theme: resolvedTheme,
+      wordMs: effectiveWordMs(settings.wordMs, resolvedTheme),
       emergency: false,
       phraseKey: buildPhraseKey({
         songId: currentSong?.id ?? item?.id,
@@ -352,10 +408,12 @@ export function LouvorApp() {
       // Pausar é comando do telão; o painel aplica na prévia para o
       // operador ver o efeito (ver OperatorPanel).
       animationsPaused: false,
-      transition: item?.transition ?? {
-        type: settings.transitionType,
-        durationMs: settings.transitionMs,
-      },
+      // Transição: item > tema > operador.
+      transition: item?.transition ??
+        resolvedTheme.transition ?? {
+          type: settings.transitionType,
+          durationMs: settings.transitionMs,
+        },
       churchLogoDataUrl: churchLogo ?? undefined,
       planItemId: item?.id,
       planItem: planProjection,
@@ -372,9 +430,11 @@ export function LouvorApp() {
     currentPlanItem,
     currentSong,
     nextPhraseText,
+    planService,
     safePhraseIndex,
     settings,
     songs,
+    themeMedia,
   ]);
 
   // Modo simplificado e projeção nesta tela são sempre diretos (o
@@ -601,10 +661,20 @@ export function LouvorApp() {
   ]);
 
   const cycleTheme = useCallback(() => {
-    setSettings((prevSettings) => ({
-      ...prevSettings,
-      themeIndex: (prevSettings.themeIndex + 1) % THEMES.length,
-    }));
+    setSettings((prevSettings) => {
+      const themes = allThemes(prevSettings.customThemes);
+      const current = themes.findIndex(
+        (theme) => theme.id === prevSettings.defaultThemeId,
+      );
+      const next = themes[(current + 1) % themes.length];
+      return {
+        ...prevSettings,
+        defaultThemeId: next.id,
+        themeIndex: isBuiltinThemeId(next.id)
+          ? builtinThemeIndex(next.id)
+          : prevSettings.themeIndex,
+      };
+    });
   }, [setSettings]);
 
   const projectBible = useCallback(() => {
@@ -1054,6 +1124,8 @@ export function LouvorApp() {
             outputConnections={outputConnections}
             onOpenOutput={openOutput}
             onForgetGeometry={forgetOutputGeometry}
+            themeMedia={themeMedia}
+            onThemeMediaChange={reloadThemeMedia}
           />
         ))}
 
@@ -1064,6 +1136,10 @@ export function LouvorApp() {
             onChange={handleSongsChange}
             onAddToSetlist={addSongToPlan}
             setlist={setlist}
+            settings={settings}
+            setSettings={setSettings}
+            themeMedia={themeMedia}
+            onThemeMediaChange={reloadThemeMedia}
           />
           <BackupPanel
             data={{ songs, setlist, settings, services, activeServiceId }}
@@ -1079,6 +1155,7 @@ export function LouvorApp() {
           activeServiceId={activeServiceId}
           onChange={handleServicesChange}
           onStart={startPlan}
+          customThemes={settings.customThemes}
         />
       )}
 

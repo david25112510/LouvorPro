@@ -36,7 +36,7 @@ export function BackupPanel({
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setFeedback({
         kind: "ok",
-        message: `Backup exportado com ${data.songs.length} música(s) e ${data.services.length} culto(s). Guarde o arquivo em lugar seguro.`,
+        message: `Backup exportado com ${data.songs.length} música(s), ${data.services.length} culto(s) e ${data.settings.customThemes.length} tema(s) personalizado(s) (arquivo de fundo local não vai no backup). Guarde o arquivo em lugar seguro.`,
       });
     } catch {
       setFeedback({
@@ -60,7 +60,7 @@ export function BackupPanel({
       return;
     }
     const confirmed = window.confirm(
-      `Importar backup com ${parsed.data.songs.length} música(s) e ${parsed.data.services.length} culto(s)?\n\nIsso substitui as músicas, os cultos e as preferências atuais neste navegador.`,
+      `Importar backup com ${parsed.data.songs.length} música(s), ${parsed.data.services.length} culto(s) e ${parsed.data.settings.customThemes.length} tema(s) personalizado(s)?\n\nIsso substitui as músicas, os cultos, os temas e as preferências atuais neste navegador.`,
     );
     if (!confirmed) {
       setFeedback({ kind: "ok", message: "Importação cancelada. Nada foi alterado." });
@@ -69,7 +69,7 @@ export function BackupPanel({
     onImport(parsed.data);
     setFeedback({
       kind: "ok",
-      message: `Backup importado: ${parsed.data.songs.length} música(s) e ${parsed.data.services.length} culto(s) restaurados.`,
+      message: `Backup importado: ${parsed.data.songs.length} música(s), ${parsed.data.services.length} culto(s) e ${parsed.data.settings.customThemes.length} tema(s) restaurados. Fundo de mídia local pede o arquivo de novo no estúdio de temas.`,
     });
   };
 
@@ -77,7 +77,7 @@ export function BackupPanel({
     <Card as="section" className="mt-6">
       <CardTitle>Backup</CardTitle>
       <p className="mt-1 mb-4 text-sm leading-relaxed text-texto-suave">
-        Exporte um arquivo com músicas, cultos e preferências para guardar
+        Exporte um arquivo com músicas, cultos, temas e preferências para guardar
         fora do navegador, ou restaure um backup exportado antes. Importar
         substitui os dados atuais — o arquivo é validado antes e você
         confirma a troca.

@@ -40,6 +40,8 @@ interface SongRow {
   useCount: number | null;
   arrangement: unknown;
   history: unknown;
+  // Fase 8: tema próprio da música (pode vir nulo em linha antiga).
+  themeId: string | null;
   createdAt: Date;
   updatedAt: Date;
   phrases: {
@@ -94,6 +96,7 @@ function toSong(row: SongRow): Song {
     lastUsedAt: row.lastUsedAt?.toISOString(),
     useCount: row.useCount ?? 0,
     arrangement: stringList(row.arrangement),
+    themeId: row.themeId ?? undefined,
     history: historyList(row.history),
     phrases: [...row.phrases]
       .sort((a, b) => a.position - b.position)
@@ -147,6 +150,7 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
     lastUsedAt: song.lastUsedAt ? new Date(song.lastUsedAt) : null,
     useCount: song.useCount,
     arrangement: song.arrangement,
+    themeId: song.themeId ?? null,
     history: song.history,
   };
   const createdAt = new Date(song.createdAt);
@@ -254,10 +258,30 @@ export async function getSettings(userId: string): Promise<Settings> {
 }
 
 async function replaceSettings(db: Db, userId: string, settings: Settings): Promise<void> {
+  // Campos explícitos (nunca espalhar Settings inteiro no Prisma).
+  // Fase 8: cliente antigo não envia defaultThemeId/customThemes — o
+  // schema entrega `undefined` e o Prisma não toca nas colunas, então
+  // sincronizar de uma versão antiga não apaga os temas da igreja.
+  // Mídia local de tema nunca sobe: o schema já remove o data URL.
+  const data = {
+    themeIndex: settings.themeIndex,
+    wordMs: settings.wordMs,
+    bpm: settings.bpm,
+    sensitivity: settings.sensitivity,
+    pulseMode: settings.pulseMode,
+    operatorMode: settings.operatorMode,
+    simpleMode: settings.simpleMode,
+    transitionType: settings.transitionType,
+    transitionMs: settings.transitionMs,
+    shortcuts: settings.shortcuts,
+    outputs: settings.outputs,
+    defaultThemeId: settings.defaultThemeId,
+    customThemes: settings.customThemes,
+  };
   await db.userSettings.upsert({
     where: { userId },
-    create: { userId, ...settings },
-    update: { ...settings },
+    create: { userId, ...data },
+    update: { ...data },
   });
 }
 
@@ -284,6 +308,8 @@ interface ServiceRow {
   notes: string | null;
   isTemplate: boolean | null;
   completedAt: Date | null;
+  // Fase 8: tema padrão do culto (nulo em linha antiga).
+  themeId: string | null;
   createdAt: Date;
   updatedAt: Date;
   items: {
@@ -293,6 +319,7 @@ interface ServiceRow {
     notes: string | null;
     responsible: string | null;
     durationSec: number | null;
+    themeId: string | null;
     themeIndex: number | null;
     transitionType: string | null;
     transitionMs: number | null;
@@ -320,6 +347,7 @@ function toService(row: ServiceRow): ServicePlan {
       notes: row.notes ?? undefined,
       isTemplate: row.isTemplate === true,
       completedAt: row.completedAt?.toISOString(),
+      themeId: row.themeId ?? undefined,
       items: [...row.items]
         .sort((a, b) => a.position - b.position)
         .map((item) => ({
@@ -329,6 +357,7 @@ function toService(row: ServiceRow): ServicePlan {
           notes: item.notes ?? undefined,
           responsible: item.responsible ?? undefined,
           durationSec: item.durationSec ?? undefined,
+          themeId: item.themeId ?? undefined,
           themeIndex: item.themeIndex ?? undefined,
           transition: item.transitionType
             ? {
@@ -378,6 +407,7 @@ async function upsertService(
     notes: service.notes ?? null,
     isTemplate: service.isTemplate,
     completedAt: service.completedAt ? new Date(service.completedAt) : null,
+    themeId: service.themeId ?? null,
   };
   const createdAt = new Date(service.createdAt);
   const row = (existing
@@ -401,6 +431,7 @@ async function upsertService(
         notes: item.notes ?? null,
         responsible: item.responsible ?? null,
         durationSec: item.durationSec ?? null,
+        themeId: item.themeId ?? null,
         themeIndex: item.themeIndex ?? null,
         transitionType: item.transition?.type ?? null,
         transitionMs: item.transition?.durationMs ?? null,

@@ -316,3 +316,76 @@ e controlar de outro aparelho é a fase de controle remoto, e a saída
 de transmissão definitiva para o OBS (browser source) é a fase de
 transmissões — esta já serve para captura de janela com fundo
 transparente/chroma.
+
+## Estúdio de temas e fundos
+
+O visual do telão é personalizável. Abra o **estúdio de temas** no
+painel do operador (área de ajustes, “Abrir estúdio de temas”) ou na
+aba **Músicas**. São 10 temas embutidos — os 5 originais aprovados
+(verde-azulado, laranja queimado, roxo índigo, rosa vinho, dourado) e
+5 variações de conferência (dourado clássico, azul profundo, vinho
+conferência, verde esmeralda, monocromático) — mais os temas da
+igreja que você criar.
+
+### Criar e editar um tema
+
+- Tema embutido não é editado nem excluído (ele é o padrão
+  restaurável): use **Criar cópia para editar**. A cópia nasce igual,
+  inclusive as camadas luminosas originais.
+- A **prévia** mostra o tema de verdade com uma frase de exemplo —
+  troque a frase, repita a animação, pause a prévia ou ligue o pulso
+  demo. Editar não mexe no telão: só vale ao **Salvar tema**, e
+  **Aplicar como padrão** troca o tema do telão sem reiniciar a
+  projeção. **Desfazer** volta um passo; **Restaurar tema salvo**
+  descarta o rascunho.
+- Dá para ajustar: fundo (gradiente com 2–3 cores e ângulo, cor
+  sólida, imagem ou vídeo), escurecimento do fundo, cores do texto e
+  da palavra atual, névoa, feixes, halo, brilho no chão, partículas
+  (quantidade, velocidade, brilho), grão, vinheta, fonte, peso,
+  tamanho, espaçamento, sombra, brilho da palavra, maiúsculas,
+  alinhamento, posição vertical, animação palavra por palavra e sua
+  velocidade, intensidade do pulso na batida e transição do tema.
+- O estúdio mostra o **contraste texto/fundo**: abaixo de 3:1 ele
+  avisa que está insuficiente para o telão. Clareie o texto ou
+  escureça o fundo — o controle de escurecimento ajuda com imagem/
+  vídeo claro.
+- **Duplicar**, **renomear** (nome no editor + salvar) e **excluir**
+  (com confirmação) valem para temas da igreja. Excluir um tema em
+  uso não quebra nada: música/culto/item que apontava para ele volta
+  a herdar o próximo nível.
+
+### Qual tema vale onde (prioridade)
+
+Nesta ordem, o primeiro que tiver tema próprio manda:
+
+1. **Item do plano** (editor do plano, “Tema/fundo do item”);
+2. **Música** (aba Músicas, Editar, “Tema da música”);
+3. **Culto** (editor do plano, “Tema padrão do culto”);
+4. **Padrão global** (ajustes do operador ou “Aplicar como padrão”
+   no estúdio). O atalho de trocar tema (T) gira por todos os temas.
+
+Transição segue a mesma ideia: item, depois tema, depois operador.
+Na transmissão com fundo transparente/chroma, a letra continua branca
+sobre a faixa — o fundo e os efeitos do tema não entram na live.
+
+### Fundo com imagem ou vídeo
+
+- **Arquivo local**: imagem PNG/JPG/WebP/GIF até **1,5 MB**; vídeo
+  MP4/WebM até **6 MB**, mudo e em loop. O arquivo fica **só neste
+  navegador** — não vai para backup, nuvem nem tema exportado. Em
+  outro computador (ou depois de restaurar um backup), o tema pede o
+  arquivo de novo pelo nome guardado; até lá usa a cor de reserva,
+  sem quebrar o culto.
+- **URL https**: alternativa para mídia hospedada; só https é aceito.
+- Use **escurecimento do fundo** e a cor de reserva para manter a
+  letra legível. Vídeo pausa na emergência, na pausa de animações e
+  quando o sistema pede menos movimento.
+
+### Exportar e importar tema
+
+**Exportar tema (JSON)** gera um arquivo do tema (sem o arquivo de
+mídia local, com aviso quando houver). **Importar tema** valida o
+arquivo, mostra prévia e avisos (duplicado, mídia omitida, contraste
+baixo) e importa como cópia nova — nunca sobrescreve um tema
+existente. É o caminho para levar o tema da conferência para outro
+computador.
