@@ -25,9 +25,20 @@ import {
 } from "@/lib/operator";
 import { themeAt } from "@/lib/themes";
 import { filterSongs } from "@/lib/library";
+import {
+  PLAN_ITEM_TYPE_LABELS,
+  formatPlanDuration,
+  groupPlanItems,
+  isPlanItemAvailable,
+  planItemDurationSec,
+  planItemTitle,
+  totalDurationSec,
+} from "@/lib/service-plan";
 import type {
   Phrase,
+  PlanItem,
   ProjectionState,
+  ServicePlan,
   Settings,
   Song,
   TransitionType,
@@ -46,6 +57,10 @@ export interface OperatorPanelProps {
   songs: Song[];
   queue: Song[];
   hasSetlist: boolean;
+  /** Fase 6: culto ativo e item atual/próximo do plano. */
+  planService: ServicePlan | null;
+  currentPlanItem: PlanItem | null;
+  nextPlanItem: PlanItem | null;
   currentSong: Song | null;
   /** Frases da música atual já na ordem de execução (Fase 5). */
   executionPhrases: Phrase[];
@@ -66,6 +81,8 @@ export interface OperatorPanelProps {
   onProjectInPage: () => void;
   onCommand: (command: LiveCommand) => void;
   onGoTo: (songId: string, index: number) => void;
+  onGoToPlanItem: (itemId: string) => void;
+  onRestartCountdown: () => void;
   onProjectBible: () => void;
   onBackToSong: () => void;
   onOpenLibrary: () => void;
@@ -276,51 +293,133 @@ export function OperatorPanel(props: OperatorPanelProps) {
           <Card as="section" aria-label="Plano do culto">
             <CardTitle className="mb-1">2 · Plano do culto</CardTitle>
             <p className="mb-3 text-sm text-texto-suave">
-              {hasSetlist
-                ? "Ordem do setlist. Clique para preparar na prévia."
-                : "Sem setlist montado: o plano usa a biblioteca inteira."}
+              {props.planService && props.planService.items.length > 0
+                ? `${props.planService.name}${props.planService.date ? ` · ${props.planService.date.split("-").reverse().join("/")}` : ""}${props.planService.time ? ` · ${props.planService.time}` : ""} · ${formatPlanDuration(totalDurationSec(props.planService, songs))}. Clique para preparar na prévia.`
+                : hasSetlist
+                  ? "Ordem do setlist. Clique para preparar na prévia."
+                  : "Sem plano montado: o operador usa a biblioteca inteira."}
             </p>
-            <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
-              {queue.map((song, index) => {
-                const isPreview = song.id === currentSong?.id && !bible.projecting;
-                const isLive =
-                  !liveState.bible && liveState.songTitle === song.title;
-                return (
-                  <li key={song.id}>
-                    <button
-                      type="button"
-                      onClick={() => onGoTo(song.id, 0)}
-                      aria-current={isPreview || undefined}
-                      className={`flex w-full items-center gap-2 rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
-                        isPreview
-                          ? "bg-dourado font-bold text-sobre-dourado"
-                          : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
-                      }`}
-                    >
-                      <span className="w-6 shrink-0 text-center font-black">
-                        {index + 1}
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">
-                        {song.title}
-                      </span>
-                      {isLive && (
-                        <Badge tone={isPreview ? "neutro" : "sucesso"}>
-                          ao vivo
-                        </Badge>
+            {props.planService && props.planService.items.length > 0 ? (
+              <div className="max-h-96 space-y-3 overflow-y-auto pr-1">
+                {groupPlanItems(props.planService.items).map(
+                  ({ group, entries }) => (
+                    <div key={`${group}-${entries[0].index}`}>
+                      {props.planService!.items.some((item) =>
+                        item.group?.trim(),
+                      ) && (
+                        <p className="mb-1.5 text-xs font-black tracking-[0.24em] text-dourado uppercase">
+                          {group}
+                        </p>
                       )}
-                      {isPreview && !isLive && (
-                        <Badge tone="neutro">prévia</Badge>
-                      )}
-                    </button>
+                      <ol className="space-y-1.5">
+                        {entries.map(({ item, index }) => {
+                          const available = isPlanItemAvailable(item, songs);
+                          const isPreview =
+                            item.id === props.currentPlanItem?.id;
+                          const isNext = item.id === props.nextPlanItem?.id;
+                          const isLive =
+                            liveState.planItemId === item.id &&
+                            !liveState.emergency &&
+                            (liveState.displayMode ?? "content") ===
+                              "content";
+                          const duration = planItemDurationSec(item, songs);
+                          return (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                disabled={!available}
+                                onClick={() => props.onGoToPlanItem(item.id)}
+                                aria-current={isPreview || undefined}
+                                className={`flex w-full items-center gap-2 rounded-campo px-3 py-2 text-left transition duration-200 ease-suave disabled:cursor-not-allowed disabled:opacity-45 ${
+                                  isPreview
+                                    ? "bg-dourado font-bold text-sobre-dourado"
+                                    : isNext
+                                      ? "border border-dourado/60 bg-superficie-fundo text-texto hover:bg-superficie-alta"
+                                      : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                                }`}
+                              >
+                                <span className="w-6 shrink-0 text-center font-black">
+                                  {index + 1}
+                                </span>
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate">
+                                    {planItemTitle(item, songs)}
+                                  </span>
+                                  <span className="block text-xs opacity-75">
+                                    {PLAN_ITEM_TYPE_LABELS[item.type]}
+                                    {duration > 0
+                                      ? ` · ${formatPlanDuration(duration)}`
+                                      : ""}
+                                    {item.responsible
+                                      ? ` · ${item.responsible}`
+                                      : ""}
+                                    {!available ? " · indisponível" : ""}
+                                  </span>
+                                </span>
+                                {isLive && (
+                                  <Badge tone={isPreview ? "neutro" : "sucesso"}>
+                                    ao vivo
+                                  </Badge>
+                                )}
+                                {isPreview && !isLive && (
+                                  <Badge tone="neutro">prévia</Badge>
+                                )}
+                                {isNext && !isPreview && (
+                                  <Badge tone="dourado">próximo</Badge>
+                                )}
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </div>
+                  ),
+                )}
+              </div>
+            ) : (
+              <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                {queue.map((song, index) => {
+                  const isPreview =
+                    song.id === currentSong?.id && !bible.projecting;
+                  const isLive =
+                    !liveState.bible && liveState.songTitle === song.title;
+                  return (
+                    <li key={song.id}>
+                      <button
+                        type="button"
+                        onClick={() => onGoTo(song.id, 0)}
+                        aria-current={isPreview || undefined}
+                        className={`flex w-full items-center gap-2 rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
+                          isPreview
+                            ? "bg-dourado font-bold text-sobre-dourado"
+                            : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                        }`}
+                      >
+                        <span className="w-6 shrink-0 text-center font-black">
+                          {index + 1}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {song.title}
+                        </span>
+                        {isLive && (
+                          <Badge tone={isPreview ? "neutro" : "sucesso"}>
+                            ao vivo
+                          </Badge>
+                        )}
+                        {isPreview && !isLive && (
+                          <Badge tone="neutro">prévia</Badge>
+                        )}
+                      </button>
+                    </li>
+                  );
+                })}
+                {queue.length === 0 && (
+                  <li className="text-sm text-texto-suave">
+                    Cadastre uma música na biblioteca.
                   </li>
-                );
-              })}
-              {queue.length === 0 && (
-                <li className="text-sm text-texto-suave">
-                  Cadastre uma música na biblioteca.
-                </li>
-              )}
-            </ol>
+                )}
+              </ol>
+            )}
             <Button size="sm" className="mt-3" onClick={props.onOpenSetlist}>
               Editar plano do culto
             </Button>
@@ -346,17 +445,30 @@ export function OperatorPanel(props: OperatorPanelProps) {
             </span>
           </div>
           <p className="mt-3 text-sm text-texto-suave">
-            {currentSong
-              ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${themeAt(settings.themeIndex).name}`
-              : "Nenhuma música selecionada."}
+            {props.currentPlanItem
+              ? `${planItemTitle(props.currentPlanItem, songs)} · ${PLAN_ITEM_TYPE_LABELS[props.currentPlanItem.type]} · tema ${themeAt(props.currentPlanItem.themeIndex ?? settings.themeIndex).name}`
+              : currentSong
+                ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${themeAt(settings.themeIndex).name}`
+                : "Nenhum item selecionado."}
+            {props.nextPlanItem
+              ? ` · Próximo: ${planItemTitle(props.nextPlanItem, songs)}`
+              : ""}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <Button onClick={props.onPrev}>
               ← Anterior {kbd(settings.shortcuts.prev)}
             </Button>
             <Button variant="primary" size="lg" onClick={props.onNext}>
-              Próxima frase → {kbd(settings.shortcuts.next)}
+              {currentSong && !bible.projecting
+                ? "Próxima frase"
+                : "Próximo item"}{" "}
+              → {kbd(settings.shortcuts.next)}
             </Button>
+            {props.currentPlanItem?.type === "countdown" && (
+              <Button onClick={props.onRestartCountdown}>
+                Reiniciar contagem
+              </Button>
+            )}
             {previewMode && (
               <Button
                 variant="primary"
@@ -395,6 +507,38 @@ export function OperatorPanel(props: OperatorPanelProps) {
                   </Button>
                 ))}
               </div>
+            </div>
+          )}
+          {props.currentPlanItem && !currentSong && (
+            <div className="mt-4 rounded-campo bg-superficie-fundo px-4 py-3 text-sm">
+              <p className="font-bold text-texto">
+                {planItemTitle(props.currentPlanItem, songs)}
+              </p>
+              {props.currentPlanItem.body && (
+                <p className="mt-1 text-texto-secundario">
+                  {props.currentPlanItem.body}
+                </p>
+              )}
+              {props.currentPlanItem.bibleReference && (
+                <p className="mt-1 text-texto-secundario">
+                  {props.currentPlanItem.bibleReference}
+                </p>
+              )}
+              {props.currentPlanItem.mediaRef && (
+                <p className="mt-1 break-all text-texto-suave">
+                  Mídia: {props.currentPlanItem.mediaRef}
+                </p>
+              )}
+              {props.currentPlanItem.notes && (
+                <p className="mt-1 text-texto-suave">
+                  Obs.: {props.currentPlanItem.notes}
+                </p>
+              )}
+              {props.currentPlanItem.responsible && (
+                <p className="mt-1 text-texto-suave">
+                  Responsável: {props.currentPlanItem.responsible}
+                </p>
+              )}
             </div>
           )}
           <ol className="mt-4 max-h-72 space-y-1.5 overflow-y-auto pr-1">

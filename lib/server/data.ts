@@ -1,7 +1,8 @@
-import type { Settings, Song } from "../types";
+import type { ServicePlan, Settings, Song } from "../types";
 import type { SyncSnapshot } from "../sync";
 import { DEFAULT_SETTINGS } from "../repository";
-import { clampSettings } from "../schemas";
+import { clampSettings, parseServices } from "../schemas";
+import { activeService, deriveSetlist, ensureServices } from "../service-plan";
 import { getDb, type Db } from "./db";
 
 /**
@@ -268,6 +269,187 @@ export async function saveSettings(userId: string, settings: Settings): Promise<
   return settings;
 }
 
+
+// ---- Fase 6: cultos do plano (isolados por usuário, como o resto) ----
+
+interface ServiceRow {
+  id: string;
+  clientId: string;
+  name: string;
+  date: string | null;
+  time: string | null;
+  type: string | null;
+  leader: string | null;
+  notes: string | null;
+  isTemplate: boolean | null;
+  completedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+  items: {
+    clientId: string;
+    type: string;
+    title: string;
+    notes: string | null;
+    responsible: string | null;
+    durationSec: number | null;
+    themeIndex: number | null;
+    transitionType: string | null;
+    transitionMs: number | null;
+    groupName: string | null;
+    songClientId: string | null;
+    bibleReference: string | null;
+    body: string | null;
+    mediaRef: string | null;
+    countdownSec: number | null;
+    position: number;
+  }[];
+}
+
+function toService(row: ServiceRow): ServicePlan {
+  // Saneamento final é do schema (parseServices na borda): tipo/data/
+  // transição inválidos voltam ao padrão seguro sem derrubar o culto.
+  const [service] = parseServices([
+    {
+      id: row.clientId,
+      name: row.name,
+      date: row.date ?? undefined,
+      time: row.time ?? undefined,
+      type: row.type ?? undefined,
+      leader: row.leader ?? undefined,
+      notes: row.notes ?? undefined,
+      isTemplate: row.isTemplate === true,
+      completedAt: row.completedAt?.toISOString(),
+      items: [...row.items]
+        .sort((a, b) => a.position - b.position)
+        .map((item) => ({
+          id: item.clientId,
+          type: item.type,
+          title: item.title,
+          notes: item.notes ?? undefined,
+          responsible: item.responsible ?? undefined,
+          durationSec: item.durationSec ?? undefined,
+          themeIndex: item.themeIndex ?? undefined,
+          transition: item.transitionType
+            ? {
+                type: item.transitionType,
+                durationMs: item.transitionMs ?? undefined,
+              }
+            : undefined,
+          group: item.groupName ?? undefined,
+          songId: item.songClientId ?? undefined,
+          bibleReference: item.bibleReference ?? undefined,
+          body: item.body ?? undefined,
+          mediaRef: item.mediaRef ?? undefined,
+          countdownSec: item.countdownSec ?? undefined,
+        })),
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    },
+  ]);
+  return service;
+}
+
+export async function listServices(userId: string): Promise<ServicePlan[]> {
+  const db = await getDb();
+  const rows = (await db.service.findMany({
+    where: { userId },
+    include: { items: true },
+    orderBy: { createdAt: "asc" },
+  })) as ServiceRow[];
+  return rows.map(toService).filter(Boolean);
+}
+
+async function upsertService(
+  db: Db,
+  userId: string,
+  service: ServicePlan,
+): Promise<void> {
+  const existing = (await db.service.findFirst({
+    where: { userId, clientId: service.id },
+    select: { id: true },
+  })) as { id: string } | null;
+  const data = {
+    name: service.name,
+    date: service.date ?? null,
+    time: service.time ?? null,
+    type: service.type,
+    leader: service.leader ?? null,
+    notes: service.notes ?? null,
+    isTemplate: service.isTemplate,
+    completedAt: service.completedAt ? new Date(service.completedAt) : null,
+  };
+  const createdAt = new Date(service.createdAt);
+  const row = (existing
+    ? await db.service.update({ where: { id: existing.id }, data })
+    : await db.service.create({
+        data: {
+          ...data,
+          userId,
+          clientId: service.id,
+          ...(Number.isNaN(createdAt.getTime()) ? {} : { createdAt }),
+        },
+      })) as { id: string };
+  await db.serviceItem.deleteMany({ where: { serviceId: row.id } });
+  for (const [position, item] of service.items.entries()) {
+    await db.serviceItem.create({
+      data: {
+        serviceId: row.id,
+        clientId: item.id,
+        type: item.type,
+        title: item.title,
+        notes: item.notes ?? null,
+        responsible: item.responsible ?? null,
+        durationSec: item.durationSec ?? null,
+        themeIndex: item.themeIndex ?? null,
+        transitionType: item.transition?.type ?? null,
+        transitionMs: item.transition?.durationMs ?? null,
+        groupName: item.group ?? null,
+        songClientId: item.songId ?? null,
+        bibleReference: item.bibleReference ?? null,
+        body: item.body ?? null,
+        mediaRef: item.mediaRef ?? null,
+        countdownSec: item.countdownSec ?? null,
+        position,
+      },
+    });
+  }
+}
+
+async function replaceServices(
+  db: Db,
+  userId: string,
+  services: ServicePlan[],
+  activeServiceId: string | null,
+): Promise<void> {
+  const keep = new Set(services.map((service) => service.id));
+  const existing = (await db.service.findMany({
+    where: { userId },
+    select: { id: true, clientId: true },
+  })) as { id: string; clientId: string }[];
+  for (const row of existing) {
+    if (!keep.has(row.clientId)) {
+      await db.service.delete({ where: { id: row.id } });
+    }
+  }
+  for (const service of services) {
+    await upsertService(db, userId, service);
+  }
+  await db.userSettings.upsert({
+    where: { userId },
+    create: { userId, activeServiceClientId: activeServiceId },
+    update: { activeServiceClientId: activeServiceId },
+  });
+}
+
+async function getActiveServiceId(userId: string): Promise<string | null> {
+  const db = await getDb();
+  const row = (await db.userSettings.findUnique({
+    where: { userId },
+    select: { activeServiceClientId: true },
+  })) as { activeServiceClientId: string | null } | null;
+  return row?.activeServiceClientId ?? null;
+}
+
 async function touchSync(db: Db, userId: string): Promise<Date> {
   const row = (await db.syncState.upsert({
     where: { userId },
@@ -279,16 +461,30 @@ async function touchSync(db: Db, userId: string): Promise<Date> {
 
 export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
   const db = await getDb();
-  const [songs, setlist, settings, sync] = await Promise.all([
-    listSongs(userId),
-    getSetlist(userId),
-    getSettings(userId),
-    db.syncState.findUnique({ where: { userId } }) as Promise<{ updatedAt: Date } | null>,
-  ]);
+  const [songs, legacySetlist, settings, storedServices, storedActiveId, sync] =
+    await Promise.all([
+      listSongs(userId),
+      getSetlist(userId),
+      getSettings(userId),
+      listServices(userId),
+      getActiveServiceId(userId),
+      db.syncState.findUnique({ where: { userId } }) as Promise<{ updatedAt: Date } | null>,
+    ]);
+  // Nuvem antiga (só setlist): migra para culto sem data na leitura;
+  // a próxima escrita do cliente grava os cultos de verdade.
+  const { services, activeServiceId } = ensureServices({
+    services: storedServices,
+    activeServiceId: storedActiveId,
+    setlist: legacySetlist,
+    songs,
+  });
+  const active = activeService(services, activeServiceId);
   return {
     songs,
-    setlist,
+    setlist: active ? deriveSetlist(active, songs) : legacySetlist,
     settings,
+    services,
+    activeServiceId,
     updatedAt: sync?.updatedAt.toISOString() ?? new Date(0).toISOString(),
   };
 }
@@ -316,8 +512,21 @@ export async function replaceSnapshot(
     for (const song of snapshot.songs) {
       await upsertSong(tx, userId, song);
     }
-    await replaceSetlist(tx, userId, snapshot.setlist);
+    // Cliente antigo (sem cultos): migra o setlist em vez de apagar.
+    const { services, activeServiceId } = ensureServices({
+      services: parseServices(snapshot.services),
+      activeServiceId: snapshot.activeServiceId,
+      setlist: snapshot.setlist,
+      songs: snapshot.songs,
+    });
+    const active = activeService(services, activeServiceId);
+    await replaceSetlist(
+      tx,
+      userId,
+      active ? deriveSetlist(active, snapshot.songs) : snapshot.setlist,
+    );
     await replaceSettings(tx, userId, snapshot.settings);
+    await replaceServices(tx, userId, services, activeServiceId);
     return touchSync(tx, userId);
   });
   return { ...snapshot, updatedAt: updatedAt.toISOString() };

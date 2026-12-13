@@ -26,6 +26,8 @@ export interface Db {
   phrase: DbDelegate;
   setlist: DbDelegate;
   setlistItem: DbDelegate;
+  service: DbDelegate;
+  serviceItem: DbDelegate;
   userSettings: DbDelegate;
   syncState: DbDelegate;
   $transaction: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>;

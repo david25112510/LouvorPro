@@ -175,4 +175,76 @@ JSON/texto** para a biblioteca inteira (sem a lixeira). O JSON é o
 formato próprio versionado (volta pela importação sem perda); o texto
 é legível e também importa de volta. Para guardar tudo (setlist e
 preferências juntos), continue usando o **Backup** — ele agora é
-versão 2 e backups antigos (v1) continuam importáveis.
+versão 3 (com os cultos) e backups antigos (v1/v2) continuam
+importáveis; o setlist de um backup antigo vira um culto sem data.
+
+## Plano do culto (aba Plano do culto)
+
+O culto deixou de ser só a lista de músicas: agora é um **plano
+completo**, com vários cultos salvos. Quem já tinha setlist não perde
+nada — ele vira automaticamente um **“Culto sem data”** com as mesmas
+músicas na mesma ordem; é só renomear e datar.
+
+### Cultos, modelos e histórico
+
+- **Novo culto**: nome, data, horário, tipo (domingo manhã/noite,
+  quarta, vigília, conferência, culto jovem, santa ceia, batismo,
+  ensaio ou personalizado), responsável/ministro e observações.
+- As visões no topo: **Próximos**, **Modelos**, **Histórico**
+  (realizados) e **Todos**.
+- **Duplicar culto** monta o culto da semana a partir do anterior em
+  minutos. **Salvar como modelo** guarda a estrutura para reutilizar;
+  **Criar culto deste modelo** gera um culto novo (sem data, para
+  preencher) já no operador.
+- **Marcar como realizado** manda o culto para o histórico (dá para
+  desmarcar). **Usar no operador** escolhe qual culto está no painel;
+  **Iniciar apresentação** já abre o operador nele.
+- **Exportar JSON** (volta pela importação, como culto novo),
+  **Baixar/Copiar texto** (legível, para WhatsApp/arquivo) e
+  **Imprimir plano** (página limpa com blocos, responsáveis e
+  durações).
+
+### Itens do plano
+
+Além de **música** (com frases, seções e ordem de execução da
+biblioteca — a mesma música pode repetir no culto), o plano aceita:
+**versículo bíblico**, **texto/aviso**, **imagem**, **vídeo**,
+**áudio**, **contagem regressiva**, **relógio**, **tela preta**,
+**logotipo** e **item personalizado**. Cada item tem título, bloco do
+culto (abertura, louvor, palavra, ceia, encerramento…), responsável,
+duração estimada, tema/fundo e transição próprios (opcionais) e
+observações. A **duração total estimada** aparece no culto e no
+painel do operador.
+
+- **Versículo**: informe a referência (ex.: `João 3:16`) e o texto vem
+  da Bíblia Livre embutida; ou preencha o texto próprio do versículo.
+  Referência errada mostra um aviso no operador — confira no editor.
+- **Aviso/texto**: vai ao telão com o visual do louvor.
+- **Contagem regressiva**: começa ao selecionar o item (no modo
+  direto, ao entrar no telão); **Reiniciar contagem** no painel
+  recomeça. **Relógio** mostra a hora atual.
+- **Imagem/vídeo/áudio**: informe uma **URL http(s)** acessível neste
+  computador ou o **nome de um arquivo local** como referência. Nesta
+  fase ainda não há biblioteca de mídia: referência local (ou que
+  falha) mostra **“Mídia não carregada”** no telão, sem travar o culto.
+  O LouvorPro não baixa mídia de sites — só carrega a URL que você
+  informou. Vídeo toca mudo com controles; áudio tem botão de play na
+  janela de projeção.
+- Reordenar: **arraste** o item ou use **↑/↓** (teclado). **Duplicar**
+  e **Remover** ficam em cada item. Música arquivada/na lixeira
+  continua no plano (histórico), mas aparece como **indisponível** e é
+  pulada na navegação.
+
+### Executando o plano
+
+No painel do operador, a área **2 · Plano do culto** mostra os itens
+em blocos, com o **atual** destacado, o **próximo** sinalizado e o
+selo **ao vivo**. Espaço/seta avança atravessando os itens: frases da
+música → próximo item; versículo → próxima tela → próximo item. No
+**modo prévia**, selecionar item mexe só na pré-visualização e o telão
+muda no **Enviar ao vivo** — inclusive item de tela preta/logotipo.
+Comandos imediatos (emergência, preta, logo, ocultar, congelar,
+pausar) continuam mandando por cima de qualquer item. O **modo
+simplificado** do voluntário segue igual: espaço avança pelo plano.
+Biblioteca e Bíblia avulsas continuam disponíveis como escape, sem
+desmontar o plano.

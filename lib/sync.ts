@@ -1,11 +1,11 @@
-import type { Settings, Song } from "./types";
+import type { ServicePlan, Settings, Song } from "./types";
 
 /**
  * Lógica pura de sincronização (Fase 3).
  *
  * Estratégia de conflito, simples e declarada: **última escrita vence**.
  * Cada snapshot (local ou nuvem) carrega `updatedAt`; na hora de decidir
- * quem manda, o mais novo vence inteiro — músicas, setlist e preferências
+ * quem manda, o mais novo vence inteiro — músicas, cultos e preferências
  * juntos, sem mesclar item a item. Para uma igreja com um operador por vez,
  * isso é previsível e fácil de explicar.
  */
@@ -14,6 +14,9 @@ export interface SyncSnapshot {
   songs: Song[];
   setlist: string[];
   settings: Settings;
+  /** Fase 6: cultos/modelos/histórico e o culto ativo. */
+  services: ServicePlan[];
+  activeServiceId: string | null;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

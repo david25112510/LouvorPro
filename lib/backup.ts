@@ -1,14 +1,17 @@
 import { z } from "zod";
 import {
   clampSettings,
+  parseServices,
   parseSetlist,
   parseSongs,
+  servicesSchema,
   settingsSchema,
   setlistSchema,
   songsSchema,
 } from "./schemas";
+import { deriveSetlist, ensureServices } from "./service-plan";
 import { pruneSetlist } from "./setlist";
-import type { Settings, Song } from "./types";
+import type { ServicePlan, Settings, Song } from "./types";
 
 /**
  * Backup/restauração local em JSON versionado.
@@ -21,16 +24,20 @@ import type { Settings, Song } from "./types";
 export const BACKUP_APP = "louvorpro";
 /**
  * Versão atual do backup. A v2 (Fase 5) carrega os campos completos da
- * biblioteca; backups v1 continuam importáveis — as músicas ganham os
- * padrões seguros na leitura (lib/schemas.ts), sem perda.
+ * biblioteca; a v3 (Fase 6) carrega os cultos/modelos/histórico.
+ * Backups v1/v2 continuam importáveis — as músicas ganham os padrões
+ * seguros na leitura (lib/schemas.ts) e o setlist vira um culto sem
+ * data, sem perda.
  */
-export const BACKUP_VERSION = 2;
-export const SUPPORTED_BACKUP_VERSIONS = [1, 2] as const;
+export const BACKUP_VERSION = 3;
+export const SUPPORTED_BACKUP_VERSIONS = [1, 2, 3] as const;
 
 export interface BackupData {
   songs: Song[];
   setlist: string[];
   settings: Settings;
+  services: ServicePlan[];
+  activeServiceId: string | null;
 }
 
 export interface BackupFile extends BackupData {
@@ -41,11 +48,18 @@ export interface BackupFile extends BackupData {
 
 const backupSchema = z.object({
   app: z.literal(BACKUP_APP),
-  version: z.union([z.literal(1), z.literal(2)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3)]),
   exportedAt: z.string().max(40),
   songs: songsSchema,
   setlist: setlistSchema,
   settings: settingsSchema,
+  services: servicesSchema.optional().default([]),
+  activeServiceId: z
+    .string()
+    .min(1)
+    .max(120)
+    .nullish()
+    .transform((value) => value ?? null),
 });
 
 export function createBackup(
@@ -53,13 +67,25 @@ export function createBackup(
   exportedAt: string = new Date().toISOString(),
 ): BackupFile {
   const songs = parseSongs(data.songs);
+  const { services, activeServiceId } = ensureServices({
+    services: parseServices(data.services),
+    activeServiceId: data.activeServiceId,
+    setlist: data.setlist,
+    songs,
+  });
+  const active = services.find((service) => service.id === activeServiceId);
   return {
     app: BACKUP_APP,
     version: BACKUP_VERSION,
     exportedAt,
     songs,
-    setlist: pruneSetlist(parseSetlist(data.setlist), songs),
+    // Espelho legado do culto ativo (backup antigo lê o setlist).
+    setlist: active
+      ? deriveSetlist(active, songs)
+      : pruneSetlist(parseSetlist(data.setlist), songs),
     settings: clampSettings(data.settings),
+    services,
+    activeServiceId,
   };
 }
 
@@ -95,10 +121,7 @@ export function parseBackup(input: string | unknown): BackupParseResult {
   if (raw.app !== BACKUP_APP) {
     return { ok: false, error: "Este arquivo não é um backup do LouvorPro." };
   }
-  if (
-    raw.version !== 1 &&
-    raw.version !== BACKUP_VERSION
-  ) {
+  if (!(SUPPORTED_BACKUP_VERSIONS as readonly unknown[]).includes(raw.version)) {
     return {
       ok: false,
       error: `Versão de backup não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,
@@ -115,13 +138,25 @@ export function parseBackup(input: string | unknown): BackupParseResult {
   }
 
   const songs = parseSongs(parsed.data.songs);
+  // Backup v1/v2 (sem cultos): o setlist vira culto sem data.
+  const { services, activeServiceId } = ensureServices({
+    services: parseServices(parsed.data.services),
+    activeServiceId: parsed.data.activeServiceId,
+    setlist: parsed.data.setlist,
+    songs,
+  });
+  const active = services.find((service) => service.id === activeServiceId);
   return {
     ok: true,
     exportedAt: parsed.data.exportedAt,
     data: {
       songs,
-      setlist: pruneSetlist(parseSetlist(parsed.data.setlist), songs),
+      setlist: active
+        ? deriveSetlist(active, songs)
+        : pruneSetlist(parseSetlist(parsed.data.setlist), songs),
       settings: clampSettings(parsed.data.settings),
+      services,
+      activeServiceId,
     },
   };
 }

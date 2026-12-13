@@ -5,7 +5,12 @@ import { LogoSymbol } from "@/components/brand/Logo";
 import { normalizeTransition } from "@/lib/operator";
 import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
 import { themeAt, type Theme } from "@/lib/themes";
-import type { ProjectionState } from "@/lib/types";
+import {
+  countdownRemainingSec,
+  formatCountdown,
+  isLoadableMediaRef,
+} from "@/lib/service-plan";
+import type { PlanProjection, ProjectionState } from "@/lib/types";
 
 interface StageProps {
   state: ProjectionState;
@@ -280,6 +285,19 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
           </div>
         ) : displayMode === "hidden" ? (
           <span className="sr-only">Letras ocultas</span>
+        ) : state.planItem ? (
+          <div
+            key={`plano-${state.planItem.itemId}-${state.planItem.mediaRef ?? ""}-${state.phraseKey}`}
+            className={transitionClass}
+            style={transitionStyle}
+          >
+            <PlanStage
+              plan={state.planItem}
+              compact={compact}
+              highlight={theme.highlight}
+              paused={paused || frozen}
+            />
+          </div>
         ) : state.bible ? (
           <div
             key={`biblia-${state.bible.label}-${state.bible.pageIndex}`}
@@ -358,6 +376,170 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+/**
+ * Item do plano no telão (Fase 6): aviso/texto com o visual do telão,
+ * contagem regressiva e relógio contando na própria janela de projeção
+ * (o estado carrega só o instante final), e mídia por referência —
+ * URL http(s)/caminho carrega; referência local ou que falha mostra
+ * "mídia não carregada" sem quebrar o culto (biblioteca de mídia é
+ * fase posterior).
+ */
+function PlanStage({
+  plan,
+  compact,
+  highlight,
+  paused,
+}: {
+  plan: PlanProjection;
+  compact: boolean;
+  highlight: string;
+  paused: boolean;
+}) {
+  const [now, setNow] = useState(() => Date.now());
+  const [mediaFailed, setMediaFailed] = useState(false);
+  const ticking = plan.kind === "countdown" || plan.kind === "clock";
+
+  useEffect(() => {
+    if (!ticking || paused) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(timer);
+  }, [ticking, paused, plan.itemId, plan.countdownEndsAt]);
+
+  const titleClass = compact
+    ? "text-sm font-bold tracking-[0.24em] uppercase"
+    : "text-[clamp(14px,2vw,26px)] font-bold tracking-[0.3em] uppercase";
+  const bigClass = compact
+    ? "text-4xl leading-none font-black tabular-nums"
+    : "text-[clamp(64px,13vw,190px)] leading-none font-black tabular-nums";
+
+  if (plan.kind === "countdown") {
+    const remaining = plan.countdownEndsAt
+      ? countdownRemainingSec(plan.countdownEndsAt, now)
+      : (plan.countdownSec ?? 0);
+    return (
+      <div role="timer" aria-label={`Contagem regressiva: ${formatCountdown(remaining)}`}>
+        <p className={titleClass} style={{ color: highlight }}>
+          {plan.body || plan.title}
+        </p>
+        <p
+          className={`${bigClass} ${compact ? "mt-2" : "mt-[3vh]"}`}
+          style={{ textShadow: `0 0 34px ${highlight}, 0 4px 34px rgba(0,0,0,.65)` }}
+        >
+          {formatCountdown(remaining)}
+        </p>
+        {remaining === 0 && (
+          <p className={`${titleClass} mt-3 text-white/70`}>Vamos começar</p>
+        )}
+      </div>
+    );
+  }
+
+  if (plan.kind === "clock") {
+    const time = new Date(now).toLocaleTimeString("pt-BR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return (
+      <div role="timer" aria-label={`Relógio: ${time}`}>
+        <p className={titleClass} style={{ color: highlight }}>
+          {plan.body || plan.title}
+        </p>
+        <p
+          className={`${bigClass} ${compact ? "mt-2" : "mt-[3vh]"}`}
+          style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)" }}
+        >
+          {time}
+        </p>
+      </div>
+    );
+  }
+
+  if (plan.kind === "image" || plan.kind === "video" || plan.kind === "audio") {
+    const loadable = isLoadableMediaRef(plan.mediaRef) && !mediaFailed;
+    if (!loadable) {
+      return (
+        <div role="img" aria-label="Mídia não carregada">
+          <p className={titleClass} style={{ color: highlight }}>
+            {plan.title}
+          </p>
+          <p
+            className={`${compact ? "mt-2 text-lg" : "mt-[3vh] text-[clamp(24px,4vw,52px)]"} font-black tracking-wide uppercase`}
+            style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)" }}
+          >
+            Mídia não carregada
+          </p>
+          <p className={`mx-auto mt-3 max-w-2xl text-white/60 ${compact ? "text-xs" : "text-[clamp(13px,1.6vw,20px)]"}`}>
+            {plan.mediaRef
+              ? `Referência: ${plan.mediaRef} — a biblioteca de mídia chega em fase posterior; por enquanto, use uma URL http(s) acessível neste computador.`
+              : "Nenhuma referência de mídia informada neste item."}
+          </p>
+        </div>
+      );
+    }
+    if (plan.kind === "image") {
+      return (
+        // eslint-disable-next-line @next/next/no-img-element -- mídia informada pelo usuário, sem otimização do Next
+        <img
+          src={plan.mediaRef}
+          alt={plan.title}
+          onError={() => setMediaFailed(true)}
+          className={compact ? "max-h-40 max-w-full object-contain" : "max-h-[78vh] max-w-[88vw] object-contain"}
+        />
+      );
+    }
+    if (plan.kind === "video") {
+      return (
+        <video
+          src={plan.mediaRef}
+          controls
+          autoPlay
+          muted
+          playsInline
+          onError={() => setMediaFailed(true)}
+          className={compact ? "max-h-40 max-w-full" : "max-h-[78vh] max-w-[88vw]"}
+          aria-label={plan.title}
+        />
+      );
+    }
+    return (
+      <div>
+        <p className={titleClass} style={{ color: highlight }}>
+          {plan.title}
+        </p>
+        {plan.body && (
+          <p className={`mt-3 font-bold ${compact ? "text-base" : "text-[clamp(20px,3vw,40px)]"}`}>
+            {plan.body}
+          </p>
+        )}
+        <audio
+          src={plan.mediaRef}
+          controls
+          onError={() => setMediaFailed(true)}
+          className="mx-auto mt-5 w-full max-w-xl"
+          aria-label={plan.title}
+        />
+      </div>
+    );
+  }
+
+  // Texto/aviso e item personalizado: mesmo visual da letra.
+  return (
+    <div>
+      {plan.body && plan.title && (
+        <p className={titleClass} style={{ color: highlight }}>
+          {plan.title}
+        </p>
+      )}
+      <p
+        className={`${compact ? "mt-2 text-2xl" : "mt-[3vh] text-[clamp(32px,5.6vw,76px)]"} leading-[1.16] font-black tracking-wide uppercase [overflow-wrap:anywhere]`}
+        style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)" }}
+      >
+        {plan.body || plan.title}
+      </p>
     </div>
   );
 }
@@ -499,12 +681,14 @@ function BibleStage({
       >
         {page.map((verse) => (
           <span key={verse.number}>
-            <sup
-              className="mr-1 align-super text-[0.45em] font-extrabold"
-              style={{ color: highlight }}
-            >
-              {verse.number}
-            </sup>
+            {verse.number > 0 && (
+              <sup
+                className="mr-1 align-super text-[0.45em] font-extrabold"
+                style={{ color: highlight }}
+              >
+                {verse.number}
+              </sup>
+            )}
             {verse.text}{" "}
           </span>
         ))}

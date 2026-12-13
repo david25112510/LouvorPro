@@ -9,7 +9,7 @@ temas prontos e fundo que pulsa com a batida da banda.
 
 Um aplicativo para o telão da igreja com visual de conferência, sem o
 voluntário precisar montar slides: cadastra a música colando a letra, monta o
-setlist do culto, abre a janela de projeção no segundo monitor e avança as
+plano do culto, abre a janela de projeção no segundo monitor e avança as
 frases com a barra de espaço. A letra entra animada no tempo do louvor e o
 fundo reage ao som (microfone ou mesa), pulsando no bumbo.
 
@@ -26,7 +26,7 @@ npm run dev
 ```
 
 Abra <http://localhost:3000>. O app já vem com uma música de exemplo
-(texto original) no setlist para testar o fluxo inteiro: avance as frases
+(texto original) no plano do culto para testar o fluxo inteiro: avance as frases
 com a barra de espaço, troque o tema com a tecla **T**, ligue a **Batida
 demo** para ver o fundo pulsar e clique em **Abrir projeção** para abrir a
 janela do telão (arraste para o projetor/TV e clique nela para tela cheia).
@@ -46,7 +46,10 @@ npm start       # serve o build de produção
 - **Biblioteca de músicas** — cadastrar colando a letra (cada linha vira uma
   frase; `[Verso]`, `[Refrão]` marcam as seções), edição/reordenação/exclusão
   de frases, busca por título ou trecho, exclusão de música.
-- **Setlist do culto** — ordem das músicas, reordenável e salva.
+- **Plano do culto** — cultos nomeados/datados, modelos e histórico, com
+  itens além de música (versículo, aviso, contagem, relógio, mídia por
+  referência, tela preta, logo), blocos, duração total, exportação e
+  impressão; o setlist antigo vira um culto sem data, sem perda.
 - **Tela do operador** — prévia ao vivo, frase atual/próxima, lista de frases
   clicável, atalhos (espaço avança, ← volta, **T** tema, **E** emergência),
   velocidade da animação palavra por palavra.
@@ -166,11 +169,11 @@ cache no navegador e a busca não depende de API externa no culto.
   abre normalmente e só a conta fica indisponível.
 - **Com conta:** cadastro/login por e-mail e senha (bcrypt; sessão em
   cookie httpOnly de 30 dias, token guardado no banco só como SHA-256).
-  Músicas, setlist e preferências sincronizam com a nuvem (PostgreSQL/Neon
+  Músicas, cultos e preferências sincronizam com a nuvem (PostgreSQL/Neon
   via Prisma) e carregam em qualquer computador. No primeiro login com a
   conta vazia, o app oferece **importar os dados locais**.
 - **Conflito:** estratégia simples e declarada — **última escrita vence**
-  sobre o estado inteiro (músicas + setlist + preferências), comparando o
+  sobre o estado inteiro (músicas + cultos + preferências), comparando o
   horário da última alteração. Um operador por vez, sem mescla item a item.
 - **Offline (PWA):** depois do primeiro carregamento, o app abre sem
   internet (service worker + manifest; livros da Bíblia já abertos ficam em
@@ -205,11 +208,12 @@ cache no navegador e a busca não depende de API externa no culto.
 
 ```
 app/                  Rotas (App Router)
-  page.tsx            Tela principal (operador/biblioteca/setlist)
+  page.tsx            Tela principal (operador/biblioteca/plano do culto)
   projecao/page.tsx   Janela do telão
+  plano/imprimir/     Plano do culto imprimível
   api/                Conta e dados na nuvem (auth, state, songs, setlist, settings)
 components/
-  LouvorApp.tsx       Operador, biblioteca e setlist
+  LouvorApp.tsx       Operador, biblioteca e plano do culto
   AccountPanel.tsx    Conta, sincronização e indicador online/offline
   Stage.tsx           A tela que a igreja vê (letra animada + fundo pulsante)
   ServiceWorker.tsx   Registro do PWA (offline)
@@ -258,9 +262,11 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #7).
 - ✅ **Evolução — Fase 4 (painel profissional do operador):** mergeada
   (PR #8).
-- 🔧 **Evolução — Fase 5 (biblioteca profissional de louvores):**
-  implementada, aguardando merge. A evolução do produto segue as 22 fases
-  do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 5 (biblioteca profissional de louvores):**
+  mergeada (PR #9).
+- 🔧 **Evolução — Fase 6 (plano do culto profissional):** implementada,
+  aguardando merge. A evolução do produto segue as 22 fases do
+  [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

@@ -4,18 +4,25 @@ import {
   DEFAULT_SETTINGS,
   parseBibleHistory,
   parseLocalStateMessage,
+  parseServices,
   parseSetlist,
   parseSongs,
   parseStoredSnapshot,
+  resolveActiveServiceId,
   type LocalStateMessage,
 } from "./schemas";
+import {
+  activeService,
+  deriveSetlist,
+  ensureServices,
+} from "./service-plan";
 import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
 import { isValidLogoDataUrl } from "./operator";
 import { createSong } from "./library";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
-import type { Settings, Song } from "./types";
+import type { ServicePlan, Settings, Song } from "./types";
 
 export { DEFAULT_SETTINGS };
 
@@ -35,6 +42,10 @@ export { DEFAULT_SETTINGS };
 export const STORAGE_KEYS = {
   songs: "louvorpro.songs.v1",
   setlist: "louvorpro.setlist.v1",
+  // Fase 6: cultos/modelos/histórico e o culto ativo. O setlist acima
+  // continua gravado como espelho legado do culto ativo.
+  services: "louvorpro.services.v1",
+  activeService: "louvorpro.active-service.v1",
   settings: "louvorpro.settings.v1",
   bibleHistory: "louvorpro.bible-history.v1",
   seeded: "louvorpro.seeded.v1",
@@ -232,6 +243,25 @@ export function parseStoredSettings(raw: string | null): Settings {
   }
 }
 
+export function parseStoredServices(raw: string | null): ServicePlan[] {
+  if (!raw) return [];
+  try {
+    return parseServices(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+export function parseStoredActiveService(raw: string | null): string | null {
+  if (!raw) return null;
+  try {
+    const value = JSON.parse(raw) as unknown;
+    return typeof value === "string" && value.length <= 120 ? value : null;
+  } catch {
+    return null;
+  }
+}
+
 // ---- Músicas / setlist / preferências ----
 
 export function loadSongs(): Song[] {
@@ -278,17 +308,54 @@ export function saveSettings(settings: Settings): boolean {
   return writeLocal(KEYS.settings, clampSettings(settings));
 }
 
-/** Estado inicial completo, já com o setlist podado. */
+export function loadServices(): ServicePlan[] {
+  return parseServices(readJson(KEYS.services));
+}
+
+export function saveServices(services: ServicePlan[]): boolean {
+  return writeLocal(KEYS.services, parseServices(services));
+}
+
+export function loadActiveServiceId(): string | null {
+  const value = readJson(KEYS.activeService);
+  return typeof value === "string" && value.length <= 120 ? value : null;
+}
+
+export function saveActiveServiceId(activeServiceId: string | null): boolean {
+  return writeLocal(KEYS.activeService, activeServiceId);
+}
+
+/**
+ * Estado inicial completo. Fase 6: sem cultos gravados, o setlist
+ * antigo vira um culto sem data (migração gravada na hora, para o id
+ * ficar estável) e o setlist devolvido é o espelho do culto ativo.
+ */
 export function loadInitialLocalState(): {
   songs: Song[];
   setlist: string[];
   settings: Settings;
+  services: ServicePlan[];
+  activeServiceId: string | null;
 } {
   const songs = loadSongs();
+  const legacySetlist = loadSetlist(songs);
+  const { services, activeServiceId, migrated } = ensureServices({
+    services: loadServices(),
+    activeServiceId: loadActiveServiceId(),
+    setlist: legacySetlist,
+    songs,
+  });
+  if (migrated) {
+    saveServices(services);
+    saveActiveServiceId(activeServiceId);
+  }
+  const active = activeService(services, activeServiceId);
   return {
     songs,
-    setlist: loadSetlist(songs),
+    setlist: active ? deriveSetlist(active, songs) : legacySetlist,
     settings: loadSettings(),
+    services,
+    activeServiceId,
   };
 }
 
@@ -317,20 +384,36 @@ export function saveLocalUpdatedAt(updatedAt: string): boolean {
 }
 
 export function loadLocalSnapshot(): SyncSnapshot {
-  const { songs, setlist, settings } = loadInitialLocalState();
+  const { songs, setlist, settings, services, activeServiceId } =
+    loadInitialLocalState();
   return {
     songs,
     setlist,
     settings,
+    services,
+    activeServiceId,
     updatedAt: loadLocalUpdatedAt(),
   };
 }
 
 export function saveLocalSnapshot(snapshot: SyncSnapshot): boolean {
   const songs = parseSongs(snapshot.songs);
+  const { services, activeServiceId } = ensureServices({
+    services: parseServices(snapshot.services),
+    activeServiceId: snapshot.activeServiceId,
+    setlist: snapshot.setlist,
+    songs,
+  });
+  const active = activeService(services, activeServiceId);
   const results = [
     saveSongs(songs),
-    saveSetlist(pruneSetlist(parseSetlist(snapshot.setlist), songs)),
+    saveSetlist(
+      active
+        ? deriveSetlist(active, songs)
+        : pruneSetlist(parseSetlist(snapshot.setlist), songs),
+    ),
+    saveServices(services),
+    saveActiveServiceId(activeServiceId),
     saveSettings(snapshot.settings),
     saveLocalUpdatedAt(snapshot.updatedAt),
     // Snapshot aplicado (nuvem/backup) conta como "já semeado": mesmo
@@ -343,16 +426,41 @@ export function saveLocalSnapshot(snapshot: SyncSnapshot): boolean {
 export function loadOfflineQueue(): SyncSnapshot | null {
   const parsed = parseStoredSnapshot(readJson(KEYS.queue));
   if (!parsed) return null;
-  return { ...parsed, setlist: pruneSetlist(parsed.setlist, parsed.songs) };
+  const { services, activeServiceId } = ensureServices({
+    services: parsed.services,
+    activeServiceId: parsed.activeServiceId,
+    setlist: parsed.setlist,
+    songs: parsed.songs,
+  });
+  const active = activeService(services, activeServiceId);
+  return {
+    ...parsed,
+    services,
+    activeServiceId,
+    setlist: active
+      ? deriveSetlist(active, parsed.songs)
+      : pruneSetlist(parsed.setlist, parsed.songs),
+  };
 }
 
 export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
   if (!snapshot) return removeLocal(KEYS.queue);
   const songs = parseSongs(snapshot.songs);
+  const { services, activeServiceId } = ensureServices({
+    services: parseServices(snapshot.services),
+    activeServiceId: snapshot.activeServiceId,
+    setlist: snapshot.setlist,
+    songs,
+  });
+  const active = activeService(services, activeServiceId);
   return writeLocal(KEYS.queue, {
     songs,
-    setlist: pruneSetlist(parseSetlist(snapshot.setlist), songs),
+    setlist: active
+      ? deriveSetlist(active, songs)
+      : pruneSetlist(parseSetlist(snapshot.setlist), songs),
     settings: clampSettings(snapshot.settings),
+    services,
+    activeServiceId,
     updatedAt: snapshot.updatedAt,
   });
 }
@@ -365,6 +473,8 @@ export interface LocalState {
   songs: Song[];
   setlist: string[];
   settings: Settings;
+  services: ServicePlan[];
+  activeServiceId: string | null;
 }
 
 /**
@@ -374,13 +484,23 @@ export interface LocalState {
  */
 export function publishLocalState(state: LocalState, originId: string): void {
   const songs = parseSongs(state.songs);
+  const services = parseServices(state.services);
+  const activeServiceId = resolveActiveServiceId(
+    services,
+    state.activeServiceId,
+  );
+  const active = activeService(services, activeServiceId);
   const message: LocalStateMessage = {
     type: "local-state",
     originId,
     songs,
-    setlist: pruneSetlist(parseSetlist(state.setlist), songs),
+    setlist: active
+      ? deriveSetlist(active, songs)
+      : pruneSetlist(parseSetlist(state.setlist), songs),
     settings: clampSettings(state.settings),
     sentAt: Date.now(),
+    services,
+    activeServiceId,
   };
   // Sem BroadcastChannel: o evento storage das gravações ainda sincroniza.
   browserChannel(OPERATOR_CHANNEL).publish(message);
@@ -393,10 +513,15 @@ export function subscribeLocalState(
   return browserChannel(OPERATOR_CHANNEL).subscribe((data) => {
     const message = parseLocalStateMessage(data);
     if (!message || message.originId === ownOriginId) return;
+    const active = activeService(message.services, message.activeServiceId);
     onState({
       songs: message.songs,
-      setlist: pruneSetlist(message.setlist, message.songs),
+      setlist: active
+        ? deriveSetlist(active, message.songs)
+        : pruneSetlist(message.setlist, message.songs),
       settings: message.settings,
+      services: message.services,
+      activeServiceId: message.activeServiceId,
     });
   });
 }

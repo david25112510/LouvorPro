@@ -385,17 +385,24 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
   const takePreview =
     !commands.frozen && (mode === "direct" || input.sendNow === true);
   const content = takePreview ? preview : live;
+  // Fase 6: item tela-preta/logotipo do plano pede displayMode no
+  // conteúdo; comando imediato do operador (preta/logo/ocultar) manda
+  // por cima. Sem comando, vale o que o item pede.
+  const displayMode =
+    commands.displayMode !== "content"
+      ? commands.displayMode
+      : (content.displayMode ?? "content");
   const next: ProjectionState = {
     ...content,
-    version: 2,
+    version: 3,
     emergency: commands.emergency,
-    displayMode: commands.displayMode,
+    displayMode,
     frozen: commands.frozen,
     animationsPaused: commands.animationsPaused,
     // A fonte da verdade é o logo guardado do operador: remover o logo
     // com ele no telão volta para a identidade LouvorPro na hora.
     churchLogoDataUrl:
-      commands.displayMode === "logo" ? input.churchLogoDataUrl : undefined,
+      displayMode === "logo" ? input.churchLogoDataUrl : undefined,
   };
   return next;
 }
@@ -416,7 +423,11 @@ export function hasPendingPreview(
     JSON.stringify(preview.bible ?? null) !==
       JSON.stringify(live.bible ?? null) ||
     JSON.stringify(preview.transition ?? null) !==
-      JSON.stringify(live.transition ?? null)
+      JSON.stringify(live.transition ?? null) ||
+    (preview.planItemId ?? "") !== (live.planItemId ?? "") ||
+    JSON.stringify(preview.planItem ?? null) !==
+      JSON.stringify(live.planItem ?? null) ||
+    (preview.displayMode ?? "content") !== (live.displayMode ?? "content")
   );
 }
 
@@ -447,7 +458,7 @@ export function normalizeTransition(
 
 export interface LiveHistoryEntry {
   id: string;
-  kind: "musica" | "biblia" | "comando";
+  kind: "musica" | "biblia" | "comando" | "plano";
   label: string;
   detail?: string;
   at: number;
@@ -501,6 +512,15 @@ export function historyEntryForState(
         state.bible.pages.length > 1
           ? `tela ${state.bible.pageIndex + 1} de ${state.bible.pages.length}`
           : undefined,
+      at,
+    };
+  }
+  if (state.planItem) {
+    return {
+      id: `plano-${state.planItem.itemId}-${at}`,
+      kind: "plano",
+      label: state.planItem.title,
+      detail: state.planItem.body,
       at,
     };
   }

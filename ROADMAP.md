@@ -166,7 +166,7 @@ SaaS (22).
   própria se o piloto pedir; culto simulado de 2h e homologação em
   equipamento real seguem pendentes do piloto.
 
-### Fase 5 — Biblioteca de louvores · implementada, aguardando merge
+### Fase 5 — Biblioteca de louvores · mergeada (PR #9)
 
 - **Objetivo:** acervo da igreja organizado e rápido de manter.
 - **Escopo:** busca por título/artista/trecho, tags/categorias, tom e
@@ -176,7 +176,7 @@ SaaS (22).
 - **Critérios de aceite:** biblioteca com centenas de músicas busca e abre
   sem travar em computador modesto; importar e exportar sem perda (ida e
   volta conferidas); nenhuma letra protegida distribuída pelo produto.
-- **Estado:** implementada em 2026-12-12, aguardando merge. Cadastro
+- **Estado:** implementada em 2026-12-12 e mergeada (PR #9). Cadastro
   completo (compositores, álbum, ano, idioma, tom, BPM, compasso,
   duração, etiquetas, categorias, observações, CCLI/direitos/fonte
   quando informados), seções nomeadas normalizadas, slides
@@ -194,7 +194,7 @@ SaaS (22).
   importados (só formato próprio e texto do usuário); desempenho com
   centenas de músicas e homologação visual seguem para o piloto.
 
-### Fase 6 — Cultos e setlists · planejada
+### Fase 6 — Cultos e setlists · implementada, aguardando merge
 
 - **Objetivo:** planejar cultos completos, não só a lista de músicas.
 - **Escopo:** múltiplos cultos/setlists nomeados e datados, itens além de
@@ -203,6 +203,24 @@ SaaS (22).
 - **Critérios de aceite:** montar o culto da semana a partir do anterior em
   poucos minutos; executar itens mistos em sequência sem trocar de tela;
   dados preservados entre atualizações.
+- **Estado:** implementada em 2026-12-13, aguardando merge. Cultos
+  nomeados/datados com tipo/responsável/observações, duplicar, modelos
+  reutilizáveis e histórico de realizados; itens de música (repetível),
+  versículo (Bíblia embutida ou texto informado), aviso, imagem/vídeo/
+  áudio por referência validada, contagem, relógio, tela preta, logotipo
+  e personalizado, com blocos, responsável, duração estimada e
+  tema/transição próprios; arrastar-e-soltar com alternativa por
+  botões, duração total, exportação texto/JSON importável e página
+  imprimível; execução no operador respeitando prévia × ao vivo, item
+  atual/próximo destacados e modo simplificado intacto. Setlist antigo
+  migra para culto sem data sem perda (espelho legado preservado),
+  backup v3 lê v1/v2, `ProjectionState` v3 retrocompatível, tabelas
+  `Service`/`ServiceItem` (migration escrita à mão, nuvem desligada).
+  Decisão D15, guia em `docs/USER_GUIDE.md`. 112 testes/lint/typecheck/
+  build verdes. Fora desta entrega, declarado: biblioteca de mídia
+  completa (arquivo local é só referência, com “mídia não carregada”
+  gracioso) fica para fase posterior; homologação visual/equipamento
+  real segue para o piloto.
 
 ### Fase 7 — Motor avançado de projeção · planejada
 
