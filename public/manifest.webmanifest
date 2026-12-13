@@ -1,1 +1,44 @@
-{"background_color":"#0a0a12","description":"Letra animada palavra por palavra, temas e fundo que pulsa com a banda, para o telão da igreja.","display":"standalone","icons":[{"purpose":"any","sizes":"any","src":"/icons/icon.svg","type":"image/svg+xml"},{"purpose":"maskable","sizes":"any","src":"/icons/icon-maskable.svg","type":"image/svg+xml"}],"lang":"pt-BR","name":"LouvorPro — Projeção de louvor","scope":"/","short_name":"LouvorPro","start_url":"/","theme_color":"#0a0a12"}
+{
+  "id": "/",
+  "name": "LouvorPro — Projeção de louvor",
+  "short_name": "LouvorPro",
+  "description": "Letra animada palavra por palavra, temas e fundo que pulsa com a banda, para o telão da igreja.",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0a12",
+  "theme_color": "#0a0a12",
+  "categories": [
+    "music",
+    "productivity"
+  ],
+  "icons": [
+    {
+      "purpose": "any",
+      "sizes": "any",
+      "src": "/icons/icon.svg",
+      "type": "image/svg+xml"
+    },
+    {
+      "purpose": "maskable",
+      "sizes": "any",
+      "src": "/icons/icon-maskable.svg",
+      "type": "image/svg+xml"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Abrir projeção",
+      "short_name": "Projeção",
+      "url": "/projecao",
+      "icons": [
+        {
+          "src": "/icons/icon.svg",
+          "sizes": "any",
+          "type": "image/svg+xml"
+        }
+      ]
+    }
+  ]
+}

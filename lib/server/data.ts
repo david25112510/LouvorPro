@@ -3,6 +3,7 @@ import type { SyncSnapshot } from "../sync";
 import { DEFAULT_SETTINGS } from "../repository";
 import { clampSettings, parseServices } from "../schemas";
 import { activeService, deriveSetlist, ensureServices } from "../service-plan";
+import { decideServerSync, itemFingerprints } from "../offline";
 import { getDb, type Db } from "./db";
 
 /**
@@ -295,6 +296,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // modo/lower-third da transmissão na nuvem. A contagem ao vivo
     // nunca sobe (é do culto).
     stream: settings.stream,
+    // Fase 14: cliente antigo não envia sync — undefined preserva a
+    // preferência de sincronização na nuvem. Fila/histórico/modo
+    // culto são do aparelho e nunca sobem por aqui.
+    sync: settings.sync,
   };
   await db.userSettings.upsert({
     where: { userId },
@@ -500,13 +505,41 @@ async function getActiveServiceId(userId: string): Promise<string | null> {
   return row?.activeServiceClientId ?? null;
 }
 
-async function touchSync(db: Db, userId: string): Promise<Date> {
+interface SyncStateRow {
+  updatedAt: Date;
+  lastOperationId: string | null;
+  deviceId: string | null;
+  version: number;
+}
+
+/**
+ * Marca a escrita na nuvem (Fase 14): versão monotônica, última
+ * operação aplicada (idempotência) e aparelho que escreveu.
+ * Chamadas sem operação (rotas antigas de música/setlist) só
+ * avançam a marca, como antes.
+ */
+async function touchSync(
+  db: Db,
+  userId: string,
+  operation?: { operationId?: string; deviceId?: string },
+): Promise<SyncStateRow> {
   const row = (await db.syncState.upsert({
     where: { userId },
-    create: { userId },
-    update: {},
-  })) as { updatedAt: Date };
-  return row.updatedAt;
+    create: {
+      userId,
+      version: 1,
+      lastOperationId: operation?.operationId ?? null,
+      deviceId: operation?.deviceId ?? null,
+    },
+    update: {
+      version: { increment: 1 },
+      ...(operation?.operationId
+        ? { lastOperationId: operation.operationId }
+        : {}),
+      ...(operation?.deviceId ? { deviceId: operation.deviceId } : {}),
+    },
+  })) as SyncStateRow;
+  return row;
 }
 
 export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
@@ -518,7 +551,7 @@ export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
       getSettings(userId),
       listServices(userId),
       getActiveServiceId(userId),
-      db.syncState.findUnique({ where: { userId } }) as Promise<{ updatedAt: Date } | null>,
+      db.syncState.findUnique({ where: { userId } }) as Promise<SyncStateRow | null>,
     ]);
   // Nuvem antiga (só setlist): migra para culto sem data na leitura;
   // a próxima escrita do cliente grava os cultos de verdade.
@@ -529,7 +562,7 @@ export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
     songs,
   });
   const active = activeService(services, activeServiceId);
-  return {
+  const snapshot: SyncSnapshot = {
     songs,
     setlist: active ? deriveSetlist(active, songs) : legacySetlist,
     settings,
@@ -537,18 +570,73 @@ export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
     activeServiceId,
     updatedAt: sync?.updatedAt.toISOString() ?? new Date(0).toISOString(),
   };
+  // Fase 14: metadados para o cliente detectar edição simultânea
+  // contra a base comum (impressões digitais do estado da nuvem).
+  snapshot.syncMeta = {
+    version: 1,
+    deviceId: sync?.deviceId ?? "nuvem",
+    lastSyncedAt: sync ? snapshot.updatedAt : null,
+    baseUpdatedAt: sync ? snapshot.updatedAt : null,
+    baseFingerprints: itemFingerprints(snapshot),
+    ...(sync?.lastOperationId
+      ? { lastOperationId: sync.lastOperationId }
+      : {}),
+    serverVersion: sync?.version ?? 0,
+  };
+  return snapshot;
+}
+
+export interface ReplaceSnapshotResult {
+  snapshot: SyncSnapshot;
+  /** Mesma operação reenviada: confirmada sem reaplicar (idempotência). */
+  deduplicated: boolean;
+  /**
+   * Outro aparelho escreveu depois da base que este cliente conhece:
+   * nada foi sobrescrito; o snapshot devolvido é o atual da nuvem
+   * para o cliente mesclar item a item / pedir decisão ao operador.
+   */
+  conflict: boolean;
 }
 
 /**
- * Substitui o estado inteiro do usuário pelo snapshot recebido
- * ("última escrita vence"). Músicas que sumiram do snapshot são excluídas.
+ * Substitui o estado do usuário pelo snapshot recebido.
+ * Cliente antigo (sem operação/base): comportamento anterior,
+ * "última escrita vence". Cliente da Fase 14: reenvio da mesma
+ * operação confirma sem duplicar, e base desatualizada de outro
+ * aparelho vira conflito declarado em vez de sobrescrita silenciosa.
+ * Músicas que sumiram do snapshot aplicado são excluídas.
  */
 export async function replaceSnapshot(
   userId: string,
   snapshot: SyncSnapshot,
-): Promise<SyncSnapshot> {
+): Promise<ReplaceSnapshotResult> {
   const db = await getDb();
-  const updatedAt = await db.$transaction(async (tx) => {
+  const current = (await db.syncState.findUnique({
+    where: { userId },
+  })) as SyncStateRow | null;
+  const decision = decideServerSync({
+    currentOperationId: current?.lastOperationId ?? null,
+    currentUpdatedAt: current?.updatedAt.toISOString() ?? null,
+    currentDeviceId: current?.deviceId ?? null,
+    operationId: snapshot.syncOperationId,
+    baseUpdatedAt: snapshot.syncBaseUpdatedAt,
+    deviceId: snapshot.syncMeta?.deviceId,
+  });
+  if (decision === "duplicada") {
+    return {
+      snapshot: await getSnapshot(userId),
+      deduplicated: true,
+      conflict: false,
+    };
+  }
+  if (decision === "conflito") {
+    return {
+      snapshot: await getSnapshot(userId),
+      deduplicated: false,
+      conflict: true,
+    };
+  }
+  const syncRow = await db.$transaction(async (tx) => {
     const keep = new Set(snapshot.songs.map((song) => song.id));
     const existing = (await tx.song.findMany({
       where: { userId },
@@ -577,7 +665,29 @@ export async function replaceSnapshot(
     );
     await replaceSettings(tx, userId, snapshot.settings);
     await replaceServices(tx, userId, services, activeServiceId);
-    return touchSync(tx, userId);
+    return touchSync(tx, userId, {
+      operationId: snapshot.syncOperationId,
+      deviceId: snapshot.syncMeta?.deviceId,
+    });
   });
-  return { ...snapshot, updatedAt: updatedAt.toISOString() };
+  const updatedAt = syncRow.updatedAt.toISOString();
+  return {
+    snapshot: {
+      ...snapshot,
+      updatedAt,
+      syncMeta: {
+        version: 1,
+        deviceId: snapshot.syncMeta?.deviceId ?? syncRow.deviceId ?? "nuvem",
+        lastSyncedAt: updatedAt,
+        baseUpdatedAt: updatedAt,
+        baseFingerprints: itemFingerprints(snapshot),
+        ...(snapshot.syncOperationId
+          ? { lastOperationId: snapshot.syncOperationId }
+          : {}),
+        serverVersion: syncRow.version,
+      },
+    },
+    deduplicated: false,
+    conflict: false,
+  };
 }

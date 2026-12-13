@@ -1,25 +1,46 @@
-/* LouvorPro — service worker (Fase 3: offline completo)
+/* LouvorPro — service worker (Fase 14: offline-first profissional)
  *
  * Depois de carregado uma vez, o culto continua sem internet:
- * - app shell (operador e projeção) em cache;
+ * - app shell (operador, projeção em todas as saídas, retorno,
+ *   transmissão local, celular e remoto na mesma máquina) em cache;
  * - arquivos estáticos do Next (/_next/static) cache-first;
- * - livros da Bíblia já abertos (/biblia/*.json) cache-first — a
- *   busca por palavra-chave (Fase 10) carrega os livros sob demanda e,
- *   depois da primeira busca completa, funciona offline;
- * - retorno do palco (Fase 11) no shell: /projecao/palco abre offline
- *   e restaura o estado pelo armazenamento local/handshake;
+ * - livros da Bíblia (/biblia/*.json) cache-first — "Preparar para
+ *   offline" baixa os 66 livros antes do culto;
  * - /api/* nunca é cacheado (conta/sincronização sempre rede; offline,
- *   as alterações ficam na fila do app e sobem ao reconectar).
+ *   as alterações ficam na fila persistida do app e sobem ao reconectar).
+ *
+ * Atualização segura: a versão nova instala em segundo plano e ESPERA.
+ * Ela nunca assume sozinha no meio do culto (sem skipWaiting na
+ * instalação, sem reload forçado): o app mostra um banner discreto
+ * "nova versão disponível — atualizar quando puder" e só manda
+ * SKIP_WAITING quando o operador confirma, fora do modo culto.
+ * Ativar a versão nova limpa só os caches antigos do LouvorPro —
+ * dados do usuário (localStorage/IndexedDB) nunca são apagados aqui.
+ *
+ * O nome do cache espelha APP_CACHE_NAME em lib/offline.ts (teste
+ * confere os dois lados).
  */
-const CACHE = "louvorpro-v5";
-const SHELL = ["/", "/projecao", "/projecao/palco", "/projecao/transmissao", "/projecao/celular", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-maskable.svg", "/brand/simbolo.svg"];
+const CACHE = "louvorpro-v6";
+const CACHE_PREFIX = "louvorpro-";
+const SHELL = [
+  "/",
+  "/projecao",
+  "/projecao/palco",
+  "/projecao/transmissao",
+  "/projecao/celular",
+  "/remoto",
+  "/plano/imprimir",
+  "/manifest.webmanifest",
+  "/icons/icon.svg",
+  "/icons/icon-maskable.svg",
+  "/brand/simbolo.svg",
+];
 
 self.addEventListener("install", (event) => {
+  // Sem skipWaiting: a versão nova espera a confirmação do operador
+  // (ou a próxima abertura do app, fora de uso ao vivo).
   event.waitUntil(
-    caches
-      .open(CACHE)
-      .then((cache) => cache.addAll(SHELL))
-      .then(() => self.skipWaiting()),
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL)),
   );
 });
 
@@ -28,10 +49,58 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE).map((key) => caches.delete(key))),
+        Promise.all(
+          keys
+            .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+            .map((key) => caches.delete(key)),
+        ),
       )
       .then(() => self.clients.claim()),
   );
+});
+
+self.addEventListener("message", (event) => {
+  const data = event.data || {};
+  if (data.type === "SKIP_WAITING") {
+    // Só chega aqui com confirmação explícita do operador.
+    self.skipWaiting();
+    return;
+  }
+  if (data.type === "PRECACHE_OFFLINE" && Array.isArray(data.urls)) {
+    // Preparo antes do culto: baixa shell + Bíblia para o cache.
+    const urls = data.urls.filter(
+      (url) => typeof url === "string" && url.startsWith("/") && !url.startsWith("/api/"),
+    );
+    event.waitUntil(
+      caches.open(CACHE).then((cache) =>
+        Promise.allSettled(urls.map((url) => cache.add(url))).then(() => {
+          if (event.source) {
+            event.source.postMessage({ type: "PRECACHE_DONE", total: urls.length });
+          }
+        }),
+      ),
+    );
+    return;
+  }
+  if (data.type === "LIMPAR_CACHES_ANTIGOS") {
+    // Limpeza segura sob demanda: só caches antigos do LouvorPro.
+    event.waitUntil(
+      caches
+        .keys()
+        .then((keys) =>
+          Promise.all(
+            keys
+              .filter((key) => key.startsWith(CACHE_PREFIX) && key !== CACHE)
+              .map((key) => caches.delete(key)),
+          ),
+        )
+        .then(() => {
+          if (event.source) {
+            event.source.postMessage({ type: "CACHES_LIMPOS" });
+          }
+        }),
+    );
+  }
 });
 
 self.addEventListener("fetch", (event) => {
@@ -51,8 +120,10 @@ self.addEventListener("fetch", (event) => {
         (cached) =>
           cached ??
           fetch(event.request).then((response) => {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+            if (response.ok) {
+              const copy = response.clone();
+              caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+            }
             return response;
           }),
       ),
@@ -61,17 +132,27 @@ self.addEventListener("fetch", (event) => {
   }
 
   // Navegação e demais GETs: rede primeiro, cache como reserva offline.
+  // Sem rede e sem cache da rota, cai para a casca da própria rota
+  // (projeção abre projeção, não o operador) e só então para "/".
   event.respondWith(
     fetch(event.request)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        if (response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE).then((cache) => cache.put(event.request, copy));
+        }
         return response;
       })
       .catch(() =>
         caches
           .match(event.request)
-          .then((cached) => cached ?? caches.match("/")),
+          .then(
+            (cached) =>
+              cached ??
+              caches
+                .match(url.pathname)
+                .then((shell) => shell ?? caches.match("/")),
+          ),
       ),
   );
 });

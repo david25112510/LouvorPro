@@ -88,7 +88,8 @@ components/
   setlist/SetlistEditor.tsx      Compatibilidade (reexporta o editor do plano)
   bible/BiblePanel.tsx  Busca por referência e prévia do versículo
   ui/styles.ts          Classes compartilhadas (botões, inputs)
-  AccountPanel.tsx      Conta, sincronização, indicador online/offline
+  AccountPanel.tsx      Conta e estado de conexão honesto
+  SyncPanel.tsx         Offline/sync: fila, conflitos, modo culto, histórico (Fase 14)
   Stage.tsx             A tela que a igreja vê (letra animada + fundo pulsante)
   ServiceWorker.tsx     Registro do service worker
 hooks/
@@ -106,18 +107,21 @@ lib/
   song-io.ts            Importar/exportar música/biblioteca JSON+texto (puro, testado)
   lyrics.ts             Quebra da letra em frases/seções normalizadas (puro, testado)
   bible.ts              Livros, parser de referência, paginação (puro, testado)
-  sync.ts               Conflito/fila offline/isolamento (puro, testado)
+  sync.ts               Snapshot/isolamento e reserva "última escrita vence" (puro, testado)
+  offline.ts            Fila idempotente/backoff, conflitos item a item, conexão, modo culto, migração (puro, testado — Fase 14)
   setlist.ts            Podar/reordenar setlist legado (puro, testado)
   service-plan.ts       Plano do culto: migração, itens, duração, exportação (puro, testado)
   outputs.ts            Saídas: papéis, configuração/clamp, proporção/área segura/escala, presença, geometria/telas (puro, testado)
   backup.ts             Serializar/validar backup (puro, testado)
   schemas.ts            Validação zod de tudo que vem de fora
   themes.ts             Os 5 temas originais
-  repository.ts         Persistência local + snapshot + fila offline
+  repository.ts         Persistência local + espelho IndexedDB + fila/metadados/histórico
   projection.ts         Publicação/assinatura operador → projeção
   platform/
     storage.ts          KeyValueStorage (web: localStorage; desktop: trocar aqui)
     channel.ts          MessageChannelPort (web: BroadcastChannel)
+    idb.ts              Espelho durável IndexedDB dos dados grandes (Fase 14)
+    sw-update.ts        Atualização segura do PWA, preparo offline, limpeza de caches (Fase 14)
   server/
     auth.ts             Senha, sessão, rate limit
     data.ts             Leitura/escrita isoladas por usuário (Prisma)
@@ -130,7 +134,7 @@ public/
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync, regressao-fase1, operator, library, service-plan, outputs (129 testes)
+tests/                  lógica pura por fase (291 testes na Fase 14)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -178,11 +182,11 @@ navegador (outro aparelho é das Fases 12/13).
   janelas de saída (estes dois só neste computador, fora de nuvem/backup).
   Falha de escrita (armazenamento cheio/indisponível) é engolida para o culto
   não travar — o dado vive em memória na sessão.
-- **Nuvem (logado e online):** o `AccountPanel` compara o snapshot local com
-  o da nuvem (`GET /api/state`) e aplica "última escrita vence" sobre o
-  estado inteiro (`lib/sync.ts`, lógica pura testada). Alterações offline
-  ficam na fila (só o snapshot mais recente) e sobem ao reconectar
-  (`PUT /api/state`). Conta nova com dados locais oferece importação.
+- **Nuvem (logado e online):** fila persistida de operações com
+  idempotência/backoff e mesclagem item a item contra a base comum
+  (Fase 14, `lib/offline.ts`); "última escrita vence" (`lib/sync.ts`)
+  é só a reserva para cliente antigo sem metadados. Conta nova com
+  dados locais oferece importação. Detalhes na seção da Fase 14.
 - **Servidor:** `lib/server/data.ts` lê/escreve sempre filtrando pelo
   `userId` da sessão. Modelo Prisma: `User`, `Session`, `Song` + `Phrase`,
   `Setlist` + `SetlistItem`, `UserSettings`, `SyncState` (marca da última
@@ -193,12 +197,11 @@ navegador (outro aparelho é das Fases 12/13).
 
 ### PWA / offline
 
-`public/sw.js` (cache `louvorpro-v4`): shell (`/`, `/projecao` e as
-saídas `/projecao/palco|transmissao|celular`, manifest,
-ícone) em cache na instalação; `/_next/static`, `/biblia/*.json` e `/icons`
-cache-first; navegação rede-primeiro com cache de reserva; `/api/*` nunca
-cacheado. Depois do primeiro carregamento, o culto roda sem internet; livros
-da Bíblia já abertos ficam disponíveis offline.
+`public/sw.js` (cache versionado, hoje `louvorpro-v6` — Fase 14):
+shell completo em cache na instalação, estáticos/Bíblia/ícones
+cache-first, navegação rede-primeiro com reserva da própria rota e
+`/api/*` nunca cacheado. Versão nova espera confirmação do operador
+(sem reload forçado no culto). Detalhes na seção da Fase 14 abaixo.
 
 ### Bíblia
 
@@ -214,7 +217,66 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Transmissão e streaming (Fase 13, implementada, aguardando publicação/merge)
+## Offline-first e sincronização (Fase 14, implementada, aguardando publicação/merge)
+
+O culto nunca depende da internet; a nuvem é sincronização, não
+requisito (decisão D23). Núcleo puro em `lib/offline.ts`, painel em
+`components/SyncPanel.tsx`, orquestração em `hooks/useAppState.ts`.
+
+- **Funcionamento offline completo:** biblioteca, plano, Bíblia,
+  temas, projeção nas 4 saídas, retorno, transmissão local e controle
+  na mesma máquina sem nenhuma rede. PWA instalável (manifest com
+  id/atalho) e service worker com cache versionado `louvorpro-v6`
+  (shell completo incl. `/remoto` e `/plano/imprimir`; `/_next/static`,
+  `/biblia/*.json`, ícones cache-first; `/api/*` nunca cacheado;
+  navegação rede-primeiro com reserva da própria rota). "Preparar
+  para offline" baixa shell + 66 livros antes do culto.
+- **Atualização segura:** versão nova instala e espera (sem
+  `skipWaiting` na instalação); `lib/platform/sw-update.ts` avisa a
+  interface, banner discreto fora do culto, aplicar só com
+  confirmação do operador (`SKIP_WAITING` + reload único), nunca
+  reload forçado. Ativar limpa só caches antigos do LouvorPro.
+- **Armazenamento local robusto:** leitura síncrona imediata no
+  localStorage (o culto não espera promessa) + espelho durável dos
+  dados grandes no IndexedDB (`lib/platform/idb.ts`: biblioteca,
+  cultos, preferências, mídia de temas/logo, traduções importadas,
+  fila, metadados, histórico), escrita coalescida, migração sem
+  perda planejada em `planStorageMigration` e executada na abertura
+  (restauração não atropela edição ao vivo), fallback gracioso sem
+  IndexedDB. Uso de espaço visível (`navigator.storage` + tamanho
+  local calculado) e limpeza segura de caches antigos.
+- **Fila confiável:** operações persistidas com ordem, id único
+  (idempotência no servidor: `SyncState.lastOperationId` + versão
+  monotônica), retry com backoff exponencial com teto, coalescência
+  só de operação nunca tentada, indicador de pendências (quantas,
+  desde quando), sync automática ao reconectar (preferência
+  `Settings.sync`) + manual. Fila antiga (só snapshot, mesma chave)
+  migra sem perda; fila de outra conta é descartada ao trocar de
+  login (dados locais continuam).
+- **Conflitos:** `SyncMeta` versionado (aparelho, base comum,
+  impressões digitais por item) + mesclagem item a item
+  (`mergeSnapshots`): itens diferentes mesclam sozinhos; mesmo item
+  dos dois lados vira conflito com escolha em pt-BR (manter minha /
+  usar a outra / mesclar), nunca sobrescrita silenciosa. Servidor
+  responde 409 com o snapshot atual se a base desatualizou por outro
+  aparelho (`decideServerSync` puro); entre abas, a mesma detecção
+  contra o último estado compartilhado. Histórico de
+  sincronizações/erros em linguagem simples no painel.
+- **Conexão honesta e modo culto:** online × offline × servidor
+  inacessível × nuvem desligada × sem conta distinguidos, última
+  sincronização e pendências visíveis. Modo culto (local, persiste)
+  trava atualização do app e avisos intrusivos durante o uso ao vivo
+  com indicador discreto; conflito espera sair dele.
+- **Modelo evolutivo:** `Settings.sync` com schema/clamp/migração
+  tolerante (`syncAbsent` em snapshot/backup/abas), backup v10 (lê
+  v1–v9; fila/histórico/metadados/modo culto fora), coluna JSON
+  `sync` + metadados em `SyncState` (migration à mão, nuvem
+  desligada) e `ProjectionState` v10 inalterado (nenhuma saída mostra
+  estado de sync). Limites: sync real exige a nuvem ligada; sem
+  teste em aparelhos reais nem culto simulado de 2h offline (piloto);
+  CI aguarda permissão de workflows; `npm audit` 403 neste ambiente.
+
+## Transmissão e streaming (Fase 13, mergeada no PR #17)
 
 A saída `/projecao/transmissao` vira live profissional sobre o mesmo
 estado ao vivo, com apresentação própria e leve. Núcleo puro em

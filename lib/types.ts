@@ -907,6 +907,55 @@ export interface StreamProjection {
   credits?: StreamCredits;
 }
 
+/**
+ * Offline-first e sincronização profissional (Fase 14 da evolução,
+ * decisão D23). O culto nunca depende da internet: biblioteca, plano,
+ * Bíblia, temas, projeção em todas as saídas, retorno, transmissão
+ * local e controle na mesma máquina funcionam sem nenhuma rede; a
+ * nuvem é só sincronização. A preferência mora em `Settings.sync` —
+ * viaja em backup/nuvem/abas com migração tolerante (`syncAbsent`,
+ * lib/offline.ts). Fila de operações, metadados de sync, histórico e
+ * o modo culto são locais deste navegador (nunca sobem: são estado
+ * deste aparelho, como o logo da igreja).
+ */
+export interface SyncSettings {
+  /**
+   * Sincronizar sozinho ao reconectar e após alterações (padrão).
+   * Desligado, o operador sincroniza pelo botão "Sincronizar agora"
+   * — as alterações continuam na fila persistida, sem se perder.
+   */
+  autoSync: boolean;
+  /** Quantos registros guardar no histórico de sincronização (10–200). */
+  historyLimit: number;
+}
+
+/**
+ * Metadados de sincronização versionados (Fase 14): identificam este
+ * aparelho, a base comum da última sincronização bem-sucedida e as
+ * impressões digitais (hash de conteúdo) de cada item nessa base.
+ * É a base que permite detectar edição simultânea item a item —
+ * sem ela (cliente antigo/primeira sincronização), item diferente
+ * dos dois lados vira conflito para o operador decidir, nunca
+ * sobrescrita silenciosa. Viaja no snapshot como `syncMeta`
+ * (opcional: cliente antigo ignora; ausência = `syncAbsent` nas
+ * preferências preserva a configuração local).
+ */
+export interface SyncMeta {
+  version: 1;
+  /** Id estável deste aparelho/navegador (gerado localmente). */
+  deviceId: string;
+  /** ISO da última sincronização concluída; null = nunca sincronizou. */
+  lastSyncedAt: string | null;
+  /** `updatedAt` do snapshot na última sincronização (base comum). */
+  baseUpdatedAt: string | null;
+  /** Hash de conteúdo por item na base: `song:<id>`, `service:<id>`, `settings`, `activeService`. */
+  baseFingerprints: Record<string, string>;
+  /** Id da última operação confirmada pelo servidor (idempotência). */
+  lastOperationId?: string;
+  /** Versão monotônica do servidor, quando informada. */
+  serverVersion?: number;
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -944,6 +993,8 @@ export interface Settings {
   remote: RemoteSettings;
   /** Transmissão (Fase 13); ausente em dado antigo ganha padrões. */
   stream: StreamSettings;
+  /** Offline/sincronização (Fase 14); ausente em dado antigo ganha padrões. */
+  sync: SyncSettings;
 }
 
 /**

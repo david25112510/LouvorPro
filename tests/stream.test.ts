@@ -616,7 +616,7 @@ test("aba/snapshot antigos sinalizam streamAbsent para preservar o atual", () =>
   assert.equal(message?.streamAbsent, true);
 });
 
-test("backup v9 carrega a transmissão; backup antigo sinaliza ausência", () => {
+test("backup atual carrega a transmissão; backup antigo sinaliza ausência", () => {
   const settings = {
     ...DEFAULT_SETTINGS,
     stream: withStreamSettings(DEFAULT_SETTINGS.stream, {
@@ -633,7 +633,7 @@ test("backup v9 carrega a transmissão; backup antigo sinaliza ausência", () =>
     activeServiceId: null,
   });
   const file = JSON.parse(text) as { version: number };
-  assert.equal(file.version, 9);
+  assert.equal(file.version, 10); // Fase 14: backup v10
   const parsed = parseBackup(text);
   assert.equal(parsed.ok, true);
   if (parsed.ok) {

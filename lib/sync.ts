@@ -1,13 +1,16 @@
-import type { ServicePlan, Settings, Song } from "./types";
+import type { ServicePlan, Settings, Song, SyncMeta } from "./types";
 
 /**
- * Lógica pura de sincronização (Fase 3).
+ * Lógica pura de sincronização (Fase 3, evoluída na Fase 14).
  *
- * Estratégia de conflito, simples e declarada: **última escrita vence**.
- * Cada snapshot (local ou nuvem) carrega `updatedAt`; na hora de decidir
- * quem manda, o mais novo vence inteiro — músicas, cultos e preferências
- * juntos, sem mesclar item a item. Para uma igreja com um operador por vez,
- * isso é previsível e fácil de explicar.
+ * Estratégia original, simples e declarada: **última escrita vence**
+ * sobre o estado inteiro (`resolveSync` abaixo). Ela continua como
+ * reserva para cliente antigo sem metadados. Desde a Fase 14
+ * (decisão D23), com metadados de sync a mesclagem é item a item
+ * contra a base comum (lib/offline.ts): músicas diferentes editadas
+ * em dois aparelhos mesclam sozinhas e edição simultânea do mesmo
+ * item vira conflito para o operador decidir — nunca sobrescrita
+ * silenciosa.
  */
 
 export interface SyncSnapshot {
@@ -25,6 +28,24 @@ export interface SyncSnapshot {
   remoteAbsent?: boolean;
   /** Fase 13: snapshot antigo sem transmissão (preservar a local). */
   streamAbsent?: boolean;
+  /** Fase 14: snapshot antigo sem offline/sync (preservar o local). */
+  syncAbsent?: boolean;
+  /**
+   * Fase 14: metadados de sincronização (aparelho, base comum,
+   * impressões digitais). Opcional: cliente antigo não envia nem lê.
+   */
+  syncMeta?: SyncMeta;
+  /**
+   * Fase 14: id único da operação de envio (idempotência — o
+   * servidor confirma reenvio sem aplicar de novo).
+   */
+  syncOperationId?: string;
+  /**
+   * Fase 14: `updatedAt` da base comum que este aparelho conhece;
+   * se o servidor já avançou além dela, responde conflito (409)
+   * em vez de sobrescrever a alteração do outro aparelho.
+   */
+  syncBaseUpdatedAt?: string;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }
