@@ -13,6 +13,7 @@ import {
   type LiveHistoryEntry,
 } from "@/lib/operator";
 import type { StageImmediate } from "@/lib/stage-monitor";
+import type { StreamImmediate } from "@/lib/stream";
 import type {
   OperatorMode,
   OutputSettings,
@@ -53,8 +54,14 @@ export function useLiveProjection(input: {
    * vale na hora, não é conteúdo do telão.
    */
   remote?: RemoteProjection;
+  /**
+   * Transmissão (Fase 13): modo/configuração e contagem da live
+   * valem na hora, não são conteúdo do telão.
+   */
+  stream?: StreamImmediate;
 }) {
-  const { preview, mode, churchLogo, outputs, audio, stage, remote } = input;
+  const { preview, mode, churchLogo, outputs, audio, stage, remote, stream } =
+    input;
   const [commands, setCommands] =
     useState<LiveCommands>(DEFAULT_LIVE_COMMANDS);
   const [liveState, setLiveState] = useState<ProjectionState | null>(null);
@@ -72,6 +79,7 @@ export function useLiveProjection(input: {
     audio: ProjectionAudio;
     stage: StageImmediate;
     remote?: RemoteProjection;
+    stream?: StreamImmediate;
   } | null>(null);
   if (
     lastResolution === null ||
@@ -82,7 +90,8 @@ export function useLiveProjection(input: {
     lastResolution.outputs !== outputs ||
     lastResolution.audio !== audio ||
     lastResolution.stage !== stage ||
-    lastResolution.remote !== remote
+    lastResolution.remote !== remote ||
+    lastResolution.stream !== stream
   ) {
     const first = lastResolution === null;
     setLastResolution({
@@ -94,6 +103,7 @@ export function useLiveProjection(input: {
       audio,
       stage,
       remote,
+      stream,
     });
     setLiveState((previous) =>
       resolveLiveState({
@@ -106,6 +116,7 @@ export function useLiveProjection(input: {
         audio,
         stage,
         remote,
+        stream,
       }),
     );
   }
@@ -158,9 +169,10 @@ export function useLiveProjection(input: {
         audio,
         stage,
         remote,
+        stream,
       }),
     );
-  }, [audio, churchLogo, commands, outputs, preview, remote, stage]);
+  }, [audio, churchLogo, commands, outputs, preview, remote, stage, stream]);
 
   /** Backup importado: comandos zerados e ao vivo renasce da prévia. */
   const resetLive = useCallback(() => {

@@ -236,6 +236,24 @@ congregação:
   retorno/operador, emergência com instrução calma e reconexão
   automática restaurando frase, aviso e tempos.
 
+## Transmissão e streaming (Fase 13 da evolução)
+
+A saída **/projecao/transmissao** é a tela da live, capturada pelo
+OBS Studio ou vMix (captura de janela/navegador — sem plugin, sem
+serviço pago, sem chave de transmissão guardada no LouvorPro). O
+operador alterna os modos num toque, sem afetar telão nem retorno:
+**lower-third** configurável sobre o vídeo (posição, largura/altura,
+fundo sólido/transparente/chroma verde/magenta/azul, opacidade,
+borda/sombra, fonte própria, créditos da música e referência
+bíblica), **letra + fundo do tema** em tela cheia, **versículo em
+destaque**, **aviso/contagem** e **tela de espera** com logo,
+relógio e contagem. Áreas seguras para YouTube/Shorts/Instagram/
+TikTok (16:9 e 9:16) com guias e prévia simulando a live só no
+painel do operador. Mensagem do palco, histórico e controles nunca
+aparecem na transmissão; emergência/tela preta limpam a live. Guia
+de captura passo a passo (OBS/vMix) em `docs/USER_GUIDE.md`; decisão
+D22.
+
 ## Controle remoto (Fase 12 da evolução)
 
 O celular do voluntário/ministro controla a projeção em **/remoto**
@@ -377,7 +395,8 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #14).
 - ✅ **Evolução — Fase 11 (monitor de retorno do palco):** mergeada
   (PR #15).
-- 🔧 **Evolução — Fase 12 (controle remoto):** implementada,
+- ✅ **Evolução — Fase 12 (controle remoto):** mergeada (PR #16).
+- 🔧 **Evolução — Fase 13 (transmissão e streaming):** implementada,
   aguardando publicação/merge. A evolução do produto segue as 22
   fases do [`ROADMAP.md`](ROADMAP.md).
 

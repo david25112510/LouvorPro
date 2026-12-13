@@ -60,7 +60,17 @@ de sessão, permissões por papel, idempotência/sequência de comandos,
 expiração de comando na fila, rate limiting, validação por schema,
 recorte do estado refletido por papel, operador principal, migração
 de `Settings.remote`, backup v8 e projeção v9 retrocompatível —
-Fase 12; 238 testes no total. Transporte real — nuvem, rede local da
+Fase 12) e `tests/stream.test.ts` (modos e cenas da transmissão —
+emergência/tela preta/ocultar limpando a live, versículo sem
+versículo caindo para tela cheia —, geometria/fundo do lower-third,
+áreas seguras por plataforma e proporções 9:16/1:1/4:5, créditos do
+cadastro com interruptores, **isolamento da live** — mensagem do
+palco/remoto fora do modelo, emergência limpando até a frase —,
+migração/clamp de `Settings.stream`, backup v9 e projeção v10
+retrocompatível, alternância imediata em prévia/congelado — Fase 13;
+262 testes no total. OBS/vMix reais, chroma sobre vídeo de verdade e
+live de teste não são testáveis aqui e homologam no piloto.
+Transporte real — nuvem, rede local da
 igreja, celular do voluntário, latência no culto simulado de 2h —
 não é testável aqui e homologa no piloto; o fluxo HTTP completo de
 pareamento no servidor local é verificado por smoke manual das

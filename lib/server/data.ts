@@ -291,6 +291,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // preferência do controle remoto na nuvem. Dispositivos pareados,
     // códigos e tokens nunca sobem por aqui (são do servidor).
     remote: settings.remote,
+    // Fase 13: cliente antigo não envia stream — undefined preserva
+    // modo/lower-third da transmissão na nuvem. A contagem ao vivo
+    // nunca sobe (é do culto).
+    stream: settings.stream,
   };
   await db.userSettings.upsert({
     where: { userId },

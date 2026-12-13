@@ -627,7 +627,7 @@ test("backup v8 carrega a preferência; backup antigo sinaliza ausência", () =>
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 8);
+  assert.equal(file.version, 9); // Fase 13: backup v9
   // Dispositivo/token nunca entram no backup.
   assert.ok(!JSON.stringify(file).includes("tokenHash"));
   const parsed = parseBackup(JSON.stringify(file));
@@ -676,13 +676,13 @@ test("ProjectionState v9: resumo do remoto saneado; antigo ganha padrão", () =>
       lastCommandLabel: "Avançar (Celular do ministro)",
     },
   });
-  assert.equal(parsed?.version, 9);
+  assert.equal(parsed?.version, 10); // Fase 13: v10
   assert.equal(parsed?.remote?.connectedDevices, 2);
   assert.equal(parsed?.remote?.lastCommandLabel, "Avançar (Celular do ministro)");
 
   // Estado v8 (sem remote) continua válido e ganha o resumo zerado.
   const old = parseProjectionState({ ...baseState(), version: 8, remote: undefined });
-  assert.equal(old?.version, 9);
+  assert.equal(old?.version, 10); // Fase 13: v10
   assert.deepEqual(old?.remote, { connectedDevices: 0, pendingDevices: 0 });
 
   // Resumo quebrado saneia campo a campo, sem derrubar o estado.
@@ -713,6 +713,6 @@ test("resumo do remoto é imediato na resolução ao vivo (prévia/congelado)", 
   });
   // Conteúdo congelado não muda, mas o status do remoto vale na hora.
   assert.equal(resolved.phrase, "Ao vivo");
-  assert.equal(resolved.version, 9);
+  assert.equal(resolved.version, 10); // Fase 13: v10
   assert.equal(resolved.remote?.connectedDevices, 3);
 });

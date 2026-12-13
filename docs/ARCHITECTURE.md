@@ -214,7 +214,49 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Controle remoto (Fase 12, implementada, aguardando publicação/merge)
+## Transmissão e streaming (Fase 13, implementada, aguardando publicação/merge)
+
+A saída `/projecao/transmissao` vira live profissional sobre o mesmo
+estado ao vivo, com apresentação própria e leve. Núcleo puro em
+`lib/stream.ts`: modos (lower-third, letra + fundo do tema em tela
+cheia, versículo em destaque, aviso/contagem, tela de espera com
+logo/relógio/contagem), resolução de cena a partir dos comandos de
+segurança (emergência/tela preta/ocultar limpam a live em qualquer
+modo; tela preta chaveada é "nada", em tema é preto real; versículo
+sem versículo ao vivo cai para letra em tela cheia), geometria da
+faixa do lower-third (âncora/largura/altura/margens sempre dentro da
+caixa), fundo da faixa (sólido com opacidade/transparente/chroma
+verde/magenta/azul), créditos a partir do cadastro da música (só o
+informado; referência bíblica com interruptor, crédito da licença
+sempre), áreas seguras por plataforma (YouTube/Shorts/Instagram/
+TikTok — recuos onde a interface cobre o vídeo, combinados com a
+área segura da saída e detecção de invasão da faixa) e o **modelo de
+visualização isolado** (`streamViewModel`): a transmissão recebe
+somente o que a live pode ver — mensagem do palco, histórico, resumo
+do remoto, erro técnico e controles não têm campo para vazar
+(travado por teste). Apresentação em
+`components/projection/StreamStage.tsx` (o `Stage` desvia o papel
+`stream`; sem pulso/partículas/decoração pesada, relógio/contagem
+por timestamp na própria janela, item do plano sem controles nem
+texto técnico) e `components/operator/StreamPanel.tsx` (modos de um
+toque, prévia simulando a live com fundo de exemplo gerado por CSS e
+guias de área segura só na prévia, contagem, configuração completa).
+Proporções 9:16/1:1/4:5 e chroma azul entraram no motor de saídas
+(`lib/outputs.ts`). Integração OBS/vMix é por **captura de janela/
+navegador** (guia no USER_GUIDE) — sem plugin proprietário, sem
+serviço pago e sem chave de transmissão guardada; fundo transparente
+real depende do método de captura (declarado). Configuração em
+`Settings.stream` com migração tolerante (aba/cliente/backup antigos
+preservam via sinal `streamAbsent`), backup v9 (lê v1–v8; a contagem
+ao vivo não entra), coluna JSON `stream` no PostgreSQL (migration
+`20261213090000_fase13_transmissao` escrita à mão — nuvem desligada)
+e `ProjectionState` v10 retrocompatível (lê v1–v9): modo/
+configuração/contagem são imediatos na resolução ao vivo (alternar a
+live vale em modo prévia/congelado, sem afetar telão/retorno; o logo
+da igreja viaja também para a tela de espera), os créditos seguem o
+conteúdo ao vivo. Decisão D22.
+
+## Controle remoto (Fase 12, mergeada no PR #16)
 
 Canal remoto sobre o **servidor do próprio app** (rotas
 `/api/remoto/*` com polling curto — operador ~0,8s, celular ~1,2s):

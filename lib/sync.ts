@@ -23,6 +23,8 @@ export interface SyncSnapshot {
   stageAbsent?: boolean;
   /** Fase 12: snapshot antigo sem controle remoto (preservar o local). */
   remoteAbsent?: boolean;
+  /** Fase 13: snapshot antigo sem transmissão (preservar a local). */
+  streamAbsent?: boolean;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

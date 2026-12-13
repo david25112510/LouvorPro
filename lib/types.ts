@@ -228,22 +228,43 @@ export type ShortcutMap = Record<ShortcutAction, string>;
  * - "stage": retorno do palco (monitor profissional da Fase 11 —
  *   frase/próxima, seção, tom/BPM, relógio, cronômetro e mensagens
  *   exclusivas do operador);
- * - "stream": transmissão (base da Fase 13 — lower-third com fundo
- *   transparente/chroma quando configurado);
+ * - "stream": transmissão profissional (Fase 13 — lower-third
+ *   configurável, tela cheia com tema, versículo, aviso/contagem e
+ *   tela de espera; ver StreamSettings);
  * - "mobile": visualização enxuta e legível no celular.
  * Todas vivem no mesmo navegador/computador (BroadcastChannel +
  * localStorage); sincronizar entre dispositivos é das Fases 12/13.
  */
 export type OutputRole = "main" | "stage" | "stream" | "mobile";
 
-/** Proporção alvo da saída; "auto" preenche a janela como sempre foi. */
-export type OutputAspect = "auto" | "16:9" | "4:3" | "21:9" | "custom";
+/**
+ * Proporção alvo da saída; "auto" preenche a janela como sempre foi.
+ * 9:16/1:1/4:5 entraram na Fase 13 para a transmissão vertical
+ * (Instagram/TikTok/Shorts) e quadrada, sem quebrar as anteriores.
+ */
+export type OutputAspect =
+  | "auto"
+  | "16:9"
+  | "9:16"
+  | "1:1"
+  | "4:5"
+  | "4:3"
+  | "21:9"
+  | "custom";
 
 export type OutputAlign = "left" | "center" | "right";
 export type OutputVerticalAlign = "top" | "center" | "bottom";
 
-/** Fundo da saída: tema do telão, transparente ou chroma key. */
-export type OutputBackground = "theme" | "transparent" | "chroma-green" | "chroma-magenta";
+/**
+ * Fundo da saída: tema do telão, transparente ou chroma key
+ * (verde/magenta da Fase 7; azul entrou na Fase 13).
+ */
+export type OutputBackground =
+  | "theme"
+  | "transparent"
+  | "chroma-green"
+  | "chroma-magenta"
+  | "chroma-blue";
 
 /**
  * Configuração de uma saída, salva como preferência (Settings.outputs —
@@ -723,6 +744,169 @@ export interface RemoteProjection {
   lastCommandLabel?: string;
 }
 
+/**
+ * Transmissão e streaming profissional (Fase 13 da evolução, decisão
+ * D22).
+ *
+ * A saída /projecao/transmissao ganha apresentação própria: lower-third
+ * configurável sobre o vídeo da live (captura de janela/navegador no
+ * OBS/vMix — sem plugin proprietário nem serviço pago), letra com o
+ * fundo do tema em tela cheia, versículo em destaque, aviso/contagem
+ * e tela de espera com logo/relógio/contagem. A configuração mora em
+ * `Settings.stream` — viaja em backup/nuvem/abas com migração
+ * tolerante (lib/stream.ts); o modo e a contagem ao vivo são comando
+ * imediato do operador (valem mesmo em modo prévia/congelado, sem
+ * afetar telão/retorno) e viajam no estado da projeção v10
+ * (`ProjectionState.stream`) junto dos créditos da música ao vivo.
+ *
+ * Isolamento (testado): a transmissão NUNCA mostra mensagem do palco,
+ * histórico, erro técnico nem controles; emergência/tela preta/ocultar
+ * limpam a live. Desempenho leve por padrão: sem pulso, partículas ou
+ * decoração pesada nesta saída.
+ */
+
+/** Modos da transmissão, alternáveis pelo operador a qualquer momento. */
+export type StreamMode =
+  | "lower-third"
+  | "fullscreen"
+  | "verse"
+  | "notice"
+  | "waiting";
+
+/** Onde a faixa do lower-third ancora na caixa da transmissão. */
+export type StreamAnchor =
+  | "bottom-left"
+  | "bottom-center"
+  | "bottom-right"
+  | "top-left"
+  | "top-center"
+  | "top-right";
+
+/** Fundo da faixa do lower-third (a página atrás segue a saída). */
+export type StreamBarBackground =
+  | "solid"
+  | "transparent"
+  | "chroma-green"
+  | "chroma-magenta"
+  | "chroma-blue";
+
+/** Entrada/saída suave da faixa/conteúdo da transmissão. */
+export type StreamAnimation = "none" | "fade" | "slide-up" | "slide-down";
+
+/** Aviso da live: faixa sobre o vídeo ou tela cheia com o tema. */
+export type StreamNoticeStyle = "overlay" | "fullscreen";
+
+/**
+ * Guias de área segura por plataforma (só na prévia do operador —
+ * nunca na saída real que o OBS captura).
+ */
+export type StreamSafePreset =
+  | "none"
+  | "youtube"
+  | "youtube-shorts"
+  | "instagram"
+  | "tiktok";
+
+/** Fundo de vídeo de exemplo da prévia, gerado pelo app (sem mídia externa). */
+export type StreamPreviewScene = "palco" | "claro" | "escuro" | "grade";
+
+export interface StreamSettings {
+  /** Modo atual da transmissão (comando imediato do operador). */
+  mode: StreamMode;
+  /** Posição da faixa do lower-third. */
+  anchor: StreamAnchor;
+  /** Largura da faixa, em % da caixa (40–100). */
+  widthPercent: number;
+  /** Altura mínima da faixa, em % da caixa (8–45). */
+  heightPercent: number;
+  /** Distância da faixa à borda horizontal, em % (0–20). */
+  marginXPercent: number;
+  /** Distância da faixa à borda vertical, em % (0–20). */
+  marginYPercent: number;
+  /** Fundo da faixa: sólido, transparente ou chroma. */
+  barBackground: StreamBarBackground;
+  /** Cor do fundo sólido da faixa (hex). */
+  barColor: string;
+  /** Opacidade do fundo sólido da faixa (0–1). */
+  barOpacity: number;
+  /** Cor do texto da transmissão (hex). */
+  textColor: string;
+  /** Cor de destaque: título, referência, créditos (hex). */
+  accentColor: string;
+  /** Borda da faixa para legibilidade sobre vídeo. */
+  borderEnabled: boolean;
+  borderColor: string;
+  /** Espessura da borda, em px (0–6). */
+  borderWidthPx: number;
+  /** Sombra do texto/faixa para legibilidade (0–1). */
+  shadowStrength: number;
+  /** Raio dos cantos da faixa, em px (0–48). */
+  cornerRadiusPx: number;
+  /** Fonte própria da transmissão. */
+  fontFamily: ThemeFontFamily;
+  /** Escala da fonte da transmissão (0,5–2). */
+  fontScale: number;
+  /** Peso da fonte (400–900). */
+  fontWeight: number;
+  /** Letra em caixa alta na transmissão. */
+  uppercase: boolean;
+  /** Alinhamento do texto dentro da faixa/tela. */
+  align: OutputAlign;
+  /** Mostrar o nome da música (crédito) na transmissão. */
+  showSongTitle: boolean;
+  /** Mostrar compositores/artista/CCLI quando cadastrados. */
+  showComposers: boolean;
+  /** Mostrar a referência bíblica (o crédito da licença sempre vai). */
+  showBibleReference: boolean;
+  /** Animação de entrada/saída suave. */
+  animation: StreamAnimation;
+  /** Duração da animação, em ms (0–1200). */
+  animationMs: number;
+  /** Aviso sobre o vídeo ou em tela cheia. */
+  noticeStyle: StreamNoticeStyle;
+  /** Título do aviso da live (ex.: "Aviso"). */
+  noticeTitle: string;
+  /** Texto do aviso da live. */
+  noticeMessage: string;
+  /** Título da tela de espera (ex.: nome da igreja/culto). */
+  waitingTitle: string;
+  /** Texto da tela de espera (ex.: "Começamos em breve"). */
+  waitingMessage: string;
+  /** Relógio na tela de espera. */
+  showWaitingClock: boolean;
+  /** Duração padrão da contagem da live, em minutos (1–120). */
+  countdownMinutes: number;
+  /** Guias de área segura na prévia do operador. */
+  safePreset: StreamSafePreset;
+  /** Mostrar as guias na prévia (nunca na saída real). */
+  showSafeGuides: boolean;
+  /** Fundo de exemplo da prévia simulando a live. */
+  previewScene: StreamPreviewScene;
+}
+
+/** Créditos da música ao vivo para a transmissão (só o cadastrado). */
+export interface StreamCredits {
+  title: string;
+  artist?: string;
+  composers: string[];
+  ccli?: string;
+  copyright?: string;
+}
+
+/**
+ * O que viaja no estado da projeção para a transmissão (v10).
+ * Configuração/modo e contagem são imediatos (comando do operador);
+ * os créditos seguem o conteúdo ao vivo, como a frase. Só a saída
+ * transmissão lê este campo — telão/palco/celular ignoram.
+ */
+export interface StreamProjection {
+  settings: StreamSettings;
+  /** Contagem da live ativa: instante final (epoch ms). */
+  countdownEndsAt?: number;
+  /** Créditos da música ao vivo; ausente fora de música. */
+  credits?: StreamCredits;
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -758,6 +942,8 @@ export interface Settings {
   stageMonitor: StageMonitorSettings;
   /** Controle remoto (Fase 12); ausente em dado antigo ganha padrões. */
   remote: RemoteSettings;
+  /** Transmissão (Fase 13); ausente em dado antigo ganha padrões. */
+  stream: StreamSettings;
 }
 
 /**
@@ -935,6 +1121,10 @@ export interface VerseOfDayProjection {
  * fora da saída palco. Versão 9 (Fase 12): resumo do controle
  * remoto (`remote` — dispositivos conectados e último comando
  * aplicado); não é renderizado no telão e projeção antiga ignora.
+ * Versão 10 (Fase 13): transmissão profissional (`stream` — modo,
+ * lower-third configurável, aviso/espera, contagem por timestamp e
+ * créditos da música); só a saída transmissão lê o campo, projeção
+ * antiga ignora e a mensagem do palco continua fora da live.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -942,7 +1132,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -1002,6 +1192,12 @@ export interface ProjectionState {
    * renderizado no telão/transmissão/celular.
    */
   remote?: RemoteProjection;
+  /**
+   * Fase 13: transmissão (modo/lower-third/aviso/espera/contagem/
+   * créditos). Configuração e contagem imediatas; créditos seguem o
+   * conteúdo ao vivo. Só a saída transmissão renderiza.
+   */
+  stream?: StreamProjection;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;

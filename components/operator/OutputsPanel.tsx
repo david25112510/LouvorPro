@@ -93,9 +93,10 @@ export function OutputsPanel({
         Cada saída é uma janela própria recebendo o mesmo conteúdo ao vivo,
         com apresentação adequada ao papel. Fechar ou recarregar uma saída
         não derruba as outras: ela reconecta sozinha ao reabrir, e a
-        posição/tamanho da janela ficam lembrados neste computador. As
-        saídas vivem neste navegador — celular e transmissão em outro
-        aparelho chegam nas fases de controle remoto e transmissão.
+        posição/tamanho da janela ficam lembrados neste computador. A
+        transmissão tem painel próprio logo acima (modos, lower-third,
+        áreas seguras); o celular como controle é o painel de controle
+        remoto.
       </p>
 
       <div className="mb-5 flex flex-wrap items-center gap-3">
@@ -195,6 +196,9 @@ export function OutputsPanel({
                   >
                     <option value="auto">Automática (preenche a janela)</option>
                     <option value="16:9">16:9 (TV/projetor comum)</option>
+                    <option value="9:16">9:16 (vertical — Reels/TikTok)</option>
+                    <option value="1:1">1:1 (quadrada)</option>
+                    <option value="4:5">4:5 (feed vertical)</option>
                     <option value="4:3">4:3 (projetor antigo)</option>
                     <option value="21:9">21:9 (ultrawide)</option>
                     <option value="custom">Personalizada…</option>
@@ -212,6 +216,7 @@ export function OutputsPanel({
                       <option value="transparent">Transparente (lower-third)</option>
                       <option value="chroma-green">Chroma verde</option>
                       <option value="chroma-magenta">Chroma magenta</option>
+                      <option value="chroma-blue">Chroma azul</option>
                       <option value="theme">Tema do telão</option>
                     </Select>
                   )}
