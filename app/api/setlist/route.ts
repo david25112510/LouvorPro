@@ -1,11 +1,12 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
+import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/server/auth";
 import { getSetlist, saveSetlist } from "@/lib/server/data";
 import { databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
-import { firstZodError } from "@/lib/server/validation";
+import { firstZodError, setlistSchema } from "@/lib/server/validation";
 
-const bodySchema = z.object({ setlist: z.array(z.string().max(120)).max(500) });
+
+const bodySchema = z.object({ setlist: setlistSchema });
 
 export async function GET() {
   const unavailable = databaseUnavailable();

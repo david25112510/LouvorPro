@@ -1,0 +1,81 @@
+# Testes — LouvorPro
+
+## Como rodar hoje
+
+Pré-requisito: Node.js 20 ou mais novo, dependências instaladas
+(`npm install`). Nenhum banco ou rede é necessário para os testes atuais.
+
+```bash
+npm test           # testes unitários: node:test via tsx (tests/**/*.test.ts)
+npm run lint       # ESLint
+npm run typecheck  # tsc --noEmit (TypeScript estrito)
+npm run build      # build de produção (prisma generate + next build)
+```
+
+Os quatro comandos são a verificação obrigatória antes de abrir PR
+(ver `CONTRIBUTING.md`).
+
+## O que os testes atuais cobrem
+
+21 testes unitários da lógica pura, todos verdes na auditoria inicial da
+Fase 1 (2026-12-12, `npm test`: 21 pass, 0 fail):
+
+| Arquivo | Cobre |
+| --- | --- |
+| `tests/lyrics.test.ts` (7) | Quebra da letra em frases, marcadores `[Verso]`/`[Refrão]` (com parênteses/dois-pontos), linhas vazias, letra vazia, reconstrução `phrasesToLyrics`, reordenação `moveItem` sem mutar o original |
+| `tests/bible.test.ts` (10) | Os 66 livros cadastrados, referência por extenso/com dois-pontos, sem acento, abreviação, capítulo inteiro, intervalo de versículos, Jó × João, livro de um capítulo, erros amigáveis, paginação sem cortar versículo |
+| `tests/sync.test.ts` (4) | "Última escrita vence" (`resolveSync`), oferta de importação em conta nova, fila offline guardando só o snapshot mais recente, isolamento por usuário (`onlyOwnedBy`/`isOwnedBy`) |
+
+O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
+teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda
+não têm teste automatizado — são verificados manualmente, e isso é um limite
+conhecido (ver auditoria), não um descuido esquecido.
+
+## Regressões da Fase 1
+
+Toda correção da Fase 1 que muda comportamento de lógica pura entra com teste
+de regressão: o teste falha no código anterior e passa no corrigido. Correções
+que só dá para verificar em tela/equipamento (projeção, microfone, segundo
+monitor) são registradas como verificação manual no PR e na seção de
+resultados de `docs/AUDITORIA-FASE-1.md` — nunca afirmadas como testadas sem
+terem sido.
+
+<!-- Preencher conforme as correções da Fase 1 forem verificadas:
+| Problema (auditoria) | Teste de regressão | Verificação |
+| --- | --- | --- |
+-->
+
+## Estratégia futura (Fase 21, com CI antecipado)
+
+Ordem por custo/benefício, alinhada ao `ROADMAP.md`:
+
+1. **CI no GitHub Actions (logo após a Fase 1):** `npm test`, `lint`,
+   `typecheck` e `build` em todo PR; PR vermelho não mergeia. É a parte da
+   Fase 21 antecipada por dependência — sem ela, cada fase depende de
+   verificação manual.
+2. **Unitários acompanhando o domínio:** cada regra nova que descer para
+   `lib/` (Fase 2 em diante) nasce com teste, no padrão atual. Meta não é
+   percentual de cobertura; é regra crítica coberta (avanço de frases,
+   emergência, conflito de sync, permissões).
+3. **Integração da API:** rotas de auth e dados contra banco de teste
+   (PostgreSQL descartável), cobrindo isolamento por usuário, validação zod,
+   rate limit e o snapshot de sincronização de ponta a ponta. Depende da
+   nuvem ligada (Fase 15) ou de banco local de teste equivalente.
+4. **E2E com Playwright:** fluxos críticos do culto no navegador real —
+   cadastrar música colando a letra, montar setlist, avançar frases com a
+   janela de projeção aberta e conferindo o que ela mostra, projetar
+   versículo por referência, emergência, operar offline e sincronizar ao
+   reconectar. São os fluxos que, se quebrarem, aparecem no telão no domingo.
+5. **Verificação manual declarada:** áudio real (mesa/microfone), segundo
+   monitor/projetor, computador modesto e o culto simulado de 2h continuam
+   sendo homologação manual registrada — automação não substitui equipamento
+   real (critérios gerais do roadmap).
+
+## Convenções para escrever teste
+
+- Arquivo `tests/<modulo>.test.ts`, nome do teste em português descrevendo o
+  comportamento ("última escrita vence", não "resolveSync funciona").
+- Teste de lógica pura não toca rede, banco nem `localStorage`; se precisa
+  disso, é integração/E2E e vai para a camada certa.
+- Dado de teste é texto original — nunca letra de música protegida
+  (ver `CONTRIBUTING.md`).

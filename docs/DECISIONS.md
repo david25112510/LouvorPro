@@ -1,0 +1,132 @@
+# Decisões — LouvorPro
+
+Registro leve de decisões estruturais (estilo ADR): contexto, decisão e
+consequência. Decisão nova entra aqui no mesmo PR que a implementa; decisão
+revogada não é apagada — ganha uma nota apontando para a que a substituiu.
+
+## D1 — Web primeiro, Windows depois via Tauri
+
+- **Data:** 2026-12-12 (plano do MVP).
+- **Contexto:** a igreja precisa de algo que rode no computador do telão,
+  offline e com segundo monitor; construir app desktop de cara custaria o
+  tempo de validar a ideia.
+- **Decisão:** validar como aplicação web (navegador/PWA) e, depois do
+  piloto, empacotar o mesmo código como aplicativo Windows com Tauri
+  (Fase 20 do roadmap).
+- **Consequência:** o código evita depender de APIs exclusivas de desktop;
+  offline, áudio da mesa e segundo monitor são resolvidos primeiro com o que
+  o navegador oferece (PWA, Web Audio, janela separada) e ganham controle
+  fino no Tauri.
+
+## D2 — Construir do zero, sem fork do FreeShow (GPL)
+
+- **Data:** 2026-12-12.
+- **Contexto:** alternativas open source foram estudadas (FreeShow, OpenLP,
+  Quelea, Cloud of Worship; Holyrics é gratuito de código fechado). O
+  FreeShow é GPL-3.0: um fork obrigaria abrir o código do produto inteiro.
+- **Decisão:** construir do zero, com temas e artes 100% originais.
+  Funcionalidades podem ser inspiradas nos concorrentes; código, visual e
+  textos, nunca copiados.
+- **Consequência:** liberdade comercial futura preservada (Fase 22) e
+  diferencial próprio; em troca, cada funcionalidade é construída aqui, sem
+  atalho de fork. Vale também para Lyric Pro e Holyrics: referência de
+  mercado, não fonte de cópia.
+
+## D3 — Bíblia Livre (BLIVRE) pela licença CC BY
+
+- **Data:** 2026-12-12 (Fase 2 do MVP).
+- **Contexto:** projetar versículo exige um texto bíblico em português cuja
+  licença permita uso no produto, inclusive comercial futuro. Traduções
+  modernas (NVI, ARA, ARC, NAA, NTLH, NVT) são protegidas.
+- **Decisão:** embutir a Bíblia Livre — atualização em pt-BR da tradução de
+  1819 de João Ferreira de Almeida — sob Creative Commons Atribuição 3.0
+  Brasil, gerada dos arquivos-fonte oficiais (`scripts/gerar-biblia.mjs`)
+  para `public/biblia/<codigo>.json`, com o crédito exibido na tela.
+- **Consequência:** Bíblia completa offline, sem API externa no culto e sem
+  risco de licença; o crédito na tela é obrigatório e não pode ser removido
+  em redesign nenhum.
+
+## D4 — Mesma stack do FinanceOps
+
+- **Data:** 2026-12-12.
+- **Contexto:** David já opera o FinanceOps com Next.js + React + TypeScript
+  + Tailwind + Prisma + PostgreSQL/Neon + Vercel.
+- **Decisão:** reaproveitar a stack inteira no LouvorPro, incluindo padrões
+  (bcrypt 12 rounds, sessão httpOnly com token hasheado, branch + PR).
+- **Consequência:** conhecimento, infraestrutura e custo inicial ~zero
+  reaproveitados; limites da stack (ex.: rate limit em memória em ambiente
+  serverless) são conhecidos e têm fase para tratar (17).
+
+## D5 — Operador ↔ projeção no mesmo navegador (BroadcastChannel)
+
+- **Data:** 2026-12-12 (MVP).
+- **Contexto:** operador e telão estão no mesmo computador da igreja; um
+  servidor de tempo real seria infraestrutura a mais para o MVP.
+- **Decisão:** sincronizar as janelas com BroadcastChannel e localStorage
+  como reserva (a projeção lê o último estado ao abrir).
+- **Consequência:** zero infraestrutura e latência mínima; em troca, não há
+  confirmação de entrega nem controle de outro aparelho — heartbeat,
+  reconexão e remoto são as Fases 7 e 12, que vão exigir um canal com
+  confirmação (e, no remoto, rede).
+
+## D6 — Sincronização "última escrita vence" sobre o estado inteiro
+
+- **Data:** 2026-12-12 (Fase 3 do MVP).
+- **Contexto:** uma igreja, um operador por vez; mescla item a item seria
+  complexidade sem benefício no MVP, mas perder dado em silêncio é
+  inaceitável.
+- **Decisão:** cada snapshot (músicas + setlist + preferências) carrega
+  `updatedAt`; o mais novo vence inteiro. A fila offline guarda só o
+  snapshot mais recente. A regra é declarada na interface e na documentação.
+- **Consequência:** comportamento previsível e fácil de explicar; edição
+  simultânea em dois computadores pode sobrescrever a outra — aceito no MVP,
+  revisto na Fase 14 (offline-first).
+
+## D7 — Modo local sempre disponível; nuvem é sincronização, não requisito
+
+- **Data:** 2026-12-12 (Fase 3 do MVP).
+- **Contexto:** internet de igreja é instável e o culto não pode depender de
+  login, banco ou rede.
+- **Decisão:** sem conta ou sem banco configurado, o app roda inteiro em
+  `localStorage`; a conta só adiciona sincronização entre computadores.
+- **Consequência:** o produto funciona antes mesmo de a nuvem ser ligada
+  (estado atual) e o piloto não espera infraestrutura; em troca, dados
+  locais vivem num navegador só até a primeira sincronização — backup é a
+  Fase 19.
+
+## D8 — Branch + PR, merge só com aprovação do David
+
+- **Data:** 2026-12-12 (padrão herdado do FinanceOps).
+- **Contexto:** David é dono do produto e da igreja piloto; mudança errada
+  em produção aparece no telão no domingo.
+- **Decisão:** toda mudança em branch separada com pull request revisável;
+  merge, deploy em produção e qualquer despesa só com aprovação explícita
+  dele para aquela ação.
+- **Consequência:** ritmo um pouco mais lento em troca de revisão real;
+  PRs precisam declarar o que foi verificado e o que não foi (ver
+  `CONTRIBUTING.md`).
+
+## D9 — O produto não distribui letras de músicas
+
+- **Data:** 2026-12-12.
+- **Contexto:** letras de louvor são obras protegidas; embutir um acervo
+  criaria risco jurídico e custo de licenciamento.
+- **Decisão:** cada igreja cadastra as letras que já utiliza; exemplos do
+  projeto (código, testes, música de exemplo) são textos originais.
+- **Consequência:** cadastro inicial é trabalho da igreja (mitigado por
+  colar a letra e, no futuro, importação — Fase 5); o produto fica livre
+  desse risco.
+
+## D10 — Evolução em 22 fases com critérios de aceite objetivos
+
+- **Data:** 2026-12-12 (especificação de evolução do David).
+- **Contexto:** depois do MVP, o risco é crescer sem ordem — telas novas
+  sobre arquitetura frágil, SaaS antes de validar.
+- **Decisão:** evoluir nas 22 fases do `ROADMAP.md`, cada uma com critérios
+  de aceite verificáveis e os critérios gerais (offline, emergência,
+  culto simulado de 2h, homologação em equipamento real). A numeração é
+  estável; ajustes de ordem por dependência são justificados no roadmap
+  (CI antecipado, 15→16→17, offline antes das saídas novas).
+- **Consequência:** qualquer pessoa sabe em que fase o projeto está e o que
+  falta para a próxima; fase só fecha com critério verificado, não com
+  código escrito.
