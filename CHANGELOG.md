@@ -29,8 +29,8 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
   tratamento de pop-up bloqueado; error boundary e avisos compreensíveis;
   atalhos sem avanço involuntário; letras extensas quebradas e com fonte
   ajustável; animação consistente ao editar a frase projetada.
-- Headers de segurança (CSP e companhia) e CI no GitHub Actions
-  (lint, typecheck, testes e build).
+- Headers de segurança (CSP e companhia). CI no GitHub Actions
+  preparado, aguardando permissão de workflows para subir o arquivo.
 - Suíte de testes: 42 testes (21 novos de regressão da Fase 1).
 
 ## MVP — 2026-12-12

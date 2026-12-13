@@ -254,9 +254,11 @@ do engine do Prisma é bloqueado pela rede, limite já conhecido.
 | 15 | `phraseKey` inclui o conteúdo do texto; `clampRevealed` limita a revelação ao total de palavras | Testes `phraseKey`/`clampRevealed` |
 
 Extras desta fase: headers de segurança no `next.config.ts` (CSP,
-`nosniff`, `Referrer-Policy`, anti-iframe, `Permissions-Policy`) e CI no
-GitHub Actions (`.github/workflows/ci.yml`: lint, typecheck, testes e
-build em push/PR para a `main`).
+`nosniff`, `Referrer-Policy`, anti-iframe, `Permissions-Policy`) e CI no GitHub Actions preparado (`.github/workflows/ci.yml`: lint,
+typecheck, testes e build em push/PR para a `main`), mas o push do
+arquivo de workflow foi bloqueado pela permissão da integração do
+GitHub (403 ao criar a árvore) — o David precisa subir esse arquivo ou
+conceder a permissão de workflows ao app.
 
 Não verificados em equipamento real (continuam pendentes do piloto):
 microfone detectando o bumbo, projeção em segundo monitor, nuvem com
