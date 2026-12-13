@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { COMMAND_RATE_LIMIT } from "@/lib/remote";
-import { jsonError, readJson } from "@/lib/server/http";
+import { databaseErrorResponse, jsonError, readJson } from "@/lib/server/http";
 import {
   isSameOrigin,
   remoteRateLimited,
@@ -24,36 +24,40 @@ const REASON_MESSAGES = {
  * vem no estado refletido (GET /api/remoto/sessao).
  */
 export async function POST(request: Request) {
-  if (!isSameOrigin(request)) return jsonError(403, "Origem não permitida.");
-  const now = Date.now();
-  const device = await resolveRemoteDevice(now);
-  if (!device) {
-    return jsonError(401, "Este aparelho não está pareado. Peça o código ao operador.");
-  }
-  const limit = remoteRateLimited(
-    `comando:${device.id}`,
-    COMMAND_RATE_LIMIT,
-    now,
-  );
-  if (limit.limited) {
-    return jsonError(429, "Comandos demais em pouco tempo. Aguarde um instante.");
-  }
-  const parsed = remoteCommandSchema.safeParse(await readJson(request));
-  if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
+  try {
+    if (!isSameOrigin(request)) return jsonError(403, "Origem não permitida.");
+    const now = Date.now();
+    const device = await resolveRemoteDevice(now);
+    if (!device) {
+      return jsonError(401, "Este aparelho não está pareado. Peça o código ao operador.");
+    }
+    const limit = remoteRateLimited(
+      `comando:${device.id}`,
+      COMMAND_RATE_LIMIT,
+      now,
+    );
+    if (limit.limited) {
+      return jsonError(429, "Comandos demais em pouco tempo. Aguarde um instante.");
+    }
+    const parsed = remoteCommandSchema.safeParse(await readJson(request));
+    if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
 
-  const store = await remoteStore();
-  const result = await store.enqueueCommand(device, parsed.data, now);
-  if (!result.ok) {
-    const status = result.reason === "sem-permissao" ? 403 : 409;
-    return jsonError(status, REASON_MESSAGES[result.reason]);
+    const store = await remoteStore();
+    const result = await store.enqueueCommand(device, parsed.data, now);
+    if (!result.ok) {
+      const status = result.reason === "sem-permissao" ? 403 : 409;
+      return jsonError(status, REASON_MESSAGES[result.reason]);
+    }
+    return NextResponse.json({
+      ok: true,
+      duplicate: result.duplicate,
+      commandId: result.command.id,
+      serverSeq: result.command.serverSeq,
+      status: result.command.status,
+      expiresAt: result.command.expiresAt,
+      serverTime: now,
+    });
+  } catch (error) {
+    return databaseErrorResponse(error);
   }
-  return NextResponse.json({
-    ok: true,
-    duplicate: result.duplicate,
-    commandId: result.command.id,
-    serverSeq: result.command.serverSeq,
-    status: result.command.status,
-    expiresAt: result.command.expiresAt,
-    serverTime: now,
-  });
 }

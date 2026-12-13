@@ -55,6 +55,17 @@ corrigida.
   atualização. Sem credencial no código nem serviço pago novo.
 - **Sem banco, sem conta:** sem `DATABASE_URL`, as rotas de conta respondem
   503 explicado e o app segue em modo local — nada de conta "meio ligada".
+- **Banco de dados (Fase 15):** isolamento por conta em todas as
+  consultas, com o dono repetido no filtro das escritas por id
+  interno; erro de banco traduzido para pt-BR sem vazar host/SQL/
+  credencial (detalhe só no log do servidor); `/api/health` não expõe
+  dado nem contagem; auditoria (`AuditLog`) com metadados saneados
+  (nunca senha/token/hash) e melhor esforço; seed somente de
+  desenvolvimento com travas que recusam produção e banco não-local;
+  dump de backup nunca sobrescreve, não imprime a URL e a pasta é
+  ignorada pelo git. Preparação multi-igreja (`Church`/`ChurchMember`)
+  não ativa acesso novo: isolamento continua por conta até a Fase 16.
+  Guia e limites em `docs/DATABASE.md`.
 - **Controle remoto (Fase 12):** nasce desligado (opt-in). Pareamento em
   três trancas — código temporário de 8 caracteres sem ambíguos
   (≈40 bits, expira em 5 min, uso único, um ativo por vez, rate limit

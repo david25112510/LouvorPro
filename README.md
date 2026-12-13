@@ -328,23 +328,15 @@ máquina.
 
 ### Ligando a nuvem (Neon + Vercel)
 
-1. Crie um banco PostgreSQL no [Neon](https://neon.tech) (plano gratuito
-   serve) e copie as duas connection strings: com **pooler** e **direta**.
-2. Copie `.env.example` para `.env` e preencha `DATABASE_URL` (pooler),
-   `DIRECT_URL` (direta) e `SESSION_SECRET` (`openssl rand -hex 32`).
-3. Rode as migrations e suba o app:
-
-   ```bash
-   npm install
-   npm run db:migrate   # prisma migrate deploy
-   npm run dev
-   ```
-
-4. Na Vercel: importe o repositório, cadastre as três variáveis em
-   Settings → Environment Variables (Production) e faça o deploy. O build
-   já roda `prisma generate`. Para aplicar migrations em produção, rode
-   `npm run db:migrate` localmente apontando o `.env` para o banco de
-   produção (ou adicione ao comando de build da Vercel).
+Passo a passo completo em [`docs/DATABASE.md`](docs/DATABASE.md)
+(Fase 15): criar o banco gratuito no Neon, copiar as connection
+strings com **pooler** (`DATABASE_URL`, runtime) e **direta**
+(`DIRECT_URL`, migrations/backup), preencher o `.env` a partir do
+`.env.example`, rodar `npm run db:migrate` + `npm run db:check`,
+cadastrar as variáveis na Vercel e conferir `/api/health`. O guia
+também cobre ambientes de teste, seed só de desenvolvimento, backup
+e restauração do banco e problemas comuns. **Nunca commite o `.env`
+nem cole credencial em chat/issue/print.**
 
 ## Estrutura de pastas
 
@@ -375,6 +367,9 @@ public/sw.js          Service worker do PWA
 public/manifest.webmanifest
 scripts/
   gerar-biblia.mjs    Gera public/biblia/ dos arquivos-fonte oficiais
+  db-check.ts         Verificação do banco, somente leitura (npm run db:check)
+  seed-dev.ts         Seed somente de desenvolvimento, com travas
+  db-dump.sh          Backup PostgreSQL (npm run db:dump)
 tests/                Testes unitários (node:test via tsx)
 docs/plano-mvp.md     Plano completo do MVP
 ```
@@ -421,8 +416,15 @@ docs/plano-mvp.md     Plano completo do MVP
 - ✅ **Evolução — Fase 12 (controle remoto):** mergeada (PR #16).
 - ✅ **Evolução — Fase 13 (transmissão e streaming):** mergeada
   (PR #17).
-- 🔧 **Evolução — Fase 14 (offline-first e sincronização):**
-  implementada, aguardando publicação/merge. A evolução do produto
+- ✅ **Evolução — Fase 14 (offline-first e sincronização):**
+  mergeada (PR #18).
+- 🔧 **Evolução — Fase 15 (banco de dados profissional):**
+  implementada, aguardando publicação/merge. Auditoria de schema,
+  migrations, consultas e isolamento; adapter do Prisma 7, preparação
+  multi-igreja sem cobrança, auditoria, health check, verificação de
+  integridade, seed só de desenvolvimento e guia de ativação da
+  nuvem em [`docs/DATABASE.md`](docs/DATABASE.md) (a nuvem continua
+  desligada até o passo a passo ser executado). A evolução do produto
   segue as 22 fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
@@ -436,6 +438,8 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
   (modos direto/prévia, comandos, atalhos, indicadores).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitetura atual e a
   direção modular da refatoração.
+- [`docs/DATABASE.md`](docs/DATABASE.md) — banco de dados: ligar a
+  nuvem (Neon/Vercel), migrations, verificação, backup/restauração.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — identidade visual,
   tokens, componentes e regras de UX (vitrine em `/design-system`).

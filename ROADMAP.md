@@ -450,7 +450,7 @@ SaaS (22).
   captura; CI aguarda permissão de workflows; `npm audit` 403 neste
   ambiente; nuvem desligada.
 
-### Fase 14 — Offline-first · implementada, aguardando publicação/merge
+### Fase 14 — Offline-first · mergeada (PR #18)
 
 - **Objetivo:** o culto nunca depende da internet; a nuvem é sincronização,
   não requisito.
@@ -460,8 +460,8 @@ SaaS (22).
 - **Critérios de aceite:** culto simulado de 2h inteiro offline, com edição
   de músicas no meio; ao reconectar, tudo sincroniza sem perda nem duplicação;
   atualizar o app preserva os dados locais.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Funcionamento completo offline (biblioteca,
+- **Estado:** implementada em 2026-12-13 e mergeada na `main`
+  (PR #18, merge `83a982f`). Funcionamento completo offline (biblioteca,
   plano, Bíblia, temas, 4 saídas, retorno, transmissão local e
   controle na mesma máquina) com PWA instalável, cache versionado,
   "Preparar para offline" (shell + 66 livros) e atualização segura
@@ -488,7 +488,7 @@ SaaS (22).
   aparelhos reais nem culto simulado de 2h offline (piloto); CI
   aguarda permissão de workflows; `npm audit` 403 neste ambiente.
 
-### Fase 15 — Banco de dados e infraestrutura · planejada
+### Fase 15 — Banco de dados e infraestrutura · implementada, aguardando publicação/merge
 
 - **Objetivo:** base de dados e hospedagem prontas para crescer sem susto.
 - **Escopo:** ligar a nuvem (Neon + Vercel), migrations disciplinadas,
@@ -496,6 +496,33 @@ SaaS (22).
   consultas revisados, estratégia de backup do banco (detalhe na Fase 19).
 - **Critérios de aceite:** nuvem ligada e verificada em produção; migration
   aplicada sem derrubar o app; custo mensal conhecido e dentro do plano.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge — a nuvem em si continua desligada (criar Neon,
+  variáveis na Vercel e rodar migrations são passos do David, com
+  guia completo em `docs/DATABASE.md`; nenhum serviço foi contratado).
+  Auditoria completa schema × migrations × consultas × isolamento:
+  histórico consistente (banco vazio sobe do zero em ordem), mas o
+  runtime quebraria ao ligar — Prisma 7 exige driver adapter
+  (`@prisma/adapter-pg` + `pg` instalados, pool com timeouts).
+  Consultas sem N+1 nos caminhos críticos, transação do snapshot com
+  timeout de 30 s, paginação opt-in da biblioteca, erro de banco em
+  pt-BR em todas as rotas sem derrubar o modo local, isolamento
+  reforçado nas escritas. Modelagem final com preparação
+  multi-igreja sem cobrança (`Church`/`ChurchMember`, `churchId`
+  anulável; isolamento continua por conta, sync inalterado) e
+  `AuditLog`; unicidade de `clientId` dentro do pai e índices das
+  consultas reais, tudo em migration aditiva nova. Operação:
+  `/api/health`, `db:check` somente leitura (contagens, integridade,
+  vazamento entre contas), seed somente de desenvolvimento com
+  travas, dump PostgreSQL + restauração documentada, `.env.example`
+  completo. Decisão D24. 308 testes/lint/typecheck/build verdes e
+  smoke HTTP das rotas. Limites declarados: migrations escritas à
+  mão nunca rodaram contra PostgreSQL real neste ambiente (rede
+  bloqueia `prisma generate`/`migrate`; sem banco descartável aqui)
+  — primeira execução e teste de restauração ao ligar o Neon, em
+  banco de teste; custo mensal só existe depois de ligar (plano
+  gratuito do Neon para começar, monitorar no painel); CI aguarda
+  permissão de workflows; `npm audit` 403 neste ambiente.
 
 ### Fase 16 — Autenticação e permissões · planejada
 

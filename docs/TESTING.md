@@ -77,7 +77,16 @@ mesclagem, exclusão × edição, sem base comum —, decisão do servidor
 aplicar/duplicada/conflito, plano de migração de armazenamento sem
 perda, uso de espaço, `syncAbsent` em schema/snapshot/abas, backup
 v10 e persistência de fila/metadados/histórico/modo culto no
-repositório com localStorage falso — Fase 14; 291 testes no total.
+repositório com localStorage falso — Fase 14) e
+`tests/database.test.ts` (paginação da biblioteca, erro de banco em
+pt-BR sem vazar detalhe, leitura segura da DATABASE_URL, travas do
+seed de desenvolvimento, auditoria saneada, health check, resumo de
+integridade e consistência estática schema × migrations — toda
+tabela criada, todo índice/unicidade do schema presente no SQL,
+escrita por id interno sempre com o dono — Fase 15; 308 testes no
+total. Banco real não é testável aqui: migrations e restauração de
+dump validam ao ligar o Neon, com `npm run db:check` somente leitura
+— ver `docs/DATABASE.md`).
 Sincronização real entre aparelhos, IndexedDB/service worker em
 navegador de verdade e culto simulado de 2h offline não são
 testáveis aqui e homologam com a nuvem ligada e no piloto; o smoke
