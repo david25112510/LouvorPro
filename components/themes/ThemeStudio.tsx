@@ -167,7 +167,7 @@ export function ThemeStudio({
   }, [previewPulseOn, previewPaused]);
 
   const previewState: ProjectionState = {
-    version: 5,
+    version: 6,
     phrase: samplePhrase || "Frase de exemplo",
     nextPhrase: "Que a manhã já vem raiando",
     songTitle: "Prévia do tema",
@@ -1077,6 +1077,44 @@ export function ThemeStudio({
               />
               <SliderField label="Velocidade das palavras" value={draft.wordSpeed} min={0.5} max={2.5} step={0.1} format={times} onChange={(wordSpeed) => updateDraft({ wordSpeed })} />
               <SliderField label="Intensidade do pulso na batida" value={draft.pulseIntensity} min={0} max={1.5} step={0.1} format={percent} onChange={(pulseIntensity) => updateDraft({ pulseIntensity })} />
+            </div>
+            <p className="mt-4 font-bold text-texto">Reação à batida por modo (Fase 9)</p>
+            <p className="text-sm text-texto-suave">
+              Multiplica a reação escolhida pelo operador no painel de
+              áudio. 100% em tudo é o visual aprovado.
+            </p>
+            <div className="mt-2 grid gap-4 sm:grid-cols-2">
+              {(
+                [
+                  ["light", "Pulso de luz"],
+                  ["halo", "Expansão do halo"],
+                  ["particles", "Partículas"],
+                  ["beams", "Feixes de luz"],
+                  ["wordGlow", "Brilho da palavra"],
+                ] as const
+              ).map(([key, label]) => (
+                <SliderField
+                  key={key}
+                  label={label}
+                  value={draft.reaction?.[key] ?? 1}
+                  min={0}
+                  max={1.5}
+                  step={0.1}
+                  format={percent}
+                  onChange={(value) =>
+                    updateDraft({
+                      reaction: {
+                        light: draft.reaction?.light ?? 1,
+                        halo: draft.reaction?.halo ?? 1,
+                        particles: draft.reaction?.particles ?? 1,
+                        beams: draft.reaction?.beams ?? 1,
+                        wordGlow: draft.reaction?.wordGlow ?? 1,
+                        [key]: value,
+                      },
+                    })
+                  }
+                />
+              ))}
             </div>
             <p className="text-sm text-texto-suave">
               A velocidade das palavras multiplica a do operador; a

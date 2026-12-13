@@ -12,7 +12,12 @@ import {
   type LiveCommands,
   type LiveHistoryEntry,
 } from "@/lib/operator";
-import type { OperatorMode, OutputSettings, ProjectionState } from "@/lib/types";
+import type {
+  OperatorMode,
+  OutputSettings,
+  ProjectionAudio,
+  ProjectionState,
+} from "@/lib/types";
 
 /**
  * Prévia × ao vivo (Fase 4): mantém o snapshot que o telão mostra,
@@ -34,8 +39,10 @@ export function useLiveProjection(input: {
   churchLogo: string | null;
   /** Configuração das saídas (Fase 7): vale na hora, não é conteúdo. */
   outputs: OutputSettings;
+  /** Reação ao áudio (Fase 9): vale na hora, não é conteúdo. */
+  audio: ProjectionAudio;
 }) {
-  const { preview, mode, churchLogo, outputs } = input;
+  const { preview, mode, churchLogo, outputs, audio } = input;
   const [commands, setCommands] =
     useState<LiveCommands>(DEFAULT_LIVE_COMMANDS);
   const [liveState, setLiveState] = useState<ProjectionState | null>(null);
@@ -50,6 +57,7 @@ export function useLiveProjection(input: {
     mode: OperatorMode;
     logo: string | null;
     outputs: OutputSettings;
+    audio: ProjectionAudio;
   } | null>(null);
   if (
     lastResolution === null ||
@@ -57,10 +65,11 @@ export function useLiveProjection(input: {
     lastResolution.commands !== commands ||
     lastResolution.mode !== mode ||
     lastResolution.logo !== churchLogo ||
-    lastResolution.outputs !== outputs
+    lastResolution.outputs !== outputs ||
+    lastResolution.audio !== audio
   ) {
     const first = lastResolution === null;
-    setLastResolution({ preview, commands, mode, logo: churchLogo, outputs });
+    setLastResolution({ preview, commands, mode, logo: churchLogo, outputs, audio });
     setLiveState((previous) =>
       resolveLiveState({
         preview,
@@ -69,6 +78,7 @@ export function useLiveProjection(input: {
         commands,
         churchLogoDataUrl: churchLogo ?? undefined,
         outputs,
+        audio,
       }),
     );
   }
@@ -118,9 +128,10 @@ export function useLiveProjection(input: {
         sendNow: true,
         churchLogoDataUrl: churchLogo ?? undefined,
         outputs,
+        audio,
       }),
     );
-  }, [churchLogo, commands, outputs, preview]);
+  }, [audio, churchLogo, commands, outputs, preview]);
 
   /** Backup importado: comandos zerados e ao vivo renasce da prévia. */
   const resetLive = useCallback(() => {

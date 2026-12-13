@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–6
-da evolução mergeadas; Fase 7 da evolução — motor de projeção
-profissional — implementada em 2026-12-13, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–8
+da evolução mergeadas; Fase 9 da evolução — áudio reativo e
+sincronização musical — implementada em 2026-12-13, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -208,14 +208,46 @@ demanda. Crédito da licença (CC BY 3.0 BR) é exibido na tela de projeção.
 
 ### Áudio reativo
 
-`lib/useBeat.ts`: no modo demo, pulsa no BPM escolhido; no modo microfone,
-captura `getUserMedia`, analisa o FFT e dispara pulso quando a energia na
-faixa de 40–150 Hz (bumbo) passa da linha de base adaptativa, com
-sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
-mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
-equipamento real de igreja (Fase 9).
+Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Estúdio de temas e fundos (Fase 8, aguardando merge)
+## Áudio reativo e sincronização musical (Fase 9, aguardando merge)
+
+Detector puro em `lib/beat-detector.ts`, separado da Web Audio API:
+energia por faixas (graves 40–150 Hz do bumbo, médios, agudos),
+limiar adaptativo ao ambiente (linha de base que desce rápido e sobe
+devagar), dominância de graves contra voz/ruído, borda de subida
+(grave sustentado não redispara), tempo mínimo entre batidas,
+sensibilidade/ganho ajustáveis e BPM ao vivo (mediana dos intervalos,
+suavizado, com confiança por regularidade). Tap tempo, calibração
+assistida (picos × ruído → sensibilidade/ganho), resolução de reação
+e decisão do avanço automático também são puros e testados com sinais
+sintéticos (`tests/beat-detector.test.ts`). Captura em
+`hooks/useBeat.ts`: metrônomo demo agendado sem deriva, microfone ou
+linha da mesa com seleção de dispositivo (`enumerateDevices` com
+fallback para a entrada padrão), AnalyserNode com buffer reutilizado,
+limpeza de tracks ao desligar/trocar, queda do microfone voltando a
+estado calmo com aviso no operador e erros de permissão em pt-BR.
+Reação por modo (luz, halo, partículas, feixes, brilho da palavra) =
+tema (`ResolvedTheme.reaction`, padrão 1) × operador × intensidade do
+pulso do tema × fator da saída — plena só no telão, retorno discreto
+(com BPM/compasso opcionais), transmissão/celular desligados por
+padrão; emergência/pausa/congelar/`prefers-reduced-motion` calam.
+Configuração em `Settings.audio` com clamp/migração (o legado
+`pulseMode`/`bpm`/`sensitivity` continua sendo a fonte da fonte/BPM/
+sensibilidade; linha da mesa é `pulseMode: "mic"` +
+`audio.inputKind: "line"`), backup v5 (lê v1–v4), sync/nuvem
+tolerantes (cliente/aba antigos não apagam), coluna JSON `audio` no
+PostgreSQL (migration `20261213050000_fase9_audio_reativo` escrita à
+mão — nuvem desligada) e `ProjectionState` v6 retrocompatível (lê
+v1–v5; tempo/BPM viaja junto de cada mensagem de pulso). BPM e
+compasso cadastrados da música são a referência do metrônomo/demo;
+avanço automático de frases por compassos é opção desligada por
+padrão, só dentro da música e no modo direto, cancelado por qualquer
+ação manual. Decisão D18; guia em `docs/USER_GUIDE.md`. Limite:
+detecção real depende de microfone/ambiente — só a homologação no
+culto valida; sem teste de áudio real nesta fase.
+
+## Estúdio de temas e fundos (Fase 8, mergeada no PR #12)
 
 Tema resolvido único (`ResolvedTheme` em `lib/types.ts`) descreve o
 telão inteiro: fundo (gradiente/cor sólida/imagem/vídeo local ou URL

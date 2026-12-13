@@ -1,3 +1,4 @@
+import { normalizeReactionSettings } from "./beat-detector";
 import { newId } from "./lyrics";
 import { normalizeTransition } from "./operator";
 import { defaultOutputConfig } from "./outputs";
@@ -552,6 +553,8 @@ export function normalizeResolvedTheme(
     wordAnimation: pick(raw.wordAnimation, WORD_ANIMATIONS, base.wordAnimation),
     wordSpeed: num(raw.wordSpeed, base.wordSpeed, THEME_LIMITS.wordSpeed),
     pulseIntensity: num(raw.pulseIntensity, base.pulseIntensity, THEME_LIMITS.pulseIntensity),
+    // Fase 9: reação por modo; tema antigo sem o campo = tudo em 1.
+    reaction: normalizeReactionSettings(raw.reaction),
     transition: normalizeThemeTransition(raw.transition),
   };
 }
@@ -766,6 +769,7 @@ export function createCustomThemeFrom(
     ),
     builtin: false,
     background: { ...copy.background, stops: [...copy.background.stops] },
+    reaction: normalizeReactionSettings(copy.reaction),
     transition: copy.transition ? { ...copy.transition } : undefined,
     createdAt: now,
     updatedAt: now,

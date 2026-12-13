@@ -490,6 +490,8 @@ export interface LocalState {
   activeServiceId: string | null;
   /** Aba antiga sem temas personalizados: preservar os atuais (Fase 8). */
   themesAbsent?: boolean;
+  /** Aba antiga sem áudio reativo: preservar o atual (Fase 9). */
+  audioAbsent?: boolean;
 }
 
 /**
@@ -538,6 +540,7 @@ export function subscribeLocalState(
       services: message.services,
       activeServiceId: message.activeServiceId,
       themesAbsent: message.themesAbsent,
+      audioAbsent: message.audioAbsent,
     });
   });
 }

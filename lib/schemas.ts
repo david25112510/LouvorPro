@@ -6,6 +6,10 @@ import {
   normalizeShortcuts,
   normalizeTransition,
 } from "./operator";
+import {
+  normalizeAudioSettings,
+  normalizeProjectionAudio,
+} from "./beat-detector";
 import { normalizeOutputSettings } from "./outputs";
 import {
   builtinThemeAt,
@@ -54,6 +58,8 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcuts: { ...DEFAULT_SHORTCUTS },
   // Fase 7: saídas com os padrões por papel (telão como sempre foi).
   outputs: normalizeOutputSettings(undefined),
+  // Fase 9: áudio reativo (reação plena só no telão, avanço desligado).
+  audio: normalizeAudioSettings(undefined),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -474,6 +480,17 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeCustomThemes(value),
     ),
+  // Fase 9 — áudio reativo. Ausente (cliente/backup antigos) fica
+  // `undefined` de propósito: a nuvem preserva a configuração gravada
+  // em vez de apagar, e o clamp local ganha os padrões. O
+  // pulseMode/bpm/sensitivity legados seguem sendo a fonte da fonte/
+  // BPM/sensibilidade, então cliente antigo continua mandando neles.
+  audio: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeAudioSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -518,7 +535,7 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v5 (Fase 8), retrocompatível: campos novos são
+ * Estado da projeção v6 (Fase 9), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
  * estado v1 (sem version/displayMode/…) continua válido e um estado v5
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
@@ -533,6 +550,7 @@ export const projectionStateSchema = z.object({
       z.literal(3),
       z.literal(4),
       z.literal(5),
+      z.literal(6),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -576,6 +594,13 @@ export const projectionStateSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeOutputSettings(value),
     ),
+  // Fase 9: reação ao áudio; saneada campo a campo na leitura.
+  audio: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeProjectionAudio(value),
+    ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
     .object({
@@ -603,6 +628,17 @@ export const projectionMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("pulse"),
     strength: z.number().finite().min(0).max(1),
+    // Fase 9: tempo musical da batida (operador antigo não envia).
+    tempo: z
+      .object({
+        bpm: z.number().int().min(30).max(240).nullable(),
+        confidence: z.number().finite().min(0).max(1),
+        beatInBar: z.number().int().min(0).max(11),
+        beatsPerBar: z.number().int().min(2).max(12),
+        bar: z.number().int().min(1).max(100000),
+        accent: z.boolean(),
+      })
+      .optional(),
   }),
   z.object({
     type: z.literal("request-state"),
@@ -664,6 +700,11 @@ export interface LocalStateMessage {
    * personalizados — quem recebe preserva os seus em vez de apagar.
    */
   themesAbsent?: boolean;
+  /**
+   * Fase 9: a aba que enviou é antiga e não conhece o áudio reativo —
+   * quem recebe preserva a configuração atual em vez de apagar.
+   */
+  audioAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -766,6 +807,9 @@ export function clampSettings(
     ),
     shortcuts: normalizeShortcuts(raw.shortcuts),
     outputs: normalizeOutputSettings(raw.outputs ?? defaults.outputs),
+    // Fase 9: ausente/quebrado ganha padrões; o legado
+    // pulseMode/bpm/sensitivity acima continua valendo.
+    audio: normalizeAudioSettings(raw.audio, defaults.audio),
   };
 }
 
@@ -860,7 +904,10 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 5,
+    version: 6,
+    // Estado anterior à Fase 9 ganha a reação padrão (telão pleno,
+    // transmissão/celular desligados).
+    audio: raw.audio ?? normalizeProjectionAudio(undefined),
     theme,
     themeId: raw.themeId ?? theme.id,
     // Estado antigo (sem saídas) ganha os padrões por papel.
@@ -916,8 +963,14 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "customThemes" in (rawSettings as Record<string, unknown>)
   );
+  const audioAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "audio" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
+    audioAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

@@ -1,3 +1,4 @@
+import { DEFAULT_REACTION } from "./beat-detector";
 import type { ResolvedTheme } from "./types";
 
 /**
@@ -323,6 +324,9 @@ export const APPROVED_THEME_DEFAULTS = {
   pulseIntensity: 1,
 } as const;
 
+/** Reação aprovada dos embutidos (Fase 9): todos os modos em 1. */
+export const APPROVED_REACTION = { ...DEFAULT_REACTION };
+
 /** Os 10 embutidos no formato resolvido do estúdio (restauráveis). */
 export const BUILTIN_THEMES: ResolvedTheme[] = THEMES.map((legacy, index) => {
   const spec = BUILTIN_SPECS[index];
@@ -351,6 +355,7 @@ export const BUILTIN_THEMES: ResolvedTheme[] = THEMES.map((legacy, index) => {
     floorIntensity: spec.floorIntensity,
     particleColor: spec.particleColor,
     ...APPROVED_THEME_DEFAULTS,
+    reaction: { ...APPROVED_REACTION },
   };
 });
 

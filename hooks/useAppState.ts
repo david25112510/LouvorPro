@@ -209,13 +209,21 @@ export function useAppState(onRemoteApplied: () => void) {
       ),
       // Fase 8: aba antiga não conhece temas personalizados — os
       // atuais são preservados em vez de apagados pelo sync.
-      settings: state.themesAbsent
-        ? {
-            ...state.settings,
-            customThemes: current.settings.customThemes,
-            defaultThemeId: current.settings.defaultThemeId,
-          }
-        : state.settings,
+      settings:
+        state.themesAbsent || state.audioAbsent
+          ? {
+              ...state.settings,
+              ...(state.themesAbsent
+                ? {
+                    customThemes: current.settings.customThemes,
+                    defaultThemeId: current.settings.defaultThemeId,
+                  }
+                : {}),
+              ...(state.audioAbsent
+                ? { audio: current.settings.audio }
+                : {}),
+            }
+          : state.settings,
       services: ensured.services,
       activeServiceId: ensured.activeServiceId,
     };
@@ -275,16 +283,20 @@ export function useAppState(onRemoteApplied: () => void) {
         // Aba antiga gravando preferências sem temas: preserva os
         // temas personalizados atuais (Fase 8).
         let themesAbsent = true;
+        let audioAbsent = true;
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
           themesAbsent = !("customThemes" in raw);
+          audioAbsent = !("audio" in raw);
         } catch {
           themesAbsent = true;
+          audioAbsent = true;
         }
         applyFromOtherTab({
           ...current,
           settings: parseStoredSettings(event.newValue),
           themesAbsent,
+          audioAbsent,
         });
       }
     };

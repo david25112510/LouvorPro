@@ -137,7 +137,8 @@ body::before {
 
 /* ---------- Telão (redesign aprovado em 12/12/2026) ----------
    Camadas leves (transform/opacity) sobre o fundo do tema.
-   O pulso da batida chega pela variável --pulse (0–1), escrita
+   O pulso da batida chega pelas variáveis --pulse* (0–1, uma por
+   modo de reação da Fase 9: luz, halo, feixes, palavra), escritas
    direto no DOM pelo Stage a cada frame, sem re-renderizar. */
 
 .stage-font {
@@ -154,7 +155,7 @@ body::before {
   inset: -25% -15%;
   pointer-events: none;
   will-change: transform, opacity;
-  opacity: calc(0.75 + var(--pulse, 0) * 0.45);
+  opacity: calc(0.75 + var(--pulse-light, 0) * 0.45);
 }
 
 .stage-mist-a {
@@ -192,7 +193,7 @@ body::before {
   transform-origin: 50% 0;
   clip-path: polygon(42% 0, 58% 0, 100% 100%, 0 100%);
   will-change: transform, opacity;
-  opacity: calc(0.55 + var(--pulse, 0) * 0.7);
+  opacity: calc(0.55 + var(--pulse-beams, 0) * 0.7);
 }
 
 .stage-beam-1 {
@@ -226,16 +227,19 @@ body::before {
   border-radius: 9999px;
   pointer-events: none;
   will-change: transform, opacity;
-  opacity: calc(0.5 + var(--pulse, 0) * 0.6);
+  opacity: calc(0.5 + var(--pulse-halo, 0) * 0.6);
   animation: stage-breathe 9s ease-in-out infinite alternate;
 }
 
 @keyframes stage-breathe {
   from {
-    transform: translate(-50%, -50%) scale(0.97);
+    /* Expansão do halo na batida (Fase 9) soma à respiração. */
+    transform: translate(-50%, -50%)
+      scale(calc(0.97 + var(--pulse-halo, 0) * 0.09));
   }
   to {
-    transform: translate(-50%, -50%) scale(1.04);
+    transform: translate(-50%, -50%)
+      scale(calc(1.04 + var(--pulse-halo, 0) * 0.09));
   }
 }
 
@@ -246,7 +250,7 @@ body::before {
   bottom: 0;
   height: 26%;
   pointer-events: none;
-  opacity: calc(0.7 + var(--pulse, 0) * 0.5);
+  opacity: calc(0.7 + var(--pulse-light, 0) * 0.5);
 }
 
 .stage-grain {

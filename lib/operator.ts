@@ -1,9 +1,11 @@
 import { normalizeOutputSettings } from "./outputs";
+import { normalizeProjectionAudio } from "./beat-detector";
 import type {
   DisplayMode,
   OperatorMode,
   Phrase,
   OutputSettings,
+  ProjectionAudio,
   ProjectionState,
   PulseMode,
   ShortcutAction,
@@ -373,6 +375,11 @@ export interface ResolveLiveInput {
    * hora nos dois modos e mesmo congelado — não é conteúdo.
    */
   outputs?: OutputSettings;
+  /**
+   * Reação ao áudio (Fase 9): preferência de exibição, vale na hora
+   * nos dois modos e mesmo congelado — não é conteúdo.
+   */
+  audio?: ProjectionAudio;
 }
 
 /**
@@ -403,8 +410,10 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     ...content,
     // Fase 8: tema resolvido viaja no conteúdo (v5); trocar de tema
     // na prévia só vai ao telão no direto/Enviar, como o conteúdo.
-    version: 5,
+    // Fase 9: reação ao áudio é preferência de exibição (v6).
+    version: 6,
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
+    audio: normalizeProjectionAudio(input.audio ?? content.audio),
     emergency: commands.emergency,
     displayMode,
     frozen: commands.frozen,
@@ -581,11 +590,19 @@ export function audioStatusLabel(input: {
   mode: PulseMode;
   micActive: boolean;
   micError: string | null;
+  /** Fase 9: entrada de linha/mesa em vez de microfone. */
+  inputKind?: "mic" | "line";
+  /** Fase 9: BPM estimado/do metrônomo, quando houver. */
+  bpm?: number | null;
 }): string {
+  const bpm = input.bpm ? ` · ${input.bpm} BPM` : "";
   if (input.mode === "off") return "Áudio desligado";
-  if (input.mode === "demo") return "Batida demo";
-  if (input.micError) return "Microfone sem acesso";
-  return input.micActive ? "Microfone ouvindo" : "Aguardando microfone";
+  if (input.mode === "demo") return bpm ? `Metrônomo${bpm}` : "Batida demo";
+  const source = input.inputKind === "line" ? "Linha da mesa" : "Microfone";
+  if (input.micError) return `${source} sem acesso`;
+  return input.micActive
+    ? `${source} ouvindo${bpm}`
+    : `Aguardando ${source.toLowerCase()}`;
 }
 
 /** Seções da música (Verso, Refrão…) com a primeira frase de cada uma. */

@@ -259,7 +259,7 @@ export async function getSettings(userId: string): Promise<Settings> {
 
 async function replaceSettings(db: Db, userId: string, settings: Settings): Promise<void> {
   // Campos explícitos (nunca espalhar Settings inteiro no Prisma).
-  // Fase 8: cliente antigo não envia defaultThemeId/customThemes — o
+  // Fase 8/9: cliente antigo não envia defaultThemeId/customThemes/audio — o
   // schema entrega `undefined` e o Prisma não toca nas colunas, então
   // sincronizar de uma versão antiga não apaga os temas da igreja.
   // Mídia local de tema nunca sobe: o schema já remove o data URL.
@@ -277,6 +277,9 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     outputs: settings.outputs,
     defaultThemeId: settings.defaultThemeId,
     customThemes: settings.customThemes,
+    // Fase 9: cliente antigo não envia audio — undefined não toca na
+    // coluna e a configuração de áudio da igreja é preservada.
+    audio: settings.audio,
   };
   await db.userSettings.upsert({
     where: { userId },

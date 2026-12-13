@@ -13,6 +13,7 @@ import {
   StatusBadge,
 } from "@/components/ui";
 import type { useBible } from "@/hooks/useBible";
+import type { BeatState } from "@/hooks/useBeat";
 import {
   audioStatusLabel,
   CONNECTION_LABELS,
@@ -71,6 +72,13 @@ export interface OperatorPanelProps {
   micActive: boolean;
   micError: string | null;
   audioLevel: number;
+  /** Fase 9: estado completo do áudio reativo para o AudioPanel. */
+  beat: BeatState;
+  referenceBpm: number;
+  bpmFromSong: boolean;
+  effectiveBeatsPerBar: number;
+  beatsFromSong: boolean;
+  autoAdvanceProgress: { bars: number; target: number } | null;
   connection: ProjectionConnection;
   online: boolean;
   syncStatus: string;
@@ -179,6 +187,8 @@ export function OperatorPanel(props: OperatorPanelProps) {
             mode: settings.pulseMode,
             micActive: props.micActive,
             micError: props.micError,
+            inputKind: settings.audio.inputKind,
+            bpm: props.beat.estimatedBpm,
           })}
           <span
             className="h-2 w-20 overflow-hidden rounded-pilula bg-superficie-fundo"
@@ -771,9 +781,13 @@ export function OperatorPanel(props: OperatorPanelProps) {
         setSettings={setSettings}
         beatFlash={props.beatFlash}
         emergency={commands.emergency}
-        micActive={props.micActive}
-        micError={props.micError}
-        audioLevel={props.audioLevel}
+        beat={props.beat}
+        referenceBpm={props.referenceBpm}
+        bpmFromSong={props.bpmFromSong}
+        songTitle={currentSong?.title ?? null}
+        effectiveBeatsPerBar={props.effectiveBeatsPerBar}
+        beatsFromSong={props.beatsFromSong}
+        autoAdvanceProgress={props.autoAdvanceProgress}
         churchLogo={props.churchLogo}
         onLogoChange={props.onLogoChange}
         themeMedia={props.themeMedia}

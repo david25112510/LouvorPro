@@ -142,6 +142,10 @@ model UserSettings {
   // local de tema nunca vai para a nuvem (só o nome no tema).
   defaultThemeId String?
   customThemes   Json   @default(dbgenerated("'[]'::jsonb"))
+  // Fase 9 da evolução (áudio reativo): configuração de detecção/
+  // reação em JSON, saneada na leitura. pulseMode/bpm/sensitivity
+  // legados continuam sendo a fonte da fonte/BPM/sensibilidade.
+  audio          Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

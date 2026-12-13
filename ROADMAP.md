@@ -258,7 +258,7 @@ SaaS (22).
   navegador e exigem gesto; homologação em equipamento real e culto
   simulado de 2h seguem para o piloto.
 
-### Fase 8 — Estúdio de temas · implementada, aguardando merge
+### Fase 8 — Estúdio de temas · mergeada (PR #12)
 
 - **Objetivo:** a igreja adapta o visual sem depender de temas fixos.
 - **Escopo:** editor de tema (cores, fonte, fundo imagem/vídeo local,
@@ -267,7 +267,7 @@ SaaS (22).
 - **Critérios de aceite:** criar e aplicar um tema próprio sem reiniciar a
   projeção; tema exportado importa igual em outro computador; desempenho do
   telão mantido em computador modesto.
-- **Estado:** implementada em 2026-12-13, aguardando merge. Tema
+- **Estado:** mergeada (PR #12). Tema
   resolvido completo (fundo gradiente/cor/imagem/vídeo local ou URL,
   escurecimento, cores, névoa/feixes/halo/chão, partículas com teto,
   grão, vinheta, tipografia, animação palavra por palavra, pulso,
@@ -293,7 +293,7 @@ SaaS (22).
   pacote; fontes além da Archivo são do sistema; homologação visual
   em equipamento real segue para o piloto.
 
-### Fase 9 — Áudio reativo · planejada
+### Fase 9 — Áudio reativo · implementada, aguardando merge
 
 - **Objetivo:** fundo que responde à banda de verdade, com controle fino.
 - **Escopo:** seleção de dispositivo de entrada, calibração de sensibilidade
@@ -302,6 +302,27 @@ SaaS (22).
 - **Critérios de aceite:** homologação em equipamento real (mesa/microfone da
   igreja) com pulso no tempo e sem falsos disparos entre músicas; sem áudio,
   o tema anima sozinho e nada trava.
+- **Estado:** implementada em 2026-12-13, aguardando merge. Detector
+  puro (`lib/beat-detector.ts`) com faixas, limiar adaptativo,
+  dominância de graves contra voz, tempo mínimo entre batidas,
+  sensibilidade/ganho e BPM ao vivo com confiança; fontes microfone
+  (seleção de dispositivo com fallback), linha da mesa, metrônomo/
+  demo e tap tempo, com erros de permissão/queda em pt-BR sem
+  derrubar a projeção. Reação combinável por modo (luz, halo,
+  partículas, feixes, brilho da palavra) no operador e por tema,
+  plena só no telão (retorno discreto com BPM/compasso opcionais,
+  transmissão/celular desligados por padrão); calibração assistida,
+  medidor por faixas e contador de batidas no painel. BPM/compasso
+  da música como referência; avanço automático por compassos
+  desligado por padrão e cancelado por qualquer ação manual.
+  `Settings.audio` com migração/clamp, backup v5 (lê v1–v4),
+  sync/nuvem tolerantes, coluna JSON no PostgreSQL (migration
+  escrita à mão, nuvem desligada), `ProjectionState` v6
+  retrocompatível. Decisão D18, guia em `docs/USER_GUIDE.md`. 185
+  testes/lint/typecheck/build verdes. Limites declarados: detecção
+  real depende de microfone/ambiente e só a homologação no culto
+  valida (sem teste de áudio real nesta fase); CI segue aguardando
+  permissão de workflows.
 
 ### Fase 10 — Módulo Bíblia · planejada
 

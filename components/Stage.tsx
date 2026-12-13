@@ -2,6 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoSymbol } from "@/components/brand/Logo";
+import {
+  normalizeProjectionAudio,
+  resolveReaction,
+  tempoLabel,
+} from "@/lib/beat-detector";
 import { normalizeTransition } from "@/lib/operator";
 import {
   aspectRatio,
@@ -34,12 +39,13 @@ import type {
   PlanProjection,
   ProjectionState,
   ResolvedTheme,
+  TempoInfo,
 } from "@/lib/types";
 
 interface StageProps {
   state: ProjectionState;
   /** Força do último pulso (0–1); muda a cada batida detectada. */
-  pulse: { strength: number; seq: number };
+  pulse: { strength: number; seq: number; tempo?: TempoInfo };
   /** Prévia menor na tela do operador (fonte e efeitos reduzidos). */
   compact?: boolean;
   /**
@@ -58,6 +64,12 @@ interface StageProps {
  * partículas subindo, brilho no chão, grão e vinheta), letra Archivo
  * animada palavra por palavra com a atual em dourado luminoso e o fundo
  * pulsando musicalmente na batida.
+ *
+ * Fase 9: reação ao áudio por modo (luz, halo, partículas, feixes,
+ * brilho da palavra) = tema × operador × saída, resolvida em
+ * lib/beat-detector.ts; plena só no telão, retorno discreto com
+ * BPM/compasso opcionais, transmissão/celular desligados por padrão.
+ * Emergência/pausa/congelar/prefers-reduced-motion calam tudo.
  *
  * Fase 8: renderiza o tema resolvido do estado (v5) — cores, efeitos,
  * fonte, fundo gradiente/cor/imagem/vídeo, pulso e transição do tema.
@@ -86,6 +98,18 @@ export function Stage({
     output ?? state.outputs?.[role] ?? defaultOutputConfig(role),
   );
   const keyed = isKeyedBackground(config.background);
+  // Fase 9: reação final desta saída (tema × operador × saída).
+  const projectionAudio = normalizeProjectionAudio(state.audio);
+  const reaction = resolveReaction({
+    themeReaction: theme.reaction,
+    audio: projectionAudio,
+    role,
+    pulseIntensity: theme.pulseIntensity,
+  });
+  const reactionRef = useRef(reaction);
+  useEffect(() => {
+    reactionRef.current = reaction;
+  }, [reaction]);
   const chroma = chromaColor(config.background);
   const ratio = aspectRatio(config);
   const isMain = role === "main";
@@ -145,13 +169,19 @@ export function Stage({
       video.pause();
     }
   }, [videoShouldPlay, mediaSrc]);
-  const calmRef = useRef(calm || paused || frozen || !isMain || reducedMotion);
+  const reactionOff =
+    reaction.light === 0 &&
+    reaction.halo === 0 &&
+    reaction.particles === 0 &&
+    reaction.beams === 0 &&
+    reaction.wordGlow === 0;
+  const calmRef = useRef(calm || paused || frozen || reactionOff || reducedMotion);
   useEffect(() => {
     emergencyRef.current = state.emergency;
-    calmRef.current = calm || paused || frozen || !isMain || reducedMotion;
+    calmRef.current = calm || paused || frozen || reactionOff || reducedMotion;
     // Emergência/comando calmo/pausado/congelado: zera o pulso na hora.
     if (calmRef.current) pulseValue.current = 0;
-  }, [state.emergency, calm, paused, frozen, isMain, reducedMotion]);
+  }, [state.emergency, calm, paused, frozen, reactionOff, reducedMotion]);
 
   const pulseKickRef = useRef<(() => void) | null>(null);
   // Ataque instantâneo: o pulso novo assume na hora (nunca em emergência)
@@ -161,12 +191,13 @@ export function Stage({
       pulseValue.current = 0;
       return;
     }
+    // A intensidade do tema já entra na reação resolvida por modo.
     pulseValue.current = Math.min(
       1.5,
-      Math.max(pulseValue.current, pulse.strength * theme.pulseIntensity),
+      Math.max(pulseValue.current, pulse.strength),
     );
     pulseKickRef.current?.();
-  }, [pulse, theme.pulseIntensity]);
+  }, [pulse]);
 
   // Decaimento suave direto no DOM (variável --pulse + escala/brilho do
   // fundo), sem re-renderizar a cada frame. Fase 7 (desempenho): o
@@ -177,14 +208,21 @@ export function Stage({
     let frame = 0;
     let stopped = false;
     const applyPulse = (value: number) => {
+      const modes = reactionRef.current;
       if (rootRef.current) {
-        rootRef.current.style.setProperty("--pulse", value.toFixed(3));
+        const style = rootRef.current.style;
+        style.setProperty("--pulse", value.toFixed(3));
+        style.setProperty("--pulse-light", (value * modes.light).toFixed(3));
+        style.setProperty("--pulse-halo", (value * modes.halo).toFixed(3));
+        style.setProperty("--pulse-beams", (value * modes.beams).toFixed(3));
+        style.setProperty("--pulse-word", (value * modes.wordGlow).toFixed(3));
       }
       if (bgRef.current) {
-        bgRef.current.style.transform = `scale(${1 + value * 0.045})`;
+        const light = value * modes.light;
+        bgRef.current.style.transform = `scale(${1 + light * 0.045})`;
         bgRef.current.style.filter = emergencyRef.current
           ? "brightness(.45) saturate(.6)"
-          : `brightness(${1 + value * 0.5}) saturate(${1 + value * 0.4})`;
+          : `brightness(${1 + light * 0.5}) saturate(${1 + light * 0.4})`;
       }
     };
     const animate = () => {
@@ -350,7 +388,12 @@ export function Stage({
       : effectiveVertical === "bottom"
         ? "flex-end"
         : "center";
-  const showDecor = isMain && !keyed;
+  // Decoração plena no telão; retorno discreto (fator da saída);
+  // transmissão/celular sem decoração (legibilidade do lower-third).
+  const showDecor = !keyed && (isMain || role === "stage");
+  // Base da decoração fora do telão acompanha o fator da saída
+  // (retorno discreto por padrão; 0 = sem decoração).
+  const decorFactor = isMain ? 1 : projectionAudio.outputIntensity[role];
   const showThemeBackground = !keyed;
 
   return (
@@ -432,7 +475,7 @@ export function Stage({
                   style={{
                     background: `radial-gradient(ellipse at 30% 35%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 55%), radial-gradient(ellipse at 75% 65%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 50%)`,
                     filter: "blur(30px)",
-                    opacity: `calc(${theme.mistIntensity} * (0.75 + var(--pulse, 0) * 0.45))`,
+                    opacity: `calc(${theme.mistIntensity * decorFactor} * (0.75 + var(--pulse-light, 0) * 0.45))`,
                   }}
                 />
                 <div
@@ -440,7 +483,7 @@ export function Stage({
                   style={{
                     background: `radial-gradient(ellipse at 65% 25%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 52%), radial-gradient(ellipse at 20% 80%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 48%)`,
                     filter: "blur(44px)",
-                    opacity: `calc(${theme.mistIntensity} * (0.75 + var(--pulse, 0) * 0.45))`,
+                    opacity: `calc(${theme.mistIntensity * decorFactor} * (0.75 + var(--pulse-light, 0) * 0.45))`,
                   }}
                 />
               </>
@@ -454,7 +497,7 @@ export function Stage({
                   style={{
                     background: `linear-gradient(to bottom, ${rgbaString(theme.beamColor, 0.16)}, transparent 78%)`,
                     filter: "blur(6px)",
-                    opacity: `calc(${theme.beamIntensity} * (0.55 + var(--pulse, 0) * 0.7))`,
+                    opacity: `calc(${theme.beamIntensity * decorFactor} * (0.55 + var(--pulse-beams, 0) * 0.7))`,
                   }}
                 />
               ))}
@@ -468,7 +511,7 @@ export function Stage({
                     height: "72cqmin",
                     border: `1px solid ${rgbaString(theme.haloColor, 0.35)}`,
                     boxShadow: `0 0 90px ${rgbaString(theme.haloColor, 0.35)} inset, 0 0 70px ${rgbaString(theme.haloColor, 0.35)}`,
-                    opacity: `calc(${theme.haloIntensity} * (0.5 + var(--pulse, 0) * 0.6))`,
+                    opacity: `calc(${theme.haloIntensity * decorFactor} * (0.5 + var(--pulse-halo, 0) * 0.6))`,
                   }}
                 />
                 <div
@@ -478,7 +521,7 @@ export function Stage({
                     height: "52cqmin",
                     border: `1px solid ${rgbaString(theme.haloColor, 0.35)}`,
                     animationDelay: "-4.5s",
-                    opacity: `calc(${theme.haloIntensity} * (0.5 + var(--pulse, 0) * 0.6))`,
+                    opacity: `calc(${theme.haloIntensity * decorFactor} * (0.5 + var(--pulse-halo, 0) * 0.6))`,
                   }}
                 />
               </>
@@ -489,7 +532,7 @@ export function Stage({
                 className="stage-floor"
                 style={{
                   background: `radial-gradient(ellipse at 50% 115%, ${rgbaString(theme.floorColor, 0.3)} 0%, transparent 65%)`,
-                  opacity: `calc(${theme.floorIntensity} * (0.7 + var(--pulse, 0) * 0.5))`,
+                  opacity: `calc(${theme.floorIntensity * decorFactor} * (0.7 + var(--pulse-light, 0) * 0.5))`,
                 }}
               />
             )}
@@ -502,6 +545,8 @@ export function Stage({
                 <Particles
                   theme={theme}
                   pulseValue={pulseValue}
+                  reactionFactor={reaction.particles}
+                  decorFactor={decorFactor}
                   compact={compact}
                 />
               )}
@@ -510,7 +555,7 @@ export function Stage({
               <div
                 className="stage-grain"
                 style={{
-                  opacity: theme.grain,
+                  opacity: theme.grain * decorFactor,
                   backgroundImage:
                     "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")",
                 }}
@@ -680,7 +725,7 @@ export function Stage({
                           ? "#ffffff"
                           : theme.textColor,
                       textShadow: now
-                        ? `0 0 ${Math.round(26 * theme.textGlow)}px ${theme.highlightColor}, 0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`
+                        ? `0 0 calc(${Math.round(26 * theme.textGlow)}px + var(--pulse-word, 0) * 34px) ${theme.highlightColor}, 0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`
                         : undefined,
                     }}
                   >
@@ -689,6 +734,33 @@ export function Stage({
                 );
               })}
             </p>
+            {role === "stage" &&
+              !calm &&
+              tempoLabel(pulse.tempo, {
+                showTempo: projectionAudio.showStageTempo,
+                showBar: projectionAudio.showStageBar,
+              }) && (
+                <p
+                  className={`font-bold tracking-[0.24em] uppercase ${
+                    compact ? "mt-3 text-[10px]" : "mt-[3cqh]"
+                  }`}
+                  style={{
+                    color: theme.highlightColor,
+                    fontSize: compact
+                      ? undefined
+                      : `calc(clamp(14px, 2cqw, 26px) * ${config.fontScale})`,
+                  }}
+                  aria-label={`Tempo: ${tempoLabel(pulse.tempo, {
+                    showTempo: projectionAudio.showStageTempo,
+                    showBar: projectionAudio.showStageBar,
+                  })}`}
+                >
+                  {tempoLabel(pulse.tempo, {
+                    showTempo: projectionAudio.showStageTempo,
+                    showBar: projectionAudio.showStageBar,
+                  })}
+                </p>
+              )}
             {config.showNextPhrase && state.nextPhrase && (
               <div
                 className={
@@ -993,12 +1065,22 @@ interface Particle {
 function Particles({
   theme,
   pulseValue,
+  reactionFactor,
+  decorFactor,
   compact,
 }: {
   theme: ResolvedTheme;
   pulseValue: React.RefObject<number>;
+  /** Modo partículas da reação resolvida (Fase 9). */
+  reactionFactor: number;
+  /** Base discreta fora do telão (Fase 9). */
+  decorFactor: number;
   compact: boolean;
 }) {
+  const reactionRef = useRef(reactionFactor);
+  useEffect(() => {
+    reactionRef.current = reactionFactor;
+  }, [reactionFactor]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const themeRef = useRef(theme);
   useEffect(() => {
@@ -1042,7 +1124,7 @@ function Particles({
     observer.observe(canvas);
 
     const tick = (time: number) => {
-      const pulse = pulseValue.current ?? 0;
+      const pulse = (pulseValue.current ?? 0) * reactionRef.current;
       context.clearRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < particles.length; i += 1) {
         const particle = particles[i];
@@ -1059,7 +1141,8 @@ function Particles({
           particle.alpha *
           twinkle *
           (0.65 + pulse * 0.7) *
-          (0.2 + themeRef.current.particleGlow);
+          (0.2 + themeRef.current.particleGlow) *
+          decorFactor;
         const rgb = hexToRgb(
           particle.gold
             ? themeRef.current.highlightColor
@@ -1077,7 +1160,7 @@ function Particles({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [compact, pulseValue]);
+  }, [compact, pulseValue, decorFactor]);
 
   return (
     <canvas

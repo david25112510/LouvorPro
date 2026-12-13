@@ -48,7 +48,7 @@ import type { CustomTheme } from "../lib/types";
 /**
  * Estúdio de temas e fundos (Fase 8): modelo/clamp, contraste,
  * migração themeIndex→themeId, prioridade item>música>culto>padrão,
- * fundos de mídia, pacotes, estado v5 retrocompatível e backup com/
+ * fundos de mídia, pacotes, estado v5/v6 retrocompatível e backup com/
  * sem temas. Lógica pura em lib/theme-studio.ts.
  */
 
@@ -603,9 +603,9 @@ test("mensagem entre abas: aba antiga sinaliza themesAbsent", () => {
   assert.equal(newTab?.themesAbsent, false);
 });
 
-// ---- ProjectionState v5 retrocompatível ----
+// ---- ProjectionState v5/v6 retrocompatível ----
 
-test("estado v5 carrega tema resolvido saneado com mídia local", () => {
+test("estado v5/v6 carrega tema resolvido saneado com mídia local", () => {
   const theme = {
     ...customTheme(),
     background: {
@@ -629,7 +629,7 @@ test("estado v5 carrega tema resolvido saneado com mídia local", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 5);
+  assert.equal(parsed.version, 6);
   assert.equal(parsed.theme?.id, "tema-igreja");
   assert.equal(
     parsed.theme?.background.mediaDataUrl,
@@ -651,7 +651,7 @@ test("estado antigo v1–v4 ganha tema embutido do themeIndex", () => {
       updatedAt: 10,
     });
     assert.ok(parsed);
-    assert.equal(parsed.version, 5);
+    assert.equal(parsed.version, 6);
     assert.equal(parsed.theme?.id, "dourado");
     assert.equal(parsed.themeId, "dourado");
     assert.equal(parsed.theme?.background.css, THEMES[4].background);
@@ -677,7 +677,7 @@ test("estado com tema quebrado cai para o embutido sem derrubar o telão", () =>
 
 // ---- Backup com/sem temas ----
 
-test("backup v4 preserva temas personalizados e seleções, sem mídia", () => {
+test("backup v5 preserva temas personalizados e seleções, sem mídia", () => {
   const theme = customTheme({
     background: {
       ...customTheme().background,
@@ -698,7 +698,7 @@ test("backup v4 preserva temas personalizados e seleções, sem mídia", () => {
     activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-13T00:00:00.000Z");
-  assert.equal(file.version, 4);
+  assert.equal(file.version, 5);
   const json = serializeBackup(data, "2026-12-13T00:00:00.000Z");
   assert.ok(!json.includes("base64")); // mídia local fora do backup
   const parsed = parseBackup(json);

@@ -162,6 +162,23 @@ prioridade item > música > culto > padrão global, aplicado sem
 reiniciar a projeção; exportar/importar tema em JSON com prévia e
 duplicado sinalizado. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
+## Áudio reativo e sincronização musical (Fase 9 da evolução)
+
+O fundo pulsa com o bumbo de verdade: detector refinado (faixas de
+graves/médios/agudos, limiar adaptativo ao ambiente, rejeição de voz
+por dominância de graves, BPM ao vivo com confiança) ouvindo
+**microfone** (com seleção de dispositivo), **linha da mesa**,
+**metrônomo/demo** ou **tap tempo** — com calibração assistida
+("toque o bumbo algumas vezes"), medidor por faixas e contador de
+batidas no painel do operador. A reação é combinável por modo (pulso
+de luz, expansão do halo, partículas, feixes, brilho da palavra) no
+operador e por tema, plena só no telão (retorno discreto com
+BPM/compasso, transmissão/celular desligados por padrão); emergência
+nunca pulsa e sem microfone tudo continua. O BPM/compasso cadastrados
+da música são a referência do metrônomo, e o avanço automático de
+frases por compassos é opção desligada por padrão, cancelada por
+qualquer ação manual. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
 ## Bíblia na tela (Fase 2)
 
 Na tela do operador, o painel **Bíblia na tela** projeta versículo por
@@ -301,9 +318,11 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #10).
 - ✅ **Evolução — Fase 7 (motor de projeção profissional):** mergeada
   (PR #11).
-- 🔧 **Evolução — Fase 8 (estúdio de temas e fundos):** implementada,
-  aguardando merge. A evolução do produto segue as 22 fases do
-  [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 8 (estúdio de temas e fundos):** mergeada
+  (PR #12).
+- 🔧 **Evolução — Fase 9 (áudio reativo e sincronização musical):**
+  implementada, aguardando merge. A evolução do produto segue as 22
+  fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 
