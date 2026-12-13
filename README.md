@@ -109,6 +109,23 @@ transições, seleção direta de seções e histórico exibido. Atalhos
 personalizáveis com validação de conflito e modo simplificado do
 voluntário. Guia completo em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
+## Biblioteca profissional de louvores (Fase 5 da evolução)
+
+Cadastro completo da música (compositores, álbum, ano, idioma, tom,
+BPM, compasso, duração, etiquetas, categorias, observações,
+CCLI/direitos/fonte quando informados), seções nomeadas (verso,
+pré-refrão, refrão, ponte, coro final, instrumental, espontâneo),
+slides personalizados e **ordem de execução** repetível
+(`Verso 1, Refrão, Verso 2, Refrão, Ponte, Refrão`) respeitada pela
+projeção. Busca instantânea sem acento (título, trecho, autor,
+etiqueta), filtros combináveis, favoritos, recentes, mais utilizadas,
+arquivar, lixeira com restauração, duplicar e histórico de alterações;
+última utilização e contagem registram ao projetar. Importação de
+texto colado e arquivos `.txt`/`.json` com prévia e duplicadas
+sinalizadas (nunca sobrescreve) e exportação em JSON versionado e
+texto legível — só conteúdo fornecido pela igreja, nada é baixado de
+sites. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
 ## Bíblia na tela (Fase 2)
 
 Na tela do operador, o painel **Bíblia na tela** projeta versículo por
@@ -237,9 +254,11 @@ docs/plano-mvp.md     Plano completo do MVP
   [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md).
 - ✅ **Evolução — Fase 2 (refatoração):** arquitetura modular sem mudar
   comportamento, mergeada (PR #6).
-- 🔧 **Evolução — Fase 3 (identidade visual e design system):**
-  implementada, aguardando merge.
-- 🔧 **Evolução — Fase 4 (painel profissional do operador):**
+- ✅ **Evolução — Fase 3 (identidade visual e design system):** mergeada
+  (PR #7).
+- ✅ **Evolução — Fase 4 (painel profissional do operador):** mergeada
+  (PR #8).
+- 🔧 **Evolução — Fase 5 (biblioteca profissional de louvores):**
   implementada, aguardando merge. A evolução do produto segue as 22 fases
   do [`ROADMAP.md`](ROADMAP.md).
 

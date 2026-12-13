@@ -43,6 +43,31 @@ model Song {
   clientId  String
   title     String
   artist    String?
+  // Fase 5 da evolução (biblioteca profissional): cadastro completo,
+  // listas/arranjo/histórico em JSON, arquivo/lixeira e uso. Colunas
+  // novas com padrão seguro — contas existentes migram sem perda.
+  alternateTitle String?
+  composers      Json      @default(dbgenerated("'[]'::jsonb"))
+  album          String?
+  year           Int?
+  language       String    @default("pt-BR")
+  musicalKey     String?
+  bpm            Int?
+  timeSignature  String?
+  durationSec    Int?
+  tags           Json      @default(dbgenerated("'[]'::jsonb"))
+  categories     Json      @default(dbgenerated("'[]'::jsonb"))
+  notes          String?
+  ccli           String?
+  copyright      String?
+  lyricsSource   String?
+  favorite       Boolean   @default(false)
+  archived       Boolean   @default(false)
+  deletedAt      DateTime?
+  lastUsedAt     DateTime?
+  useCount       Int       @default(0)
+  arrangement    Json      @default(dbgenerated("'[]'::jsonb"))
+  history        Json      @default(dbgenerated("'[]'::jsonb"))
   phrases   Phrase[]
   setlistIn SetlistItem[]
   createdAt DateTime        @default(now())
@@ -59,6 +84,8 @@ model Phrase {
   clientId String
   text     String
   section  String?
+  // Fase 5: slide personalizado (aviso/leitura), não é letra.
+  custom   Boolean @default(false)
   position Int
 
   @@index([songId, position])

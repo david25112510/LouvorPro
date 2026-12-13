@@ -117,7 +117,7 @@ SaaS (22).
   `lib/platform/` (preparação para o desktop/Tauri). Suíte de 42 testes,
   lint, typecheck e build verdes, sem mudança de comportamento.
 
-### Fase 3 — Identidade visual e design system · implementada, aguardando merge
+### Fase 3 — Identidade visual e design system · mergeada (PR #7)
 
 - **Objetivo:** uma linguagem visual única para operador, telão, palco e
   remoto, com componentes reutilizáveis.
@@ -128,7 +128,7 @@ SaaS (22).
   sistema sem regressão visual no telão; contraste mínimo WCAG AA nos textos
   do operador; foco de teclado visível em todos os controles.
 - **Estado:** implementada em 2026-12-12 (branch
-  `feature/evolucao-fase-3-identidade`, PR aguardando merge do David).
+  `feature/evolucao-fase-3-identidade`, mergeada no PR #7).
   Identidade original derivada do telão (símbolo de feixes sob o halo,
   logo clara/escura/mono, favicon e ícones PWA em SVG), tokens em
   `lib/design-tokens.ts` + `app/globals.css`, componentes em
@@ -141,7 +141,7 @@ SaaS (22).
   5,87:1), foco visível global, 42 testes/lint/typecheck/build verdes.
   Homologação visual em equipamento real segue pendente do piloto.
 
-### Fase 4 — Painel profissional do operador · implementada, aguardando merge
+### Fase 4 — Painel profissional do operador · mergeada (PR #8)
 
 - **Objetivo:** o operador conduz o culto inteiro sem sair da tela principal
   e sem medo de errar.
@@ -151,7 +151,7 @@ SaaS (22).
 - **Critérios de aceite:** voluntário sem treinamento opera um culto simulado
   de 2h só com os atalhos indicados na tela; emergência em uma tecla a partir
   de qualquer estado; indicador confiável de projeção conectada/desconectada.
-- **Estado:** implementada em 2026-12-12, aguardando merge. Quatro áreas
+- **Estado:** implementada em 2026-12-12 e mergeada no PR #8. Quatro áreas
   (biblioteca de conteúdos, plano do culto, pré-visualização, projeção ao
   vivo), prévia separada com "Enviar ao vivo" e modo direto como padrão
   (fluxo do voluntário preservado), comandos imediatos (emergência, tela
@@ -166,7 +166,7 @@ SaaS (22).
   própria se o piloto pedir; culto simulado de 2h e homologação em
   equipamento real seguem pendentes do piloto.
 
-### Fase 5 — Biblioteca de louvores · planejada
+### Fase 5 — Biblioteca de louvores · implementada, aguardando merge
 
 - **Objetivo:** acervo da igreja organizado e rápido de manter.
 - **Escopo:** busca por título/artista/trecho, tags/categorias, tom e
@@ -176,6 +176,23 @@ SaaS (22).
 - **Critérios de aceite:** biblioteca com centenas de músicas busca e abre
   sem travar em computador modesto; importar e exportar sem perda (ida e
   volta conferidas); nenhuma letra protegida distribuída pelo produto.
+- **Estado:** implementada em 2026-12-12, aguardando merge. Cadastro
+  completo (compositores, álbum, ano, idioma, tom, BPM, compasso,
+  duração, etiquetas, categorias, observações, CCLI/direitos/fonte
+  quando informados), seções nomeadas normalizadas, slides
+  personalizados e ordem de execução repetível respeitada pela
+  projeção/painel; busca instantânea sem acento, filtros combináveis,
+  visões (favoritas/recentes/mais utilizadas/arquivadas/lixeira),
+  ordenação, duplicação, arquivamento, lixeira com restauração e
+  histórico de alterações; importação de texto/.txt/.json com prévia e
+  duplicadas sinalizadas, exportação JSON versionado e texto legível
+  com ida e volta testadas; migração tolerante de local/backup v1/
+  nuvem antiga, backup v2, colunas PostgreSQL com padrão seguro
+  (migration escrita à mão, nuvem desligada). Decisão D14, guia em
+  `docs/USER_GUIDE.md`. 90 testes/lint/typecheck/build verdes. Fora
+  desta entrega, declarado: formatos de outros programas não foram
+  importados (só formato próprio e texto do usuário); desempenho com
+  centenas de músicas e homologação visual seguem para o piloto.
 
 ### Fase 6 — Cultos e setlists · planejada
 

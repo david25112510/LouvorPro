@@ -197,3 +197,31 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   Atalhos personalizáveis (com validação de conflito e padrões atuais
   preservados) entram junto porque o painel profissional é operado pelo
   teclado.
+
+## D14 — Biblioteca completa no mesmo modelo, migração tolerante
+
+- **Data:** 2026-12-12 (Fase 5 da evolução).
+- **Contexto:** a música era título/artista/frases; a igreja precisa de
+  cadastro completo (compositores, tom, BPM, etiquetas, CCLI…), ordem de
+  execução repetível, busca/filtros, arquivo/lixeira, importação e
+  histórico de uso — sem perder dados locais, backup v1 ou nuvem, e sem
+  o produto distribuir letras (D9).
+- **Decisão:** estender o próprio `Song` (sem entidade paralela) com
+  campos de padrão seguro saneados na leitura (`lib/schemas.ts`): dado
+  antigo ou com tipo errado migra sem derrubar a música. A lógica da
+  biblioteca é pura e testada (`lib/library.ts`: busca sem acento,
+  filtros combináveis, visões, arranjo de seções, arquivo/lixeira com
+  restauração e prazo de referência de 30 dias, duplicação, histórico
+  de alterações com teto de 100, contagem de uso ao entrar no telão);
+  importação/exportação em `lib/song-io.ts` (JSON próprio versionado e
+  texto legível que importa de volta, sempre com prévia e duplicadas
+  sinalizadas — nunca sobrescreve). Backup sobe para v2 lendo v1.
+  Arquivada/lixeira sai de busca padrão, setlist e culto (a poda do
+  setlist passa a considerar só músicas ativas). Colunas novas no
+  PostgreSQL com padrão seguro (migration da Fase 5); sync continua
+  "última escrita vence" sobre o snapshot inteiro (D6).
+- **Consequência:** um modelo só para local/nuvem/backup/importação, sem
+  caminho de migração separado; em troca, o snapshot cresce (histórico
+  e metadados viajam juntos) e a contagem de uso gera uma escrita por
+  música projetada — aceitável na escala de uma igreja, revisto na
+  Fase 14 (offline-first) se o piloto pedir.

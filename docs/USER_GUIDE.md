@@ -114,3 +114,65 @@ focado clica o botão em vez de avançar.
 A área ao vivo lista o que já passou pelo telão nesta sessão (músicas,
 versículos e comandos, com horário), para conferir rápido "o que foi
 projetado". É só desta sessão: fechar o app limpa a lista.
+
+## Biblioteca de louvores (aba Músicas)
+
+### Cadastrar e completar o cadastro
+
+Cole a letra (cada linha vira uma frase na tela) e marque as seções com
+`[Verso]`, `[Pré-refrão]`, `[Refrão]`, `[Ponte]`, `[Coro final]`,
+`[Instrumental]`, `[Espontâneo]` — nomes em inglês e abreviações
+(`[Chorus]`, `[V1]`, `[R]`) também são entendidos. Tom, etiquetas e
+categorias já podem ir no cadastro rápido; o resto fica em **Editar**:
+título alternativo, compositores, intérprete/ministério, álbum, ano,
+idioma, BPM, compasso, duração, observações, CCLI/código interno,
+direitos autorais e fonte da letra (só o que você informar). Editar
+trabalha em rascunho: nada muda até **Salvar alterações**, e cada
+salvamento entra no **histórico de alterações** da música.
+
+No editor de frases dá para trocar a seção de cada frase, reordenar,
+editar a letra como texto de novo e adicionar **slide personalizado**
+(aviso, leitura, chamada) — projeta como frase, mas não é letra.
+
+### Ordem de execução
+
+Se a música é cantada numa ordem diferente da letra escrita, monte a
+**ordem de execução** no editor: `Verso 1, Refrão, Verso 2, Refrão,
+Ponte, Refrão` (os botões `+ Seção` ajudam). A projeção e o painel
+seguem essa ordem, repetindo as seções quantas vezes aparecerem.
+Seção fora da ordem não projeta; nome que não existe na letra é
+avisado e ignorado. Vazio = ordem natural.
+
+### Buscar, filtrar e organizar
+
+A busca é instantânea e tolerante a acentos: título, trecho da letra,
+autor, etiqueta — `manha` encontra "Manhã". Combine com os filtros de
+categoria, etiqueta, tom e idioma, e ordene por título, mais
+utilizadas, última utilização etc. As visões no topo: **Todas**,
+**Favoritas** (estrela), **Recentes** (projetadas nos últimos 90
+dias), **Mais utilizadas**, **Arquivadas** e **Lixeira**. Cada música
+mostra tom/BPM/duração, quantas vezes foi projetada e a última data —
+a contagem registra quando a música entra no telão.
+
+- **Duplicar** cria uma cópia editável (útil para outro tom/arranjo).
+- **Arquivar** tira a música das buscas, do setlist e do culto sem
+  excluir; **Desarquivar** devolve.
+- **Excluir** move para a **lixeira**: dá para **Restaurar**; o prazo
+  de referência é 30 dias e **Esvaziar lixeira** apaga de vez (pede
+  confirmação).
+
+### Importar e exportar
+
+Em **Importar músicas**, cole o texto de uma música (primeira linha é
+o título, ou o cabeçalho `Título: … / Tom: …` exportado pelo
+LouvorPro) ou escolha um arquivo **.txt/.json** seu. A prévia mostra o
+que entra e sinaliza duplicadas (mesmo título e intérprete): você
+importa só as novas ou todas como cópia — nada é sobrescrito. Só entra
+conteúdo que você fornecer; o LouvorPro não baixa letras de sites.
+
+Exportação: botões **JSON**/**Texto** em cada música e **Exportar
+JSON/texto** para a biblioteca inteira (sem a lixeira). O JSON é o
+formato próprio versionado (volta pela importação sem perda); o texto
+é legível e também importa de volta. Para guardar tudo (setlist e
+preferências juntos), continue usando o **Backup** — ele agora é
+versão 2 e backups antigos (v1) continuam importáveis.

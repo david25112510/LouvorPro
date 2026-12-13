@@ -39,6 +39,15 @@ function song(id: string, title = `Música ${id}`): Song {
   return {
     id,
     title,
+    composers: [],
+    language: "pt-BR",
+    tags: [],
+    categories: [],
+    favorite: false,
+    archived: false,
+    useCount: 0,
+    arrangement: [],
+    history: [],
     phrases: [{ id: `${id}-f1`, text: "Frase", section: "Verso" }],
     createdAt: "2026-12-12T10:00:00.000Z",
     updatedAt: "2026-12-12T10:00:00.000Z",
@@ -195,7 +204,7 @@ test("backup: exportar e importar preserva dados e poda o setlist", () => {
   };
   const file = createBackup(data, "2026-12-12T22:00:00.000Z");
   assert.equal(file.app, "louvorpro");
-  assert.equal(file.version, 1);
+  assert.equal(file.version, 2); // Fase 5: backup v2 (v1 continua importável)
   assert.deepEqual(file.setlist, ["b", "a"]);
 
   const parsed = parseBackup(serializeBackup(data, "2026-12-12T22:00:00.000Z"));

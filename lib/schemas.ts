@@ -52,18 +52,143 @@ const optionalText = (max: number) =>
     .string()
     .max(max)
     .nullish()
-    .transform((value) => value ?? undefined);
+    .transform((value) => {
+      const cleaned = value?.trim();
+      return cleaned ? cleaned : undefined;
+    });
 
 export const phraseSchema = z.object({
   id: z.string().min(1).max(120),
   text: z.string().max(2000),
   section: optionalText(200),
+  // Fase 5: slide personalizado. Ausente/errado = frase comum.
+  custom: z
+    .unknown()
+    .optional()
+    .transform((value) => (value === true ? true : undefined)),
 });
+
+// ---- Fase 5: campos da biblioteca com migração tolerante ----
+//
+// Música antiga (local, backup v1, nuvem sem as colunas novas) não tem
+// estes campos; campo com tipo errado também não pode derrubar a
+// música inteira. Cada um saneia para o padrão seguro — o núcleo
+// (id/título/frases) continua estrito.
+
+function sanitizeStringList(
+  value: unknown,
+  maxItems: number,
+  maxLength: number,
+): string[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const list: string[] = [];
+  for (const item of value) {
+    if (typeof item !== "string") continue;
+    const cleaned = item.trim().slice(0, maxLength);
+    if (!cleaned || seen.has(cleaned.toLowerCase())) continue;
+    seen.add(cleaned.toLowerCase());
+    list.push(cleaned);
+    if (list.length >= maxItems) break;
+  }
+  return list;
+}
+
+const stringList = (maxItems: number, maxLength: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value) => sanitizeStringList(value, maxItems, maxLength));
+
+const optionalIntInRange = (min: number, max: number) =>
+  z
+    .unknown()
+    .optional()
+    .transform((value) => {
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        return undefined;
+      }
+      const rounded = Math.round(value);
+      return rounded >= min && rounded <= max ? rounded : undefined;
+    });
+
+const booleanOrFalse = z
+  .unknown()
+  .optional()
+  .transform((value) => value === true);
+
+const optionalIsoDate = z
+  .unknown()
+  .optional()
+  .transform((value) => {
+    if (typeof value !== "string" || value.length > 40) return undefined;
+    return Number.isNaN(Date.parse(value)) ? undefined : value;
+  });
+
+const songHistorySchema = z
+  .unknown()
+  .optional()
+  .transform((value) => {
+    if (!Array.isArray(value)) return [];
+    const entries: { at: string; summary: string }[] = [];
+    for (const item of value) {
+      if (!item || typeof item !== "object") continue;
+      const raw = item as Record<string, unknown>;
+      if (
+        typeof raw.at !== "string" ||
+        raw.at.length > 40 ||
+        Number.isNaN(Date.parse(raw.at)) ||
+        typeof raw.summary !== "string" ||
+        !raw.summary.trim()
+      ) {
+        continue;
+      }
+      entries.push({ at: raw.at, summary: raw.summary.trim().slice(0, 300) });
+    }
+    // Teto: só as 100 alterações mais recentes acompanham a música.
+    return entries.slice(-100);
+  });
 
 export const songSchema = z.object({
   id: z.string().min(1).max(120),
   title: z.string().trim().min(1).max(500),
+  alternateTitle: optionalText(500),
   artist: optionalText(500),
+  composers: stringList(30, 200),
+  album: optionalText(500),
+  year: optionalIntInRange(1000, 2100),
+  language: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      typeof value === "string" && value.trim()
+        ? value.trim().slice(0, 40)
+        : "pt-BR",
+    ),
+  musicalKey: optionalText(20),
+  bpm: optionalIntInRange(20, 300),
+  timeSignature: optionalText(20),
+  durationSec: optionalIntInRange(1, 7200),
+  tags: stringList(50, 80),
+  categories: stringList(30, 80),
+  notes: optionalText(4000),
+  ccli: optionalText(120),
+  copyright: optionalText(1000),
+  lyricsSource: optionalText(1000),
+  favorite: booleanOrFalse,
+  archived: booleanOrFalse,
+  deletedAt: optionalIsoDate,
+  lastUsedAt: optionalIsoDate,
+  useCount: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      typeof value === "number" && Number.isFinite(value) && value > 0
+        ? Math.min(1_000_000, Math.floor(value))
+        : 0,
+    ),
+  arrangement: stringList(100, 200),
+  history: songHistorySchema,
   phrases: z.array(phraseSchema).max(2000),
   createdAt: z.string().max(40),
   updatedAt: z.string().max(40),
@@ -157,6 +282,7 @@ export const projectionStateSchema = z.object({
   phrase: z.string().max(2000),
   nextPhrase: z.string().max(2000),
   songTitle: z.string().max(500),
+  songId: z.string().min(1).max(120).optional(),
   section: optionalText(200),
   themeIndex: z.number().int().min(0).max(20),
   wordMs: z.number().int().min(80).max(3000),

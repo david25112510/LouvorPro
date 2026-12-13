@@ -3,12 +3,79 @@ export interface Phrase {
   text: string;
   /** Rótulo da seção, ex.: "Verso", "Refrão" (opcional). */
   section?: string;
+  /**
+   * Slide personalizado (Fase 5): aviso, leitura, chamada etc. criado
+   * pelo operador — projeta como frase, mas não é letra da música.
+   */
+  custom?: boolean;
 }
 
+/** Registro local de alteração da música (Fase 5): quando e o quê, em resumo. */
+export interface SongHistoryEntry {
+  /** ISO da alteração. */
+  at: string;
+  /** Resumo legível, ex.: "Tom alterado", "Letra editada". */
+  summary: string;
+}
+
+/**
+ * Música da biblioteca (Fase 5 — cadastro completo).
+ *
+ * Os campos além de título/artista/frases têm padrão seguro na leitura
+ * (lib/schemas.ts): música antiga (local, backup v1 ou nuvem sem as
+ * colunas novas) migra sem perda, ganhando listas vazias/false/0.
+ * `artist` é o intérprete/ministério; compositores vão em `composers`.
+ * CCLI/código interno, direitos e fonte só existem quando o usuário
+ * informa — o produto nunca inventa nem busca letra fora (D9/D14).
+ */
 export interface Song {
   id: string;
   title: string;
+  /** Título alternativo (ex.: como a igreja conhece a música). */
+  alternateTitle?: string;
+  /** Intérprete / ministério. */
   artist?: string;
+  /** Compositores/autores, um por item. */
+  composers: string[];
+  album?: string;
+  year?: number;
+  /** Idioma da letra (padrão "pt-BR"). */
+  language: string;
+  /** Tom, ex.: "G", "D#m", "Bb". */
+  musicalKey?: string;
+  bpm?: number;
+  /** Compasso, ex.: "4/4", "6/8". */
+  timeSignature?: string;
+  /** Duração aproximada em segundos. */
+  durationSec?: number;
+  /** Etiquetas livres (ex.: "ceia", "batismo"). */
+  tags: string[];
+  /** Categorias (ex.: "Adoração", "Celebração"). */
+  categories: string[];
+  notes?: string;
+  /** CCLI ou código interno, quando informado pelo usuário. */
+  ccli?: string;
+  /** Direitos autorais, quando informados pelo usuário. */
+  copyright?: string;
+  /** Fonte da letra (quem forneceu / de onde a igreja copiou). */
+  lyricsSource?: string;
+  favorite: boolean;
+  /** Arquivada: some das buscas padrão e do culto, sem excluir. */
+  archived: boolean;
+  /** ISO da exclusão suave (lixeira); ausente = ativa/arquivada. */
+  deletedAt?: string;
+  /** ISO da última vez projetada no telão. */
+  lastUsedAt?: string;
+  /** Quantas vezes foi projetada (conta ao entrar no telão). */
+  useCount: number;
+  /**
+   * Ordem de execução: sequência de rótulos de seção, repetível
+   * (ex.: ["Verso 1", "Refrão", "Verso 2", "Refrão", "Ponte", "Refrão"]).
+   * Vazia = ordem natural das frases.
+   */
+  arrangement: string[];
+  /** Histórico local de alterações (mais recente por último, teto na leitura). */
+  history: SongHistoryEntry[];
   phrases: Phrase[];
   createdAt: string;
   updatedAt: string;
@@ -104,6 +171,8 @@ export interface ProjectionState {
   phrase: string;
   nextPhrase: string;
   songTitle: string;
+  /** Id da música ao vivo (Fase 5: registra utilização); ausente em estados antigos/Bíblia. */
+  songId?: string;
   section?: string;
   themeIndex: number;
   wordMs: number;

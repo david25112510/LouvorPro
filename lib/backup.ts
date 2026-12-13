@@ -19,7 +19,13 @@ import type { Settings, Song } from "./types";
  */
 
 export const BACKUP_APP = "louvorpro";
-export const BACKUP_VERSION = 1;
+/**
+ * Versão atual do backup. A v2 (Fase 5) carrega os campos completos da
+ * biblioteca; backups v1 continuam importáveis — as músicas ganham os
+ * padrões seguros na leitura (lib/schemas.ts), sem perda.
+ */
+export const BACKUP_VERSION = 2;
+export const SUPPORTED_BACKUP_VERSIONS = [1, 2] as const;
 
 export interface BackupData {
   songs: Song[];
@@ -35,7 +41,7 @@ export interface BackupFile extends BackupData {
 
 const backupSchema = z.object({
   app: z.literal(BACKUP_APP),
-  version: z.literal(BACKUP_VERSION),
+  version: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.string().max(40),
   songs: songsSchema,
   setlist: setlistSchema,
@@ -89,7 +95,10 @@ export function parseBackup(input: string | unknown): BackupParseResult {
   if (raw.app !== BACKUP_APP) {
     return { ok: false, error: "Este arquivo não é um backup do LouvorPro." };
   }
-  if (raw.version !== BACKUP_VERSION) {
+  if (
+    raw.version !== 1 &&
+    raw.version !== BACKUP_VERSION
+  ) {
     return {
       ok: false,
       error: `Versão de backup não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,

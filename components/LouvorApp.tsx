@@ -21,7 +21,7 @@
  */
 
 import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AccountPanel } from "./AccountPanel";
 import { Stage } from "./Stage";
 import { BackupPanel } from "@/components/library/BackupPanel";
@@ -46,6 +46,11 @@ import {
   removeChurchLogo,
   saveChurchLogo,
 } from "@/lib/repository";
+import {
+  executionPhrases,
+  isActiveSong,
+  registerSongUse,
+} from "@/lib/library";
 import { pruneSetlist } from "@/lib/setlist";
 import { THEMES } from "@/lib/themes";
 import type {
@@ -85,28 +90,37 @@ export function LouvorApp() {
   const bible = useBible();
   const controls = useAutoHideControls(inPageProjection);
 
+  // Fase 5: arquivada/lixeira não entra no culto; sem setlist, o plano
+  // é a biblioteca ativa inteira.
   const queue = useMemo(() => {
-    const byId = new Map(songs.map((song) => [song.id, song]));
+    const active = songs.filter(isActiveSong);
+    const byId = new Map(active.map((song) => [song.id, song]));
     const fromSetlist = setlist
       .map((id) => byId.get(id))
       .filter((song): song is Song => Boolean(song));
-    return fromSetlist.length > 0 ? fromSetlist : songs;
+    return fromSetlist.length > 0 ? fromSetlist : active;
   }, [songs, setlist]);
 
   const currentSong =
     queue.find((song) => song.id === currentSongId) ?? queue[0] ?? null;
+  // Frases na ordem de execução (arranjo V1 R V2 R… quando definido).
+  const currentPhrases = useMemo(
+    () => (currentSong ? executionPhrases(currentSong) : []),
+    [currentSong],
+  );
   const safePhraseIndex = currentSong
-    ? Math.min(phraseIndex, Math.max(0, currentSong.phrases.length - 1))
+    ? Math.min(phraseIndex, Math.max(0, currentPhrases.length - 1))
     : 0;
-  const currentPhrase = currentSong?.phrases[safePhraseIndex] ?? null;
+  const currentPhrase = currentPhrases[safePhraseIndex] ?? null;
 
   const nextPhraseText = useMemo(() => {
     if (!currentSong) return "";
-    const nextInSong = currentSong.phrases[safePhraseIndex + 1];
+    const nextInSong = currentPhrases[safePhraseIndex + 1];
     if (nextInSong) return nextInSong.text;
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
-    return queue[songPos + 1]?.phrases[0]?.text ?? "";
-  }, [currentSong, queue, safePhraseIndex]);
+    const nextSong = queue[songPos + 1];
+    return nextSong ? (executionPhrases(nextSong)[0]?.text ?? "") : "";
+  }, [currentPhrases, currentSong, queue, safePhraseIndex]);
 
   // Prévia: o que o operador está preparando. Emergência/comandos de
   // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
@@ -117,6 +131,7 @@ export function LouvorApp() {
       phrase: currentPhrase?.text ?? "",
       nextPhrase: nextPhraseText,
       songTitle: currentSong?.title ?? "",
+      songId: bible.projecting ? undefined : currentSong?.id,
       section: currentPhrase?.section,
       themeIndex: settings.themeIndex,
       wordMs: settings.wordMs,
@@ -195,6 +210,35 @@ export function LouvorApp() {
   const { publishCurrent, handlePulse, stagePulse, beatFlash, connection } =
     useProjectionPublisher(live, suppressPulse);
 
+  // Fase 5: utilização registrada ao projetar — quando uma música
+  // entra no telão (conteúdo visível, sem Bíblia/emergência), conta
+  // uma vez por entrada. A primeira abertura não conta (o telão nasce
+  // no conteúdo atual sem o operador ter projetado nada ainda).
+  const countedLiveSongRef = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    const liveSongId =
+      live.songId &&
+      !live.bible &&
+      !live.emergency &&
+      (live.displayMode ?? "content") === "content"
+        ? live.songId
+        : null;
+    if (countedLiveSongRef.current === undefined) {
+      countedLiveSongRef.current = liveSongId;
+      return;
+    }
+    if (liveSongId === countedLiveSongRef.current) return;
+    countedLiveSongRef.current = liveSongId;
+    if (!liveSongId) return;
+    setSongs((current) =>
+      current.map((song) =>
+        song.id === liveSongId && isActiveSong(song)
+          ? registerSongUse(song)
+          : song,
+      ),
+    );
+  }, [live, setSongs]);
+
   const { micError, micActive, audioLevel } = useBeat({
     mode: settings.pulseMode,
     bpm: settings.bpm,
@@ -214,14 +258,14 @@ export function LouvorApp() {
 
   const next = useCallback(() => {
     if (!currentSong) return;
-    if (safePhraseIndex + 1 < currentSong.phrases.length) {
+    if (safePhraseIndex + 1 < currentPhrases.length) {
       goTo(currentSong.id, safePhraseIndex + 1);
       return;
     }
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
     const nextSong = queue[songPos + 1];
     if (nextSong) goTo(nextSong.id, 0);
-  }, [currentSong, goTo, queue, safePhraseIndex]);
+  }, [currentPhrases.length, currentSong, goTo, queue, safePhraseIndex]);
 
   const prev = useCallback(() => {
     if (!currentSong) return;
@@ -231,7 +275,9 @@ export function LouvorApp() {
     }
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
     const prevSong = queue[songPos - 1];
-    if (prevSong) goTo(prevSong.id, Math.max(0, prevSong.phrases.length - 1));
+    if (prevSong) {
+      goTo(prevSong.id, Math.max(0, executionPhrases(prevSong).length - 1));
+    }
   }, [currentSong, goTo, queue, safePhraseIndex]);
 
   const cycleTheme = useCallback(() => {
@@ -366,7 +412,9 @@ export function LouvorApp() {
     setSetlist((list) => pruneSetlist(list, nextSongs));
     if (
       currentSongId &&
-      !nextSongs.some((song) => song.id === currentSongId)
+      !nextSongs.some(
+        (song) => song.id === currentSongId && isActiveSong(song),
+      )
     ) {
       resetCurrent();
     }
@@ -515,6 +563,7 @@ export function LouvorApp() {
             queue={queue}
             hasSetlist={setlist.length > 0}
             currentSong={currentSong}
+            executionPhrases={currentPhrases}
             safePhraseIndex={safePhraseIndex}
             micActive={micActive}
             micError={micError}

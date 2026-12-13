@@ -9,6 +9,37 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 5 da evolução — biblioteca profissional de louvores)
+
+- Cadastro completo da música: título alternativo, compositores,
+  intérprete/ministério, álbum, ano, idioma, tom, BPM, compasso,
+  duração, etiquetas, categorias, observações, CCLI/código interno,
+  direitos autorais e fonte da letra (quando informados), favorito,
+  última utilização e quantidade de utilizações (registra ao entrar no
+  telão). Editor em rascunho com histórico de alterações por música.
+- Estrutura da letra: seções nomeadas normalizadas (introdução, verso,
+  pré-refrão, refrão, ponte, coro final, instrumental, espontâneo —
+  inglês/abreviações entendidos), frases/slides, slides personalizados
+  (aviso/leitura) e ordem de execução configurável e repetível
+  (V1 R V2 R Ponte R) respeitada pela projeção e pelo painel. Colar a
+  letra e detectar seções continua sendo o fluxo simples.
+- Biblioteca: busca instantânea tolerante a acentos (título, trecho,
+  autor, etiqueta), filtros combináveis (categoria, etiqueta, tom,
+  idioma), visões (todas, favoritas, recentes, mais utilizadas,
+  arquivadas, lixeira), ordenação, duplicação, arquivamento e lixeira
+  com restauração, prazo de referência de 30 dias e esvaziar confirmado.
+  Arquivada/lixeira some das buscas padrão, do setlist e do culto.
+- Importação de texto colado e arquivos .txt/.json (formato próprio
+  versionado) com validação, prévia e duplicadas sinalizadas — nunca
+  sobrescreve em silêncio; exportação de música e biblioteca em JSON
+  versionado e texto legível (que importa de volta). Só conteúdo
+  fornecido pelo usuário; nada é baixado de sites.
+- Modelo evolutivo: schema zod com defaults/migração tolerante (local,
+  backup v1 e nuvem antiga sem perda), backup v2 lendo v1, colunas
+  novas no PostgreSQL (migration escrita à mão; nuvem desligada) e
+  sync preservando os campos novos. Decisão D14, guia da biblioteca em
+  `docs/USER_GUIDE.md`. Suíte de 90 testes (23 novos da biblioteca).
+
 ### Adicionado (Fase 4 da evolução — painel profissional do operador)
 
 - Painel em quatro áreas claras (biblioteca de conteúdos com Bíblia,
