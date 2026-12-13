@@ -92,6 +92,13 @@ model UserSettings {
   bpm         Int      @default(96)
   sensitivity Float    @default(1)
   pulseMode   String   @default("off")
+  // Fase 4 da evolução (painel do operador): modo direto/prévia, modo
+  // simplificado, transição e atalhos personalizados (JSON ação→tecla).
+  operatorMode   String  @default("direct")
+  simpleMode     Boolean @default(false)
+  transitionType String  @default("slide")
+  transitionMs   Int     @default(500)
+  shortcuts      Json    @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

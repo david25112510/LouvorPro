@@ -1,309 +1,610 @@
 "use client";
 
-import type { Dispatch, SetStateAction } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import { BiblePanel } from "@/components/bible/BiblePanel";
 import { Stage } from "@/components/Stage";
-import { Badge, Button, Card, CardTitle, Tooltip } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Input,
+  Select,
+  StatusBadge,
+} from "@/components/ui";
 import type { useBible } from "@/hooks/useBible";
-import { THEMES, themeAt } from "@/lib/themes";
+import {
+  audioStatusLabel,
+  CONNECTION_LABELS,
+  sectionJumps,
+  shortcutLabel,
+  type LiveCommand,
+  type LiveCommands,
+  type LiveHistoryEntry,
+  type ProjectionConnection,
+} from "@/lib/operator";
+import { themeAt } from "@/lib/themes";
 import type {
   ProjectionState,
-  PulseMode,
   Settings,
   Song,
+  TransitionType,
 } from "@/lib/types";
+import { OperatorSettings } from "./OperatorSettings";
 
 export interface OperatorPanelProps {
-  projectionState: ProjectionState;
+  previewState: ProjectionState;
+  liveState: ProjectionState;
+  pendingPreview: boolean;
+  commands: LiveCommands;
   stagePulse: { strength: number; seq: number };
   beatFlash: boolean;
-  emergency: boolean;
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
+  songs: Song[];
   queue: Song[];
+  hasSetlist: boolean;
   currentSong: Song | null;
   safePhraseIndex: number;
   micActive: boolean;
   micError: string | null;
+  audioLevel: number;
+  connection: ProjectionConnection;
+  online: boolean;
+  syncStatus: string;
+  history: LiveHistoryEntry[];
+  churchLogo: string | null;
   bible: ReturnType<typeof useBible>;
   onPrev: () => void;
   onNext: () => void;
+  onSendLive: () => void;
   onOpenProjection: () => void;
   onProjectInPage: () => void;
-  onToggleEmergency: () => void;
+  onCommand: (command: LiveCommand) => void;
   onGoTo: (songId: string, index: number) => void;
   onProjectBible: () => void;
+  onBackToSong: () => void;
+  onOpenLibrary: () => void;
+  onOpenSetlist: () => void;
+  onLogoChange: (dataUrl: string | null) => boolean;
+  onClearHistory: () => void;
 }
 
+const DISPLAY_LABELS: Record<string, string> = {
+  content: "Conteúdo no telão",
+  black: "Tela preta",
+  logo: "Logo no telão",
+  hidden: "Letras ocultas",
+};
+
 /**
- * Painel do operador: prévia ao vivo, controles de avanço/projeção,
- * tema e ritmo da letra, fundo pulsando, Bíblia e lista de frases.
- * Só apresentação — estado e regras vivem nos hooks e no LouvorApp.
+ * Painel profissional do operador (Fase 4): quatro áreas claras —
+ * biblioteca de conteúdos, plano do culto, pré-visualização e projeção
+ * ao vivo — com indicadores de conexão/áudio/online/sync. Só
+ * apresentação: prévia×ao vivo e comandos vivem no LouvorApp e em
+ * lib/operator.ts.
  */
-export function OperatorPanel({
-  projectionState,
-  stagePulse,
-  beatFlash,
-  emergency,
-  settings,
-  setSettings,
-  queue,
-  currentSong,
-  safePhraseIndex,
-  micActive,
-  micError,
-  bible,
-  onPrev,
-  onNext,
-  onOpenProjection,
-  onProjectInPage,
-  onToggleEmergency,
-  onGoTo,
-  onProjectBible,
-}: OperatorPanelProps) {
-  const prev = onPrev;
-  const next = onNext;
-  const openProjection = onOpenProjection;
-  const goTo = onGoTo;
+export function OperatorPanel(props: OperatorPanelProps) {
+  const {
+    previewState,
+    liveState,
+    pendingPreview,
+    commands,
+    stagePulse,
+    settings,
+    setSettings,
+    songs,
+    queue,
+    hasSetlist,
+    currentSong,
+    safePhraseIndex,
+    connection,
+    history,
+    bible,
+    onGoTo,
+  } = props;
+  const [libraryQuery, setLibraryQuery] = useState("");
+  const previewMode = settings.operatorMode === "preview";
+  const bibleLive = Boolean(
+    liveState.bible &&
+      !liveState.emergency &&
+      (liveState.displayMode ?? "content") === "content",
+  );
+  const sections = useMemo(
+    () => sectionJumps(currentSong?.phrases ?? []),
+    [currentSong],
+  );
+  const librarySongs = useMemo(() => {
+    const query = libraryQuery.trim().toLowerCase();
+    if (!query) return songs;
+    return songs.filter(
+      (song) =>
+        song.title.toLowerCase().includes(query) ||
+        (song.artist ?? "").toLowerCase().includes(query),
+    );
+  }, [libraryQuery, songs]);
+
+  const kbd = (code: string) => (
+    <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">
+      {shortcutLabel(code)}
+    </kbd>
+  );
+
   return (
-    <section className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
-      <div>
-        <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
-          <Stage state={projectionState} pulse={stagePulse} compact />
-          <span className="absolute top-3 left-3 z-10">
-            {emergency ? (
-              <Badge tone="perigo">Emergência no telão</Badge>
-            ) : (
-              <Badge tone="dourado">Prévia do telão</Badge>
-            )}
-          </span>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center gap-3">
-          <Button onClick={prev}>← Anterior</Button>
-          <Button variant="primary" size="lg" onClick={next}>
-            Próxima frase →
-          </Button>
-          <Button onClick={openProjection}>Abrir projeção</Button>
-          <Button onClick={onProjectInPage}>Projetar nesta tela</Button>
-          <Button
-            variant={emergency ? "danger" : "secondary"}
-            aria-pressed={emergency}
-            onClick={onToggleEmergency}
-          >
-            Emergência (E)
-          </Button>
-        </div>
-        <p className="mt-3 text-sm leading-relaxed text-texto-suave">
-          Atalhos: <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">espaço</kbd>{" "}
-          avança · <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">←</kbd>{" "}
-          volta · <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">T</kbd>{" "}
-          troca o tema · <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">E</kbd>{" "}
-          tela de emergência · <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">B</kbd>{" "}
-          busca na Bíblia. Arraste a janela de projeção para o projetor/TV e
-          clique nela para tela cheia.
-        </p>
-
-        <Card className="mt-6">
-          <CardTitle className="mb-3">Tema e ritmo da letra</CardTitle>
-          <div className="flex flex-wrap gap-2">
-            {THEMES.map((theme, index) => (
-              <Button
-                key={theme.name}
-                size="sm"
-                variant={settings.themeIndex === index ? "primary" : "secondary"}
-                aria-pressed={settings.themeIndex === index}
-                onClick={() =>
-                  setSettings((s) => ({ ...s, themeIndex: index }))
-                }
-              >
-                {theme.name}
-              </Button>
-            ))}
-          </div>
-          <label
-            htmlFor="velocidade-letra"
-            className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-          >
-            Velocidade da letra
-            <input
-              id="velocidade-letra"
-              type="range"
-              min={180}
-              max={900}
-              step={20}
-              value={settings.wordMs}
-              onChange={(event) =>
-                setSettings((s) => ({ ...s, wordMs: Number(event.target.value) }))
-              }
-              className="w-44 accent-dourado"
-            />
-            <span className="text-texto-suave">
-              {settings.wordMs <= 300
-                ? "rápida"
-                : settings.wordMs >= 650
-                  ? "lenta"
-                  : "normal"}
-            </span>
-          </label>
-        </Card>
-
-        <Card className="mt-4">
-          <CardTitle className="mb-3">
-            Fundo pulsando
-            <Tooltip text="Acende a cada batida detectada">
-              <span
-                role="img"
-                aria-label={
-                  beatFlash && !emergency
-                    ? "Batida detectada agora"
-                    : "Indicador de batida"
-                }
-                className={`inline-block h-3.5 w-3.5 rounded-full transition ${
-                  beatFlash && !emergency
-                    ? "scale-150 bg-dourado shadow-brilho"
-                    : "bg-linha-forte"
-                }`}
-              />
-            </Tooltip>
-          </CardTitle>
-          <div className="flex flex-wrap gap-2">
-            {(
-              [
-                ["off", "Desligado"],
-                ["demo", "Batida demo"],
-                ["mic", "Microfone"],
-              ] as [PulseMode, string][]
-            ).map(([value, label]) => (
-              <Button
-                key={value}
-                size="sm"
-                variant={settings.pulseMode === value ? "primary" : "secondary"}
-                aria-pressed={settings.pulseMode === value}
-                onClick={() =>
-                  setSettings((s) => ({ ...s, pulseMode: value }))
-                }
-              >
-                {label}
-              </Button>
-            ))}
-          </div>
-          {settings.pulseMode === "demo" && (
-            <label
-              htmlFor="bpm-demo"
-              className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-            >
-              BPM
-              <input
-                id="bpm-demo"
-                type="range"
-                min={60}
-                max={160}
-                step={1}
-                value={settings.bpm}
-                onChange={(event) =>
-                  setSettings((s) => ({ ...s, bpm: Number(event.target.value) }))
-                }
-                className="w-44 accent-dourado"
-              />
-              <span className="text-texto-suave">{settings.bpm} BPM</span>
-            </label>
-          )}
-          {settings.pulseMode === "mic" && (
-            <>
-              <label
-                htmlFor="sensibilidade-bumbo"
-                className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-              >
-                Sensibilidade do bumbo
-                <input
-                  id="sensibilidade-bumbo"
-                  type="range"
-                  min={0.5}
-                  max={2}
-                  step={0.1}
-                  value={settings.sensitivity}
-                  onChange={(event) =>
-                    setSettings((s) => ({
-                      ...s,
-                      sensitivity: Number(event.target.value),
-                    }))
-                  }
-                  className="w-44 accent-dourado"
-                />
-                <span className="text-texto-suave">
-                  {micActive ? "ouvindo…" : "aguardando microfone"}
-                </span>
-              </label>
-              {micError && (
-                <p role="alert" className="mt-2 text-perigo-texto">
-                  {micError}
-                </p>
-              )}
-            </>
-          )}
-        </Card>
-
-        <BiblePanel
-          inputRef={bible.inputRef}
-          passage={bible.passage}
-          page={bible.page}
-          pageCount={bible.pages.length}
-          projecting={bible.projecting}
-          history={bible.history}
-          onSearch={bible.search}
-          onProject={onProjectBible}
-          onBackToSong={bible.stopProjecting}
-          onShiftVerse={bible.shiftVerse}
-          onPage={bible.setPage}
+    <div>
+      {/* Indicadores + modo de operação */}
+      <Card className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-3">
+        <StatusBadge
+          tone={
+            connection === "conectada"
+              ? "sucesso"
+              : connection === "reconectando"
+                ? "alerta"
+                : "neutro"
+          }
+          pulsing={connection === "conectada"}
+          label={CONNECTION_LABELS[connection]}
         />
+        <span className="inline-flex items-center gap-2 text-sm font-semibold text-texto-secundario">
+          {audioStatusLabel({
+            mode: settings.pulseMode,
+            micActive: props.micActive,
+            micError: props.micError,
+          })}
+          <span
+            className="h-2 w-20 overflow-hidden rounded-pilula bg-superficie-fundo"
+            role="meter"
+            aria-label="Nível de áudio"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(props.audioLevel * 100)}
+          >
+            <span
+              className="block h-full bg-dourado transition-[width] duration-150"
+              style={{ width: `${Math.round(props.audioLevel * 100)}%` }}
+            />
+          </span>
+        </span>
+        <StatusBadge
+          tone={props.online ? "sucesso" : "alerta"}
+          label={props.online ? "Online" : "Offline"}
+        />
+        <span className="text-sm text-texto-suave">
+          Sync: {props.syncStatus}
+        </span>
+        <span className="ml-auto flex flex-wrap items-center gap-2">
+          <span className="text-sm font-semibold text-texto-suave">Modo:</span>
+          <Button
+            size="sm"
+            variant={!previewMode ? "primary" : "secondary"}
+            aria-pressed={!previewMode}
+            onClick={() =>
+              setSettings((s) => ({ ...s, operatorMode: "direct" }))
+            }
+          >
+            Direto
+          </Button>
+          <Button
+            size="sm"
+            variant={previewMode ? "primary" : "secondary"}
+            aria-pressed={previewMode}
+            onClick={() =>
+              setSettings((s) => ({ ...s, operatorMode: "preview" }))
+            }
+          >
+            Prévia
+          </Button>
+          <Button
+            size="sm"
+            onClick={() =>
+              setSettings((s) => ({ ...s, simpleMode: true }))
+            }
+          >
+            Modo simplificado
+          </Button>
+        </span>
+        <p className="w-full text-sm text-texto-suave">
+          {previewMode
+            ? "Modo prévia: selecionar e avançar mexe só na pré-visualização. O telão muda no “Enviar ao vivo” — emergência, tela preta, logo, ocultar, congelar e pausar continuam imediatos."
+            : "Modo direto: selecionar e avançar vai ao telão na hora (fluxo do voluntário). Voltar da prévia para o direto envia a prévia atual ao telão."}
+        </p>
+      </Card>
+
+      <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[350px_minmax(0,1fr)_minmax(0,1fr)]">
+        {/* 1 + 2 · Biblioteca de conteúdos e plano do culto */}
+        <div className="space-y-6">
+          <Card as="section" aria-label="Biblioteca de conteúdos">
+            <CardTitle className="mb-3">1 · Biblioteca de conteúdos</CardTitle>
+            <Input
+              label="Buscar na biblioteca"
+              labelHidden
+              placeholder="Buscar música ou artista…"
+              value={libraryQuery}
+              onChange={(event) => setLibraryQuery(event.target.value)}
+            />
+            <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
+              {librarySongs.map((song) => (
+                <li key={song.id}>
+                  <button
+                    type="button"
+                    onClick={() => onGoTo(song.id, 0)}
+                    aria-current={song.id === currentSong?.id || undefined}
+                    className={`w-full rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
+                      song.id === currentSong?.id
+                        ? "bg-dourado font-bold text-sobre-dourado"
+                        : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                    }`}
+                  >
+                    <span className="block truncate">{song.title}</span>
+                    <span className="text-xs opacity-75">
+                      {song.phrases.length} frases
+                      {song.artist ? ` · ${song.artist}` : ""}
+                    </span>
+                  </button>
+                </li>
+              ))}
+              {librarySongs.length === 0 && (
+                <li className="px-1 py-2 text-sm text-texto-suave">
+                  Nenhuma música encontrada.
+                </li>
+              )}
+            </ul>
+            <Button size="sm" className="mt-3" onClick={props.onOpenLibrary}>
+              Gerenciar biblioteca
+            </Button>
+            <BiblePanel
+              inputRef={bible.inputRef}
+              passage={bible.passage}
+              page={bible.page}
+              pageCount={bible.pages.length}
+              projecting={bible.projecting}
+              history={bible.history}
+              onSearch={bible.search}
+              onProject={props.onProjectBible}
+              onBackToSong={props.onBackToSong}
+              onShiftVerse={bible.shiftVerse}
+              onPage={bible.setPage}
+              operatorMode={settings.operatorMode}
+              bibleLive={bibleLive}
+            />
+          </Card>
+
+          <Card as="section" aria-label="Plano do culto">
+            <CardTitle className="mb-1">2 · Plano do culto</CardTitle>
+            <p className="mb-3 text-sm text-texto-suave">
+              {hasSetlist
+                ? "Ordem do setlist. Clique para preparar na prévia."
+                : "Sem setlist montado: o plano usa a biblioteca inteira."}
+            </p>
+            <ol className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+              {queue.map((song, index) => {
+                const isPreview = song.id === currentSong?.id && !bible.projecting;
+                const isLive =
+                  !liveState.bible && liveState.songTitle === song.title;
+                return (
+                  <li key={song.id}>
+                    <button
+                      type="button"
+                      onClick={() => onGoTo(song.id, 0)}
+                      aria-current={isPreview || undefined}
+                      className={`flex w-full items-center gap-2 rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
+                        isPreview
+                          ? "bg-dourado font-bold text-sobre-dourado"
+                          : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                      }`}
+                    >
+                      <span className="w-6 shrink-0 text-center font-black">
+                        {index + 1}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate">
+                        {song.title}
+                      </span>
+                      {isLive && (
+                        <Badge tone={isPreview ? "neutro" : "sucesso"}>
+                          ao vivo
+                        </Badge>
+                      )}
+                      {isPreview && !isLive && (
+                        <Badge tone="neutro">prévia</Badge>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
+              {queue.length === 0 && (
+                <li className="text-sm text-texto-suave">
+                  Cadastre uma música na biblioteca.
+                </li>
+              )}
+            </ol>
+            <Button size="sm" className="mt-3" onClick={props.onOpenSetlist}>
+              Editar plano do culto
+            </Button>
+          </Card>
+        </div>
+
+        {/* 3 · Pré-visualização */}
+        <Card as="section" aria-label="Pré-visualização">
+          <CardTitle className="mb-3">3 · Pré-visualização</CardTitle>
+          <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
+            <Stage
+              state={{
+                ...previewState,
+                animationsPaused: commands.animationsPaused,
+              }}
+              pulse={stagePulse}
+              compact
+            />
+            <span className="absolute top-3 left-3 z-10 flex gap-2">
+              <Badge tone="dourado">Prévia</Badge>
+              {pendingPreview && <Badge tone="alerta">Diferente do telão</Badge>}
+              {commands.frozen && <Badge tone="info">Congelado</Badge>}
+            </span>
+          </div>
+          <p className="mt-3 text-sm text-texto-suave">
+            {currentSong
+              ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${themeAt(settings.themeIndex).name}`
+              : "Nenhuma música selecionada."}
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <Button onClick={props.onPrev}>
+              ← Anterior {kbd(settings.shortcuts.prev)}
+            </Button>
+            <Button variant="primary" size="lg" onClick={props.onNext}>
+              Próxima frase → {kbd(settings.shortcuts.next)}
+            </Button>
+            {previewMode && (
+              <Button
+                variant="primary"
+                size="lg"
+                disabled={commands.frozen}
+                onClick={props.onSendLive}
+              >
+                Enviar ao vivo {kbd(settings.shortcuts.sendLive)}
+              </Button>
+            )}
+          </div>
+          {previewMode && commands.frozen && (
+            <p className="mt-2 text-sm font-semibold text-info-texto">
+              Projeção congelada: descongele para enviar a prévia ao vivo.
+            </p>
+          )}
+          {sections.length > 0 && currentSong && (
+            <div className="mt-4">
+              <p className="mb-2 text-sm font-semibold text-texto-suave">
+                Ir direto para a seção
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {sections.map((jump) => (
+                  <Button
+                    key={`${jump.section}-${jump.firstIndex}`}
+                    size="sm"
+                    variant={
+                      safePhraseIndex >= jump.firstIndex &&
+                      safePhraseIndex < jump.firstIndex + jump.count
+                        ? "primary"
+                        : "secondary"
+                    }
+                    onClick={() => onGoTo(currentSong.id, jump.firstIndex)}
+                  >
+                    {jump.section}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+          <ol className="mt-4 max-h-72 space-y-1.5 overflow-y-auto pr-1">
+            {currentSong?.phrases.map((phrase, index) => {
+              const isLivePhrase =
+                !liveState.bible &&
+                liveState.songTitle === currentSong.title &&
+                liveState.phrase === phrase.text &&
+                (liveState.displayMode ?? "content") === "content" &&
+                !liveState.emergency;
+              return (
+                <li key={phrase.id}>
+                  <button
+                    type="button"
+                    onClick={() => onGoTo(currentSong.id, index)}
+                    aria-current={index === safePhraseIndex || undefined}
+                    className={`w-full rounded-campo px-4 py-2.5 text-left transition duration-200 ease-suave ${
+                      index === safePhraseIndex
+                        ? "bg-dourado font-bold text-sobre-dourado shadow-brilho"
+                        : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
+                    }`}
+                  >
+                    {phrase.section && (
+                      <span className="mr-2 text-xs font-bold tracking-wider uppercase opacity-70">
+                        {phrase.section}
+                      </span>
+                    )}
+                    {phrase.text}
+                    {isLivePhrase && (
+                      <span className="ml-2">
+                        <Badge tone={index === safePhraseIndex ? "neutro" : "sucesso"}>
+                          ao vivo
+                        </Badge>
+                      </span>
+                    )}
+                  </button>
+                </li>
+              );
+            })}
+          </ol>
+        </Card>
+
+        {/* 4 · Projeção ao vivo */}
+        <Card
+          as="section"
+          aria-label="Projeção ao vivo"
+          className="lg:col-span-2 xl:col-span-1"
+        >
+          <CardTitle className="mb-3">4 · Projeção ao vivo</CardTitle>
+          <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
+            <Stage state={liveState} pulse={stagePulse} compact />
+            <span className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
+              <Badge tone="sucesso">Ao vivo</Badge>
+              {commands.emergency ? (
+                <Badge tone="perigo">Emergência</Badge>
+              ) : (
+                <Badge tone="neutro">
+                  {DISPLAY_LABELS[commands.displayMode]}
+                </Badge>
+              )}
+              {commands.frozen && <Badge tone="info">Congelado</Badge>}
+              {commands.animationsPaused && (
+                <Badge tone="neutro">Animações pausadas</Badge>
+              )}
+            </span>
+          </div>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button onClick={props.onOpenProjection}>Abrir projeção</Button>
+            <Button onClick={props.onProjectInPage}>
+              Projetar nesta tela
+            </Button>
+          </div>
+          <p className="mt-2 text-sm text-texto-suave">
+            Arraste a janela de projeção para o projetor/TV e clique nela
+            para tela cheia. {CONNECTION_LABELS[connection]}.
+          </p>
+
+          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Button
+              variant={commands.emergency ? "danger" : "secondary"}
+              aria-pressed={commands.emergency}
+              onClick={() => props.onCommand("toggleEmergency")}
+            >
+              Emergência {kbd(settings.shortcuts.emergency)}
+            </Button>
+            <Button
+              variant={commands.displayMode === "black" ? "primary" : "secondary"}
+              aria-pressed={commands.displayMode === "black"}
+              onClick={() => props.onCommand("toggleBlack")}
+            >
+              Tela preta {kbd(settings.shortcuts.black)}
+            </Button>
+            <Button
+              variant={commands.displayMode === "logo" ? "primary" : "secondary"}
+              aria-pressed={commands.displayMode === "logo"}
+              onClick={() => props.onCommand("toggleLogo")}
+            >
+              Logo {kbd(settings.shortcuts.logo)}
+            </Button>
+            <Button
+              variant={commands.displayMode === "hidden" ? "primary" : "secondary"}
+              aria-pressed={commands.displayMode === "hidden"}
+              onClick={() => props.onCommand("toggleHidden")}
+            >
+              Ocultar letras {kbd(settings.shortcuts.hidden)}
+            </Button>
+            <Button
+              variant={commands.frozen ? "primary" : "secondary"}
+              aria-pressed={commands.frozen}
+              onClick={() => props.onCommand("toggleFreeze")}
+            >
+              Congelar {kbd(settings.shortcuts.freeze)}
+            </Button>
+            <Button
+              variant={commands.animationsPaused ? "primary" : "secondary"}
+              aria-pressed={commands.animationsPaused}
+              onClick={() => props.onCommand("togglePauseAnimations")}
+            >
+              Pausar animações {kbd(settings.shortcuts.pauseAnimations)}
+            </Button>
+          </div>
+
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <Select
+              label="Transição"
+              value={settings.transitionType}
+              onChange={(event) =>
+                setSettings((s) => ({
+                  ...s,
+                  transitionType: event.target.value as TransitionType,
+                }))
+              }
+            >
+              <option value="none">Sem transição</option>
+              <option value="fade">Fade</option>
+              <option value="slide">Subir (slide)</option>
+              <option value="zoom">Zoom suave</option>
+            </Select>
+            <label
+              htmlFor="duracao-transicao"
+              className="flex items-center gap-3 font-semibold"
+            >
+              Duração
+              <input
+                id="duracao-transicao"
+                type="range"
+                min={0}
+                max={2000}
+                step={50}
+                value={settings.transitionMs}
+                onChange={(event) =>
+                  setSettings((s) => ({
+                    ...s,
+                    transitionMs: Number(event.target.value),
+                  }))
+                }
+                className="w-36 accent-dourado"
+              />
+              <span className="text-texto-suave">{settings.transitionMs} ms</span>
+            </label>
+          </div>
+
+          <div className="mt-5">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="font-bold text-texto">Histórico exibido</h3>
+              {history.length > 0 && (
+                <Button size="sm" variant="ghost" onClick={props.onClearHistory}>
+                  Limpar
+                </Button>
+              )}
+            </div>
+            {history.length === 0 ? (
+              <p className="mt-2 text-sm text-texto-suave">
+                Nada exibido ainda nesta sessão.
+              </p>
+            ) : (
+              <ol className="mt-2 max-h-48 space-y-1.5 overflow-y-auto pr-1">
+                {history.map((entry) => (
+                  <li
+                    key={entry.id}
+                    className="rounded-campo bg-superficie-fundo px-3 py-2 text-sm"
+                  >
+                    <span className="font-bold text-texto">{entry.label}</span>
+                    {entry.detail && (
+                      <span className="block truncate text-texto-suave">
+                        {entry.detail}
+                      </span>
+                    )}
+                    <span className="text-xs text-texto-suave">
+                      {new Date(entry.at).toLocaleTimeString("pt-BR", {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit",
+                      })}
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </Card>
       </div>
 
-      <Card>
-        <CardTitle>
-          {currentSong ? currentSong.title : "Nenhuma música"}
-        </CardTitle>
-        <p className="mt-1 mb-4 text-sm text-texto-suave">
-          {queue.length > 0
-            ? `Música ${queue.findIndex((s) => s.id === currentSong?.id) + 1} de ${queue.length} no setlist · tema ${themeAt(settings.themeIndex).name}`
-            : "Cadastre uma música na aba Músicas."}
-        </p>
-        <div className="mb-4 flex flex-wrap gap-2">
-          {queue.map((song) => (
-            <Button
-              key={song.id}
-              size="sm"
-              variant={song.id === currentSong?.id ? "primary" : "secondary"}
-              aria-pressed={song.id === currentSong?.id}
-              onClick={() => goTo(song.id, 0)}
-            >
-              {song.title}
-            </Button>
-          ))}
-        </div>
-        <ol className="max-h-[55vh] space-y-1.5 overflow-y-auto pr-1">
-          {currentSong?.phrases.map((phrase, index) => (
-            <li key={phrase.id}>
-              <button
-                type="button"
-                onClick={() => goTo(currentSong.id, index)}
-                aria-current={index === safePhraseIndex || undefined}
-                className={`w-full rounded-campo px-4 py-2.5 text-left transition duration-200 ease-suave ${
-                  index === safePhraseIndex
-                    ? "bg-dourado font-bold text-sobre-dourado shadow-brilho"
-                    : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
-                }`}
-              >
-                {phrase.section && (
-                  <span className="mr-2 text-xs font-bold tracking-wider uppercase opacity-70">
-                    {phrase.section}
-                  </span>
-                )}
-                {phrase.text}
-              </button>
-            </li>
-          ))}
-        </ol>
-      </Card>
-    </section>
+      <OperatorSettings
+        settings={settings}
+        setSettings={setSettings}
+        beatFlash={props.beatFlash}
+        emergency={commands.emergency}
+        micActive={props.micActive}
+        micError={props.micError}
+        audioLevel={props.audioLevel}
+        churchLogo={props.churchLogo}
+        onLogoChange={props.onLogoChange}
+      />
+    </div>
   );
 }

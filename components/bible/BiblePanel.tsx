@@ -28,6 +28,8 @@ export function BiblePanel({
   onBackToSong,
   onShiftVerse,
   onPage,
+  operatorMode = "direct",
+  bibleLive = false,
 }: {
   inputRef: React.RefObject<HTMLInputElement | null>;
   passage: BiblePassage | null;
@@ -40,6 +42,10 @@ export function BiblePanel({
   onBackToSong: () => void;
   onShiftVerse: (delta: number) => Promise<string | null>;
   onPage: (page: number) => void;
+  /** Fase 4: no modo prévia, projetar prepara — quem manda é Enviar ao vivo. */
+  operatorMode?: "direct" | "preview";
+  /** O versículo está de fato no telão agora. */
+  bibleLive?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -103,7 +109,12 @@ export function BiblePanel({
                 tela {page + 1} de {pageCount}
               </span>
             )}
-            {projecting && <Badge tone="sucesso">No telão</Badge>}
+            {projecting &&
+              (bibleLive ? (
+                <Badge tone="sucesso">No telão</Badge>
+              ) : (
+                <Badge tone="alerta">Na prévia</Badge>
+              ))}
           </p>
           <p className="mt-2 leading-relaxed text-texto">
             {passage.verses.map((verse) => (
@@ -120,7 +131,9 @@ export function BiblePanel({
               </Button>
             ) : (
               <Button variant="primary" onClick={onProject}>
-                Projetar versículo
+                {operatorMode === "preview"
+                  ? "Preparar na prévia"
+                  : "Projetar versículo"}
               </Button>
             )}
             <Button
@@ -158,8 +171,11 @@ export function BiblePanel({
           </div>
           {projecting && (
             <p className="mt-3 text-sm text-texto-suave">
-              No telão agora. Espaço/setas navegam as telas e os versículos;
-              “Voltar ao louvor” retoma a música de onde parou.
+              {bibleLive
+                ? "No telão agora."
+                : "Na prévia — use “Enviar ao vivo” para mostrar no telão."}{" "}
+              Espaço/setas navegam as telas e os versículos; “Voltar ao
+              louvor” retoma a música de onde parou.
             </p>
           )}
         </div>

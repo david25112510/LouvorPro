@@ -11,6 +11,7 @@ import {
 } from "./schemas";
 import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
+import { isValidLogoDataUrl } from "./operator";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
 import type { Settings, Song } from "./types";
@@ -38,6 +39,9 @@ export const STORAGE_KEYS = {
   seeded: "louvorpro.seeded.v1",
   updatedAt: "louvorpro.updated-at.v1",
   queue: "louvorpro.offline-queue.v1",
+  // Logo da igreja (Fase 4): só neste navegador — não vai para a nuvem
+  // nem para o backup (é imagem grande e específica deste computador).
+  churchLogo: "louvorpro.church-logo.v1",
 } as const;
 
 const KEYS = STORAGE_KEYS;
@@ -396,4 +400,21 @@ export function subscribeLocalState(
       settings: message.settings,
     });
   });
+}
+
+// ---- Logo da igreja (Fase 4, só local) ----
+
+/** Logo guardado neste navegador, validado; inválido/ausente = null. */
+export function loadChurchLogo(): string | null {
+  const value = readJson(KEYS.churchLogo);
+  return isValidLogoDataUrl(value) ? value : null;
+}
+
+export function saveChurchLogo(dataUrl: string): boolean {
+  if (!isValidLogoDataUrl(dataUrl)) return false;
+  return writeLocal(KEYS.churchLogo, dataUrl);
+}
+
+export function removeChurchLogo(): boolean {
+  return removeLocal(KEYS.churchLogo);
 }

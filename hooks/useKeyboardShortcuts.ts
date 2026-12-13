@@ -1,43 +1,37 @@
 "use client";
 
 import { useEffect } from "react";
+import { resolveShortcutAction } from "@/lib/operator";
+import type { ShortcutAction, ShortcutMap } from "@/lib/types";
 
 export interface KeyboardShortcuts {
-  /** Operador ou projeção nesta tela: espaço/setas/tema/emergência valem. */
+  /** Atalhos personalizados do operador (ação → tecla). */
+  shortcuts: ShortcutMap;
+  /** Operador ou projeção nesta tela: navegação/comandos valem. */
   navigationEnabled: boolean;
-  /** B/Ctrl+K (busca na Bíblia) vale fora da projeção nesta tela. */
+  /** Busca na Bíblia (tecla configurada e Ctrl+K) vale fora da projeção. */
   bibleSearchEnabled: boolean;
-  onNext: () => void;
-  onPrev: () => void;
-  onCycleTheme: () => void;
-  onToggleEmergency: () => void;
-  onBibleSearch: () => void;
+  onAction: (action: ShortcutAction) => void;
 }
 
 /**
- * Atalhos do operador, com as proteções da Fase 1 da evolução:
- * segurar a tecla (repeat) ou usar Ctrl/Alt/Meta não dispara nada
- * (exceto Ctrl+K), digitar em campo não avança a letra e espaço com
- * botão focado clica o botão em vez de avançar.
+ * Atalhos do operador (personalizáveis na Fase 4), com as proteções da
+ * Fase 1 da evolução preservadas: segurar a tecla (repeat) ou usar
+ * Ctrl/Alt/Meta não dispara nada (exceto o Ctrl+K fixo da Bíblia),
+ * digitar em campo não avança a letra e espaço/Enter com botão focado
+ * clica o botão em vez de disparar o atalho — nenhum avanço involuntário.
  */
 export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts): void {
-  const {
-    navigationEnabled,
-    bibleSearchEnabled,
-    onNext,
-    onPrev,
-    onCycleTheme,
-    onToggleEmergency,
-    onBibleSearch,
-  } = shortcuts;
+  const { shortcuts: map, navigationEnabled, bibleSearchEnabled, onAction } =
+    shortcuts;
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      // Ctrl+K (busca na Bíblia) é o único atalho com modificador.
+      // Ctrl+K (busca na Bíblia) é o único atalho com modificador, fixo.
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
-        if (event.repeat) return;
+        if (event.repeat || !bibleSearchEnabled) return;
         event.preventDefault();
-        onBibleSearch();
+        onAction("bibleSearch");
         return;
       }
       // Segurar a tecla ou usar Ctrl/Alt/Meta não dispara atalho nenhum.
@@ -54,40 +48,40 @@ export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts): void {
       ) {
         return;
       }
-      // B (busca na Bíblia) funciona de qualquer aba do operador.
-      if (event.key.toLowerCase() === "b" && bibleSearchEnabled) {
-        onBibleSearch();
+      const action = resolveShortcutAction(map, event.code);
+      if (!action) return;
+      // Busca na Bíblia funciona de qualquer aba do operador; o resto só
+      // no Operador ou na projeção nesta tela — espaço na aba Músicas
+      // não mexe na letra.
+      if (action === "bibleSearch") {
+        if (!bibleSearchEnabled) return;
+      } else if (!navigationEnabled) {
         return;
       }
-      // Avançar/voltar/tema/emergência só no Operador ou na projeção
-      // nesta tela — espaço na aba Músicas não mexe na letra.
-      if (!navigationEnabled) return;
-      // Espaço com botão focado clicaria o botão E avançaria: o clique
-      // do botão vence, o atalho não dispara.
+      // Espaço/Enter com botão focado clicaria o botão E dispararia o
+      // atalho: o clique do botão vence, o atalho não dispara.
       const buttonFocused =
         target?.tagName === "BUTTON" || target?.closest?.("button") != null;
-      if (event.code === "Space" && buttonFocused) return;
-      if (event.code === "Space" || event.code === "ArrowRight") {
-        event.preventDefault();
-        onNext();
-      } else if (event.code === "ArrowLeft") {
-        event.preventDefault();
-        onPrev();
-      } else if (event.key.toLowerCase() === "t") {
-        onCycleTheme();
-      } else if (event.key.toLowerCase() === "e") {
-        onToggleEmergency();
+      if (
+        (event.code === "Space" || event.code === "Enter") &&
+        buttonFocused
+      ) {
+        return;
       }
+      // Teclas que rolam a página ou têm ação do navegador não vazam.
+      if (
+        event.code === "Space" ||
+        event.code.startsWith("Arrow") ||
+        event.code.startsWith("Page") ||
+        event.code === "Home" ||
+        event.code === "End" ||
+        /^F([1-9]|1[0-2])$/.test(event.code)
+      ) {
+        event.preventDefault();
+      }
+      onAction(action);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [
-    bibleSearchEnabled,
-    navigationEnabled,
-    onBibleSearch,
-    onCycleTheme,
-    onNext,
-    onPrev,
-    onToggleEmergency,
-  ]);
+  }, [bibleSearchEnabled, map, navigationEnabled, onAction]);
 }

@@ -1,4 +1,11 @@
 import { z } from "zod";
+import {
+  DEFAULT_SHORTCUTS,
+  DEFAULT_TRANSITION,
+  isValidLogoDataUrl,
+  normalizeShortcuts,
+  normalizeTransition,
+} from "./operator";
 import type {
   BibleProjection,
   Phrase,
@@ -23,6 +30,12 @@ export const DEFAULT_SETTINGS: Settings = {
   bpm: 96,
   sensitivity: 1,
   pulseMode: "off",
+  // Fase 4: direto preserva o fluxo do voluntário das Fases 0–3.
+  operatorMode: "direct",
+  simpleMode: false,
+  transitionType: DEFAULT_TRANSITION.type,
+  transitionMs: DEFAULT_TRANSITION.durationMs,
+  shortcuts: { ...DEFAULT_SHORTCUTS },
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -31,6 +44,7 @@ export const SETTINGS_LIMITS = {
   wordMs: { min: 80, max: 3000 },
   bpm: { min: 30, max: 240 },
   sensitivity: { min: 0.1, max: 5 },
+  transitionMs: { min: 0, max: 2000 },
 } as const;
 
 const optionalText = (max: number) =>
@@ -76,6 +90,23 @@ export const settingsSchema = z.object({
     .min(SETTINGS_LIMITS.sensitivity.min)
     .max(SETTINGS_LIMITS.sensitivity.max),
   pulseMode: z.enum(["off", "demo", "mic"]),
+  // Fase 4 — com padrão para backup/nuvem antigos (sem os campos)
+  // continuarem válidos; o cliente atual sempre envia todos.
+  operatorMode: z.enum(["direct", "preview"]).default("direct"),
+  simpleMode: z.boolean().default(false),
+  transitionType: z
+    .enum(["none", "fade", "slide", "zoom"])
+    .default(DEFAULT_TRANSITION.type),
+  transitionMs: z
+    .number()
+    .int()
+    .min(SETTINGS_LIMITS.transitionMs.min)
+    .max(SETTINGS_LIMITS.transitionMs.max)
+    .default(DEFAULT_TRANSITION.durationMs),
+  shortcuts: z
+    .record(z.string().max(40), z.string().max(24))
+    .transform((value) => normalizeShortcuts(value))
+    .default({ ...DEFAULT_SHORTCUTS }),
 });
 
 export const snapshotSchema = z.object({
@@ -106,7 +137,23 @@ export const bibleProjectionSchema = z.object({
   pageIndex: z.number().int().min(0).max(1000),
 });
 
+export const transitionSchema = z.object({
+  type: z.enum(["none", "fade", "slide", "zoom"]),
+  durationMs: z
+    .number()
+    .int()
+    .min(SETTINGS_LIMITS.transitionMs.min)
+    .max(SETTINGS_LIMITS.transitionMs.max),
+});
+
+/**
+ * Estado da projeção v2 (Fase 4), retrocompatível: campos novos são
+ * opcionais na entrada e ganham padrão seguro na leitura, então um
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v2
+ * lido por código antigo só tem campos a mais, ignorados.
+ */
 export const projectionStateSchema = z.object({
+  version: z.union([z.literal(1), z.literal(2)]).optional(),
   phrase: z.string().max(2000),
   nextPhrase: z.string().max(2000),
   songTitle: z.string().max(500),
@@ -119,6 +166,14 @@ export const projectionStateSchema = z.object({
   seq: z.number().int().min(0).optional(),
   session: z.string().min(1).max(120).optional(),
   bible: bibleProjectionSchema.optional(),
+  displayMode: z.enum(["content", "black", "logo", "hidden"]).optional(),
+  frozen: z.boolean().optional(),
+  animationsPaused: z.boolean().optional(),
+  transition: transitionSchema.optional(),
+  churchLogoDataUrl: z
+    .string()
+    .refine(isValidLogoDataUrl, "Logo da igreja inválido.")
+    .optional(),
 });
 
 export const projectionMessageSchema = z.discriminatedUnion("type", [
@@ -130,6 +185,19 @@ export const projectionMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("request-state"),
     requestId: z.string().max(120).optional(),
+  }),
+  // Handshake/heartbeat da Fase 4: a projeção confirma presença.
+  z.object({
+    type: z.literal("ack"),
+    seq: z.number().int().min(0).optional(),
+    session: z.string().min(1).max(120).optional(),
+    at: z.number().finite().min(0),
+  }),
+  z.object({
+    type: z.literal("heartbeat"),
+    seq: z.number().int().min(0).optional(),
+    session: z.string().min(1).max(120).optional(),
+    at: z.number().finite().min(0),
   }),
 ]);
 
@@ -212,6 +280,27 @@ export function clampSettings(
       raw.pulseMode === "demo" || raw.pulseMode === "mic" || raw.pulseMode === "off"
         ? raw.pulseMode
         : defaults.pulseMode,
+    operatorMode:
+      raw.operatorMode === "preview" || raw.operatorMode === "direct"
+        ? raw.operatorMode
+        : defaults.operatorMode,
+    simpleMode:
+      typeof raw.simpleMode === "boolean" ? raw.simpleMode : defaults.simpleMode,
+    transitionType:
+      raw.transitionType === "none" ||
+      raw.transitionType === "fade" ||
+      raw.transitionType === "slide" ||
+      raw.transitionType === "zoom"
+        ? raw.transitionType
+        : defaults.transitionType,
+    transitionMs: clampNumber(
+      raw.transitionMs,
+      defaults.transitionMs,
+      SETTINGS_LIMITS.transitionMs.min,
+      SETTINGS_LIMITS.transitionMs.max,
+      true,
+    ),
+    shortcuts: normalizeShortcuts(raw.shortcuts),
   };
 }
 
@@ -293,7 +382,17 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
 export function parseProjectionState(value: unknown): ProjectionState | null {
   const parsed = projectionStateSchema.safeParse(value);
   if (!parsed.success) return null;
-  const state = parsed.data as ProjectionState;
+  const raw = parsed.data as ProjectionState;
+  // Retrocompatível: estado v1 (sem os campos da Fase 4) ganha os
+  // padrões seguros — conteúdo normal, sem congelar/pausar.
+  const state: ProjectionState = {
+    ...raw,
+    version: 2,
+    displayMode: raw.displayMode ?? "content",
+    frozen: raw.frozen ?? false,
+    animationsPaused: raw.animationsPaused ?? false,
+    transition: normalizeTransition(raw.transition),
+  };
   if (state.bible) {
     const bible: BibleProjection = {
       ...state.bible,

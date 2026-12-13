@@ -141,7 +141,7 @@ SaaS (22).
   5,87:1), foco visível global, 42 testes/lint/typecheck/build verdes.
   Homologação visual em equipamento real segue pendente do piloto.
 
-### Fase 4 — Painel profissional do operador · planejada
+### Fase 4 — Painel profissional do operador · implementada, aguardando merge
 
 - **Objetivo:** o operador conduz o culto inteiro sem sair da tela principal
   e sem medo de errar.
@@ -151,6 +151,20 @@ SaaS (22).
 - **Critérios de aceite:** voluntário sem treinamento opera um culto simulado
   de 2h só com os atalhos indicados na tela; emergência em uma tecla a partir
   de qualquer estado; indicador confiável de projeção conectada/desconectada.
+- **Estado:** implementada em 2026-12-12, aguardando merge. Quatro áreas
+  (biblioteca de conteúdos, plano do culto, pré-visualização, projeção ao
+  vivo), prévia separada com "Enviar ao vivo" e modo direto como padrão
+  (fluxo do voluntário preservado), comandos imediatos (emergência, tela
+  preta, logo da igreja local até 1,5 MB, ocultar, congelar, pausar
+  animações, transições), seleção direta de seções, histórico exibido,
+  indicadores de conexão (ack/heartbeat)/áudio com nível/online/sync,
+  atalhos personalizáveis com validação de conflito e modo simplificado
+  do voluntário. `ProjectionState` v2 retrocompatível; guia em
+  `docs/USER_GUIDE.md`, decisão D13. 67 testes/lint/typecheck/build
+  verdes. Fora desta entrega, declarados: relógio/cronômetro, correção
+  rápida de frase e modo ensaio do escopo original ficam para fase
+  própria se o piloto pedir; culto simulado de 2h e homologação em
+  equipamento real seguem pendentes do piloto.
 
 ### Fase 5 — Biblioteca de louvores · planejada
 

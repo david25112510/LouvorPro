@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { LogoSymbol } from "@/components/brand/Logo";
+import { normalizeTransition } from "@/lib/operator";
 import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
 import { themeAt, type Theme } from "@/lib/themes";
 import type { ProjectionState } from "@/lib/types";
@@ -22,19 +24,29 @@ interface StageProps {
  */
 export function Stage({ state, pulse, compact = false }: StageProps) {
   const theme = themeAt(state.themeIndex);
+  // Fase 4: comandos de exibição. Emergência manda em tudo; depois
+  // preta/logo/ocultar; pausar congela animações sem calar o conteúdo.
+  const displayMode = state.displayMode ?? "content";
+  const paused = state.animationsPaused === true;
+  const frozen = state.frozen === true;
+  const calm =
+    state.emergency || displayMode === "hidden" || displayMode === "logo";
+  const transition = normalizeTransition(state.transition);
   const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const pulseValue = useRef(0);
   const emergencyRef = useRef(state.emergency);
+  const calmRef = useRef(calm || paused || frozen);
   useEffect(() => {
     emergencyRef.current = state.emergency;
-    // Emergência é tela calma de verdade: zera o pulso na hora.
-    if (state.emergency) pulseValue.current = 0;
-  }, [state.emergency]);
+    calmRef.current = calm || paused || frozen;
+    // Emergência/comando calmo/pausado/congelado: zera o pulso na hora.
+    if (calm || paused || frozen) pulseValue.current = 0;
+  }, [state.emergency, calm, paused, frozen]);
 
   // Ataque instantâneo: o pulso novo assume na hora (nunca em emergência).
   useEffect(() => {
-    if (emergencyRef.current) {
+    if (calmRef.current) {
       pulseValue.current = 0;
       return;
     }
@@ -47,9 +59,9 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
   useEffect(() => {
     let frame = 0;
     const animate = () => {
-      if (emergencyRef.current) pulseValue.current = 0;
+      if (calmRef.current) pulseValue.current = 0;
       pulseValue.current *= 0.9;
-      const value = emergencyRef.current ? 0 : pulseValue.current;
+      const value = calmRef.current ? 0 : pulseValue.current;
       if (rootRef.current) {
         rootRef.current.style.setProperty("--pulse", value.toFixed(3));
       }
@@ -73,14 +85,17 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
     revealed: 1,
     done: false,
   });
-  const revealed = clampRevealed(
-    anim.key === state.phraseKey ? anim.revealed : 1,
-    words.length,
-  );
-  const animDone = anim.key === state.phraseKey && anim.done;
+  const revealed = paused
+    ? words.length
+    : clampRevealed(
+        anim.key === state.phraseKey ? anim.revealed : 1,
+        words.length,
+      );
+  const animDone = paused || (anim.key === state.phraseKey && anim.done);
 
   useEffect(() => {
-    if (words.length <= 1) return;
+    // Congelado para a animação onde está; pausado mostra a frase inteira.
+    if (paused || frozen || words.length <= 1) return;
     let index = 1;
     const timer = window.setInterval(() => {
       index += 1;
@@ -94,7 +109,7 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
     return () => window.clearInterval(timer);
     // Reinicia a animação a cada frase nova.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phraseKey, state.wordMs, state.emergency]);
+  }, [state.phraseKey, state.wordMs, state.emergency, paused, frozen]);
 
   // Frase longa reduz a fonte para não estourar o telão; frase normal
   // mantém exatamente o tamanho aprovado.
@@ -115,19 +130,40 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
         "text-[clamp(20px,3.2vw,40px)] leading-[1.22] font-black tracking-wide uppercase",
       ][tier];
 
+  // Tela preta é preta de verdade: sem fundo, sem letra, sem pulso.
+  // (Emergência continua mandando: ela é a tela calma com 🙏.)
+  if (displayMode === "black" && !state.emergency) {
+    return (
+      <div
+        className="stage-font relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-white"
+        role="img"
+        aria-label="Tela preta"
+      />
+    );
+  }
+
+  const transitionClass =
+    paused || transition.type === "none"
+      ? ""
+      : `stage-transition-${transition.type}`;
+  const transitionStyle =
+    paused || transition.type === "none"
+      ? undefined
+      : { animationDuration: `${transition.durationMs}ms` };
+
   return (
     <div
       ref={rootRef}
       className={`stage-font relative flex h-full w-full items-center justify-center overflow-hidden bg-black text-white ${
-        state.emergency ? "stage-emergency" : ""
-      }`}
+        calm ? "stage-emergency" : ""
+      } ${paused || frozen ? "stage-paused" : ""}`}
     >
       <div
         ref={bgRef}
         className="absolute -inset-[10%] will-change-transform"
         style={{
           background: theme.background,
-          filter: state.emergency ? "brightness(.45) saturate(.6)" : undefined,
+          filter: calm ? "brightness(.45) saturate(.6)" : undefined,
         }}
       />
       {/* Névoa luminosa derivando (duas camadas) */}
@@ -183,7 +219,7 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
         }}
       />
       {/* Poeira luminosa subindo */}
-      {!state.emergency && (
+      {!calm && !paused && !frozen && (
         <Particles theme={theme} pulseValue={pulseValue} compact={compact} />
       )}
       {/* Grão cinematográfico */}
@@ -207,10 +243,57 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
           <div className={compact ? "text-4xl" : "text-7xl"} aria-label="Tela de emergência">
             🙏
           </div>
+        ) : displayMode === "logo" ? (
+          <div
+            key="logo-igreja"
+            className={transitionClass}
+            style={transitionStyle}
+            role="img"
+            aria-label="Logo da igreja"
+          >
+            {state.churchLogoDataUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- data URL local do operador, sem otimização do Next
+              <img
+                src={state.churchLogoDataUrl}
+                alt=""
+                className={
+                  compact
+                    ? "max-h-28 max-w-[70%] object-contain"
+                    : "max-h-[62vh] max-w-[72vw] object-contain"
+                }
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-3">
+                <LogoSymbol
+                  variant="mono-branca"
+                  className={compact ? "h-14 w-14" : "h-36 w-36"}
+                />
+                <span
+                  className={`font-black tracking-wide ${
+                    compact ? "text-xl" : "text-6xl"
+                  }`}
+                >
+                  Louvor<span style={{ color: theme.highlight }}>Pro</span>
+                </span>
+              </div>
+            )}
+          </div>
+        ) : displayMode === "hidden" ? (
+          <span className="sr-only">Letras ocultas</span>
         ) : state.bible ? (
-          <BibleStage bible={state.bible} compact={compact} highlight={theme.highlight} />
+          <div
+            key={`biblia-${state.bible.label}-${state.bible.pageIndex}`}
+            className={transitionClass}
+            style={transitionStyle}
+          >
+            <BibleStage bible={state.bible} compact={compact} highlight={theme.highlight} />
+          </div>
         ) : (
-          <div key={state.phraseKey} className="stage-phrase-in">
+          <div
+            key={state.phraseKey}
+            className={transitionClass}
+            style={transitionStyle}
+          >
             <p
               className={`${phraseClass} [overflow-wrap:anywhere]`}
               style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)", perspective: "600px" }}

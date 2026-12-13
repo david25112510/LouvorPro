@@ -22,6 +22,9 @@ interface UseBeatOptions {
 export function useBeat({ mode, bpm, sensitivity, onPulse }: UseBeatOptions) {
   const [micError, setMicError] = useState<string | null>(null);
   const [micReady, setMicReady] = useState(false);
+  // Nível de áudio 0–1 para o indicador do operador (Fase 4), atualizado
+  // com throttle para não re-renderizar a cada frame.
+  const [audioLevel, setAudioLevel] = useState(0);
   const micActive = mode === "mic" && micReady;
   const pulseRef = useRef(onPulse);
   const sensitivityRef = useRef(sensitivity);
@@ -34,13 +37,22 @@ export function useBeat({ mode, bpm, sensitivity, onPulse }: UseBeatOptions) {
   useEffect(() => {
     if (mode !== "demo") return;
     let beat = 0;
+    let decay = 0;
     const tick = () => {
-      pulseRef.current(beat % 4 === 0 ? 1 : 0.55);
+      const strength = beat % 4 === 0 ? 1 : 0.55;
+      pulseRef.current(strength);
+      setAudioLevel(strength);
+      window.clearTimeout(decay);
+      decay = window.setTimeout(() => setAudioLevel(0.12), 160);
       beat += 1;
     };
     tick();
     const timer = window.setInterval(tick, 60000 / Math.max(30, bpm));
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      window.clearTimeout(decay);
+      setAudioLevel(0);
+    };
   }, [mode, bpm]);
 
   // Microfone
@@ -72,6 +84,7 @@ export function useBeat({ mode, bpm, sensitivity, onPulse }: UseBeatOptions) {
         const data = new Uint8Array(analyser.frequencyBinCount);
         let baseline = 0;
         let lastHit = 0;
+        let lastLevelAt = 0;
         setMicError(null);
         setMicReady(true);
 
@@ -86,6 +99,10 @@ export function useBeat({ mode, bpm, sensitivity, onPulse }: UseBeatOptions) {
           const energy = sum / Math.max(1, to - from + 1) / 255;
           baseline = baseline * 0.96 + energy * 0.04;
           const now = performance.now();
+          if (now - lastLevelAt > 120) {
+            lastLevelAt = now;
+            setAudioLevel(Math.min(1, energy * 1.6));
+          }
           const threshold = (baseline * 1.45 + 0.06) / Math.max(0.2, sensitivityRef.current);
           if (energy > threshold && now - lastHit > 180) {
             pulseRef.current(Math.min(1, energy * 1.6));
@@ -111,10 +128,11 @@ export function useBeat({ mode, bpm, sensitivity, onPulse }: UseBeatOptions) {
       stream?.getTracks().forEach((track) => track.stop());
       void context?.close().catch(() => undefined);
       setMicReady(false);
+      setAudioLevel(0);
     };
   }, [mode]);
 
   const clearMicError = useCallback(() => setMicError(null), []);
 
-  return { micError, micActive, clearMicError };
+  return { micError, micActive, clearMicError, audioLevel };
 }

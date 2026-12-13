@@ -169,3 +169,31 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   mesma língua sem reinventar botão/campo/cartão; contraste AA e foco
   visível viram propriedade do sistema, não de cada tela. Em troca,
   mudar token exige tocar os dois espelhos (TS + CSS) no mesmo PR.
+
+## D13 — Prévia separada do ao vivo, direto como padrão
+
+- **Data:** 2026-12-12 (Fase 4 da evolução).
+- **Contexto:** até aqui selecionar/avançar ia direto ao telão — simples
+  para o voluntário, mas o operador experiente não podia preparar a
+  próxima música/versículo sem a igreja ver a preparação. Ao mesmo tempo,
+  o fluxo do voluntário (espaço avança e vai ao vivo) é o que o piloto
+  vai validar e não pode quebrar.
+- **Decisão:** dois modos coexistindo e salvos em `Settings.operatorMode`:
+  **direto** (padrão, comportamento das Fases 0–3) e **prévia** (seleção
+  só muda a pré-visualização; o telão muda no "Enviar ao vivo" explícito,
+  botão ou Enter). O telão mostra um snapshot ao vivo separado, resolvido
+  pela lógica pura `resolveLiveState` (`lib/operator.ts`). Emergência,
+  tela preta, logo, ocultar, congelar e pausar animações são comandos
+  imediatos nos dois modos; congelado bloqueia troca de conteúdo até
+  descongelar. Modo simplificado do voluntário e projeção nesta tela
+  operam sempre em direto. O `ProjectionState` vira versão 2 com campos
+  opcionais e padrões seguros na leitura (v1 continua válido), a projeção
+  confirma presença com ack/heartbeat para o indicador de conexão, e o
+  logo da igreja (até 1,5 MB) fica só no navegador do operador, fora de
+  nuvem/backup.
+- **Consequência:** preparar sem medo e conduzir sem fricção na mesma
+  tela; em troca, o operador precisa saber em que modo está — daí os
+  selos Prévia/Ao vivo/Diferente do telão e o guia `docs/USER_GUIDE.md`.
+  Atalhos personalizáveis (com validação de conflito e padrões atuais
+  preservados) entram junto porque o painel profissional é operado pelo
+  teclado.

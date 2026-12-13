@@ -21,6 +21,12 @@ import type { ProjectionMessage, ProjectionState } from "./types";
  * o operador responde — assim ela se reconecta sozinha se perder algo.
  * Estados carregam `seq` + `session` para ignorar mensagens antigas
  * fora de ordem.
+ *
+ * Fase 4: a projeção confirma cada estado aplicado (`ack`) e avisa que
+ * está viva a cada poucos segundos (`heartbeat`); o operador deriva o
+ * indicador conectada/aguardando/reconectando da idade do último aviso
+ * (lib/operator.ts). Ack/heartbeat só viajam pelo canal — não são
+ * gravados no armazenamento.
  */
 
 const CHANNEL_NAME = "louvorpro-projecao";
@@ -44,6 +50,26 @@ export function publishProjection(message: ProjectionMessage): void {
 /** Janela de projeção pede o estado atual ao operador. */
 export function requestProjectionState(requestId?: string): void {
   publishProjection({ type: "request-state", requestId });
+}
+
+/** Projeção confirma ao operador que aplicou um estado (handshake). */
+export function publishProjectionAck(state: ProjectionState): void {
+  publishProjection({
+    type: "ack",
+    seq: state.seq,
+    session: state.session,
+    at: Date.now(),
+  });
+}
+
+/** Projeção avisa que continua viva (heartbeat do indicador). */
+export function publishProjectionHeartbeat(state: ProjectionState): void {
+  publishProjection({
+    type: "heartbeat",
+    seq: state.seq,
+    session: state.session,
+    at: Date.now(),
+  });
 }
 
 export function readProjectionState(): ProjectionState | null {

@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fase 1 da
-evolução mergeados; Fase 2 da evolução — refatoração — implementada em
-2026-12-12, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–3
+da evolução mergeadas; Fase 4 da evolução — painel profissional do
+operador — implementada em 2026-12-12, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -67,8 +67,11 @@ app/
   globals.css           Estilos globais e animações
   api/                  auth, state, songs, setlist, settings (rotas finas)
 components/
-  LouvorApp.tsx         Raiz de composição (~410 linhas): orquestra hooks e abas
-  operator/OperatorPanel.tsx  Prévia, controles, tema/ritmo, pulso, frases
+  LouvorApp.tsx         Raiz de composição: orquestra hooks, abas e prévia×ao vivo
+  operator/OperatorPanel.tsx  Quatro áreas: biblioteca, plano, prévia, ao vivo
+  operator/OperatorSettings.tsx  Tema/ritmo, pulso+nível, logo da igreja, atalhos
+  operator/ShortcutEditor.tsx    Atalhos personalizáveis com validação
+  operator/SimpleMode.tsx        Modo simplificado do voluntário
   library/Library.tsx   Biblioteca + editor de frases
   library/BackupPanel.tsx     Exportar/importar backup JSON
   setlist/SetlistEditor.tsx   Ordem do culto
@@ -80,12 +83,14 @@ components/
 hooks/
   useAppState.ts        Músicas/setlist/preferências: local, abas, nuvem, fila
   useBible.ts           Trecho, página, projeção e histórico da Bíblia
-  useProjectionPublisher.ts   Estado seq/sessão, reconexão, pulsos
+  useProjectionPublisher.ts   Estado seq/sessão, reconexão, pulsos, conexão ack/heartbeat
+  useLiveProjection.ts        Snapshot ao vivo, comandos, histórico (Fase 4)
   useKeyboardShortcuts.ts     Atalhos com proteções anti-avanço involuntário
   useAutoHideControls.ts      Controles da projeção que esmaecem
   useBeat.ts            Batida demo e detecção do bumbo pelo microfone
 lib/
   types.ts              Tipos do domínio (Song, Phrase, Settings, ProjectionState…)
+  operator.ts           Prévia×ao vivo, comandos, histórico, atalhos, logo (puro, testado)
   lyrics.ts             Quebra da letra em frases/seções (puro, testado)
   bible.ts              Livros, parser de referência, paginação (puro, testado)
   sync.ts               Conflito/fila offline/isolamento (puro, testado)
@@ -110,7 +115,7 @@ public/
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync, regressao-fase1 (42 testes)
+tests/                  lyrics, bible, sync, regressao-fase1, operator (67 testes)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -118,10 +123,17 @@ docs/                   Plano do MVP e documentação da evolução
 
 ### Operador → projeção
 
-O operador monta um `ProjectionState` (frase, próxima frase, título, seção,
-tema, velocidade da animação, emergência, `phraseKey` que reinicia a animação
-e, quando é versículo, o bloco `bible`) e publica com `publishProjection`
-(`lib/projection.ts`):
+O operador monta a **prévia** (seleção atual) e o telão mostra um
+**snapshot ao vivo** separado; `resolveLiveState` (`lib/operator.ts`)
+decide a resolução: modo direto (padrão) copia a prévia na hora, modo
+prévia só copia no "Enviar ao vivo", congelado bloqueia conteúdo nos dois
+e emergência/preta/logo/ocultar/pausar são comandos imediatos. O snapshot
+é um `ProjectionState` **versão 2** (frase, próxima frase, título, seção,
+tema, velocidade, emergência, `phraseKey`, bloco `bible` opcional e os
+campos da Fase 4: `displayMode`, `frozen`, `animationsPaused`,
+`transition`, `churchLogoDataUrl` só no modo logo), validado por schema
+com padrões seguros — estado v1 antigo continua aceito. A publicação é
+`publishProjection` (`lib/projection.ts`):
 
 1. Grava o estado em `localStorage` (`louvorpro.projection-state.v1`) — a
    janela de projeção lê o último estado ao abrir, mesmo abrindo depois.
@@ -130,10 +142,13 @@ e, quando é versículo, o bloco `bible`) e publica com `publishProjection`
 3. A projeção assina o canal e também o evento `storage` (reserva para
    navegador sem BroadcastChannel) e renderiza o `Stage`.
 
-Limites atuais, conhecidos: não há confirmação de entrega nem heartbeat — o
-operador não sabe se a janela de projeção está viva; o estado não tem versão
-nem validação ao ser lido (é um cast direto do JSON); cada publicação cria e
-fecha um canal novo. A Fase 7 (motor de projeção) trata disso.
+Fase 4: a projeção confirma cada estado aplicado (`ack`) e avisa que está
+viva a cada 2 s (`heartbeat`, só pelo canal, sem gravar); o operador deriva
+o indicador conectada/aguardando/reconectando da idade do último aviso
+(`projectionConnectionStatus`, limiar de 6 s) e só aceita avisos da própria
+sessão. Limites conhecidos: cada publicação ainda cria e fecha um canal
+novo e a projeção continua sendo uma saída só — o motor de projeção com
+saídas independentes é a Fase 7.
 
 ### Persistência local e sincronização com a nuvem
 
@@ -180,6 +195,20 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
+## Painel profissional do operador (Fase 4, aguardando merge)
+
+Quatro áreas no operador (biblioteca de conteúdos com Bíblia, plano do
+culto, pré-visualização, projeção ao vivo) + barra de indicadores
+(conexão da projeção via ack/heartbeat, áudio com nível throttled do
+`useBeat`, online/offline e sync existentes). Preferências novas em
+`Settings` (`operatorMode`, `simpleMode`, `transitionType/Ms`,
+`shortcuts`) com clamp/schema retrocompatível e colunas próprias no
+PostgreSQL (migration `20261213000000_fase4_painel_operador`); o logo da
+igreja (png/jpeg/webp/svg até 1,5 MB, data URL) fica só no navegador do
+operador (`louvorpro.church-logo.v1`), fora de nuvem e backup. Modo
+simplificado e projeção nesta tela operam sempre em direto. Guia de uso
+em `docs/USER_GUIDE.md`; decisão registrada em `docs/DECISIONS.md` (D13).
+
 ## Refatoração da Fase 2 (feita, aguardando merge)
 
 Entregue sem mudança de comportamento (42 testes, lint, typecheck e build
@@ -191,6 +220,6 @@ ficaram atrás de adaptadores em `lib/platform/`, que é a costura para o
 desktop (Tauri, Fase 20) trocar a implementação sem tocar em domínio nem
 telas. Decisão registrada em `docs/DECISIONS.md` (D11).
 
-Próximas fronteiras naturais, nas fases próprias: contrato de projeção
-versionado com heartbeat (Fase 7), persistência estruturada offline
+Próximas fronteiras naturais, nas fases próprias: motor de projeção com
+saídas independentes (Fase 7), persistência estruturada offline
 (Fase 14) e servidor em camadas com permissões (Fases 15–17).

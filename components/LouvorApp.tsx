@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * Raiz de composição do LouvorPro (Fase 2 da evolução — refatoração).
+ * Raiz de composição do LouvorPro.
  *
  * Aqui só mora a orquestração: estado do culto (hooks/useAppState),
  * Bíblia (hooks/useBible), publicação para a projeção
@@ -9,7 +9,15 @@
  * e a troca de abas. A apresentação vive em components/operator,
  * components/library, components/setlist, components/bible e
  * components/Stage; as regras em lib/; os adaptadores de navegador em
- * lib/platform. Comportamento idêntico ao pré-refatoração.
+ * lib/platform.
+ *
+ * Fase 4 (painel profissional): a seleção do operador é a PRÉVIA; o
+ * telão mostra um snapshot AO VIVO separado (lib/operator.ts decide a
+ * resolução). No modo direto (padrão, fluxo do voluntário) a prévia
+ * vira ao vivo na hora; no modo prévia, só no "Enviar ao vivo".
+ * Emergência/preta/logo/ocultar/congelar/pausar são comandos imediatos
+ * nos dois modos; congelado bloqueia troca de conteúdo até descongelar.
+ * Modo simplificado e projeção nesta tela operam sempre em direto.
  */
 
 import Link from "next/link";
@@ -19,6 +27,7 @@ import { Stage } from "./Stage";
 import { BackupPanel } from "@/components/library/BackupPanel";
 import { Library } from "@/components/library/Library";
 import { OperatorPanel } from "@/components/operator/OperatorPanel";
+import { SimpleMode } from "@/components/operator/SimpleMode";
 import { SetlistEditor } from "@/components/setlist/SetlistEditor";
 import { Logo, LogoSymbol } from "@/components/brand/Logo";
 import { Alert, Button, Tabs } from "@/components/ui";
@@ -26,14 +35,24 @@ import { useAppState } from "@/hooks/useAppState";
 import { useAutoHideControls } from "@/hooks/useAutoHideControls";
 import { useBible } from "@/hooks/useBible";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
 import { BIBLE_CREDIT, BIBLE_VERSION_NAME } from "@/lib/bible";
 import type { BackupData } from "@/lib/backup";
 import { buildPhraseKey } from "@/lib/phraseKey";
-import { markSeeded } from "@/lib/repository";
+import {
+  loadChurchLogo,
+  markSeeded,
+  removeChurchLogo,
+  saveChurchLogo,
+} from "@/lib/repository";
 import { pruneSetlist } from "@/lib/setlist";
 import { THEMES } from "@/lib/themes";
-import type { ProjectionState, Song } from "@/lib/types";
+import type {
+  ProjectionState,
+  ShortcutAction,
+  Song,
+} from "@/lib/types";
 import { useBeat } from "@/lib/useBeat";
 
 
@@ -43,7 +62,9 @@ export function LouvorApp() {
   const [tab, setTab] = useState<Tab>("operador");
   const [currentSongId, setCurrentSongId] = useState<string | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
-  const [emergency, setEmergency] = useState(false);
+  const [churchLogo, setChurchLogo] = useState<string | null>(() =>
+    loadChurchLogo(),
+  );
   const [inPageProjection, setInPageProjection] = useState(false);
   const [popupError, setPopupError] = useState<string | null>(null);
 
@@ -87,21 +108,24 @@ export function LouvorApp() {
     return queue[songPos + 1]?.phrases[0]?.text ?? "";
   }, [currentSong, queue, safePhraseIndex]);
 
-  const projectionState: ProjectionState = useMemo(
+  // Prévia: o que o operador está preparando. Emergência/comandos de
+  // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
+  // continuar preparando o próximo conteúdo com o telão calado.
+  const previewState: ProjectionState = useMemo(
     () => ({
+      version: 2,
       phrase: currentPhrase?.text ?? "",
       nextPhrase: nextPhraseText,
       songTitle: currentSong?.title ?? "",
       section: currentPhrase?.section,
       themeIndex: settings.themeIndex,
       wordMs: settings.wordMs,
-      emergency,
+      emergency: false,
       phraseKey: buildPhraseKey({
         songId: currentSong?.id,
         phraseIndex: safePhraseIndex,
         phraseText: currentPhrase?.text ?? "",
         nextPhraseText,
-        emergency,
         bibleKey:
           bible.projecting && bible.passage
             ? `${bible.passage.label}-${bible.page}`
@@ -118,36 +142,75 @@ export function LouvorApp() {
               pageIndex: bible.page,
             }
           : undefined,
+      displayMode: "content",
+      // Congelar é do telão: a prévia continua navegável/animada.
+      frozen: false,
+      // Pausar é comando do telão; o painel aplica na prévia para o
+      // operador ver o efeito (ver OperatorPanel).
+      animationsPaused: false,
+      transition: {
+        type: settings.transitionType,
+        durationMs: settings.transitionMs,
+      },
+      churchLogoDataUrl: churchLogo ?? undefined,
     }),
     [
       bible.pages,
       bible.passage,
       bible.projecting,
       bible.page,
+      churchLogo,
       currentPhrase,
       currentSong,
-      emergency,
       nextPhraseText,
       safePhraseIndex,
       settings,
     ],
   );
 
-  const { publishCurrent, handlePulse, stagePulse, beatFlash } =
-    useProjectionPublisher(projectionState, emergency);
+  // Modo simplificado e projeção nesta tela são sempre diretos (o
+  // voluntário avança e vai ao vivo); o modo salvo volta ao sair deles.
+  const effectiveMode =
+    settings.simpleMode || inPageProjection
+      ? "direct"
+      : settings.operatorMode;
 
-  const { micError, micActive } = useBeat({
+  const {
+    live,
+    commands,
+    pendingPreview,
+    suppressPulse,
+    history,
+    runCommand,
+    clearLiveCommandsIfDirect,
+    sendLive,
+    resetLive,
+    clearHistory,
+  } = useLiveProjection({
+    preview: previewState,
+    mode: effectiveMode,
+    churchLogo,
+  });
+
+  const { publishCurrent, handlePulse, stagePulse, beatFlash, connection } =
+    useProjectionPublisher(live, suppressPulse);
+
+  const { micError, micActive, audioLevel } = useBeat({
     mode: settings.pulseMode,
     bpm: settings.bpm,
     sensitivity: settings.sensitivity,
     onPulse: handlePulse,
   });
 
-  const goTo = useCallback((songId: string, index: number) => {
-    setCurrentSongId(songId);
-    setPhraseIndex(index);
-    setEmergency(false);
-  }, []);
+  const goTo = useCallback(
+    (songId: string, index: number) => {
+      setCurrentSongId(songId);
+      setPhraseIndex(index);
+      bible.stopProjecting();
+      clearLiveCommandsIfDirect();
+    },
+    [bible, clearLiveCommandsIfDirect],
+  );
 
   const next = useCallback(() => {
     if (!currentSong) return;
@@ -180,22 +243,99 @@ export function LouvorApp() {
 
   const projectBible = useCallback(() => {
     bible.project();
-    setEmergency(false);
-  }, [bible]);
+    clearLiveCommandsIfDirect();
+  }, [bible, clearLiveCommandsIfDirect]);
+
+  /** Logo da igreja: guarda só neste navegador; devolve se salvou. */
+  const handleLogoChange = useCallback((dataUrl: string | null) => {
+    if (dataUrl === null) {
+      removeChurchLogo();
+      setChurchLogo(null);
+      return true;
+    }
+    const saved = saveChurchLogo(dataUrl);
+    setChurchLogo(dataUrl);
+    return saved;
+  }, []);
 
   const focusBibleSearch = useCallback(() => {
     setTab("operador");
     window.setTimeout(() => bible.inputRef.current?.focus(), 0);
   }, [bible.inputRef]);
 
+  const handleShortcut = useCallback(
+    (action: ShortcutAction) => {
+      // Modo simplificado: só avançar/voltar/emergência (o resto nem
+      // existe na tela do voluntário).
+      if (
+        settings.simpleMode &&
+        !inPageProjection &&
+        action !== "next" &&
+        action !== "prev" &&
+        action !== "emergency"
+      ) {
+        return;
+      }
+      switch (action) {
+        case "next":
+          clearLiveCommandsIfDirect();
+          if (bible.projecting) bible.next();
+          else next();
+          break;
+        case "prev":
+          clearLiveCommandsIfDirect();
+          if (bible.projecting) bible.prev();
+          else prev();
+          break;
+        case "sendLive":
+          if (effectiveMode === "preview") sendLive();
+          break;
+        case "emergency":
+          runCommand("toggleEmergency");
+          break;
+        case "black":
+          runCommand("toggleBlack");
+          break;
+        case "logo":
+          runCommand("toggleLogo");
+          break;
+        case "hidden":
+          runCommand("toggleHidden");
+          break;
+        case "freeze":
+          runCommand("toggleFreeze");
+          break;
+        case "pauseAnimations":
+          runCommand("togglePauseAnimations");
+          break;
+        case "theme":
+          cycleTheme();
+          break;
+        case "bibleSearch":
+          focusBibleSearch();
+          break;
+      }
+    },
+    [
+      bible,
+      clearLiveCommandsIfDirect,
+      cycleTheme,
+      effectiveMode,
+      focusBibleSearch,
+      inPageProjection,
+      next,
+      prev,
+      runCommand,
+      sendLive,
+      settings.simpleMode,
+    ],
+  );
+
   useKeyboardShortcuts({
+    shortcuts: settings.shortcuts,
     navigationEnabled: tab === "operador" || inPageProjection,
-    bibleSearchEnabled: !inPageProjection,
-    onNext: bible.projecting ? bible.next : next,
-    onPrev: bible.projecting ? bible.prev : prev,
-    onCycleTheme: cycleTheme,
-    onToggleEmergency: () => setEmergency((value) => !value),
-    onBibleSearch: focusBibleSearch,
+    bibleSearchEnabled: !inPageProjection && !settings.simpleMode,
+    onAction: handleShortcut,
   });
 
   const openProjection = () => {
@@ -239,7 +379,7 @@ export function LouvorApp() {
     setSetlist(pruneSetlist(data.setlist, data.songs));
     setSettings(data.settings);
     resetCurrent();
-    setEmergency(false);
+    resetLive();
     bible.stopProjecting();
   };
 
@@ -250,7 +390,7 @@ export function LouvorApp() {
         onMouseMove={controls.wake}
         onTouchStart={controls.wake}
       >
-        <Stage state={projectionState} pulse={stagePulse} />
+        <Stage state={live} pulse={stagePulse} />
         <button
           type="button"
           className={`absolute right-4 bottom-4 z-20 rounded-pilula bg-noite/60 px-4 py-2 text-sm font-semibold text-texto backdrop-blur transition-opacity duration-500 ${
@@ -265,7 +405,7 @@ export function LouvorApp() {
   }
 
   return (
-    <main className="animate-surgir mx-auto min-h-screen w-full max-w-6xl px-4 py-6 text-texto">
+    <main className="animate-surgir mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1>
           <Logo tagline="Projeção de louvor — letra animada e fundo que pulsa com a banda." />
@@ -329,29 +469,80 @@ export function LouvorApp() {
         </Alert>
       )}
 
-      {tab === "operador" && (
-        <OperatorPanel
-          projectionState={projectionState}
-          stagePulse={stagePulse}
-          beatFlash={beatFlash}
-          emergency={emergency}
-          settings={settings}
-          setSettings={setSettings}
-          queue={queue}
-          currentSong={currentSong}
-          safePhraseIndex={safePhraseIndex}
-          micActive={micActive}
-          micError={micError}
-          bible={bible}
-          onPrev={prev}
-          onNext={next}
-          onOpenProjection={openProjection}
-          onProjectInPage={projectInPage}
-          onToggleEmergency={() => setEmergency((value) => !value)}
-          onGoTo={goTo}
-          onProjectBible={projectBible}
-        />
-      )}
+      {tab === "operador" &&
+        (settings.simpleMode ? (
+          <SimpleMode
+            title={
+              bible.projecting && bible.passage
+                ? bible.passage.label
+                : (currentSong?.title ?? "LouvorPro")
+            }
+            currentText={
+              bible.projecting && bible.passage
+                ? (bible.pages[bible.page] ?? [])
+                    .map((verse) => verse.text)
+                    .join(" ")
+                : (currentPhrase?.text ?? "Nenhuma música selecionada.")
+            }
+            nextText={
+              bible.projecting && bible.passage
+                ? bible.page + 1 < bible.pages.length
+                  ? (bible.pages[bible.page + 1] ?? [])
+                      .map((verse) => verse.text)
+                      .join(" ")
+                  : "Próximo versículo"
+                : nextPhraseText
+            }
+            emergency={commands.emergency}
+            onPrev={() => handleShortcut("prev")}
+            onNext={() => handleShortcut("next")}
+            onToggleEmergency={() => runCommand("toggleEmergency")}
+            onExit={() =>
+              setSettings((current) => ({ ...current, simpleMode: false }))
+            }
+          />
+        ) : (
+          <OperatorPanel
+            previewState={previewState}
+            liveState={live}
+            pendingPreview={pendingPreview}
+            commands={commands}
+            stagePulse={stagePulse}
+            beatFlash={beatFlash}
+            settings={settings}
+            setSettings={setSettings}
+            songs={songs}
+            queue={queue}
+            hasSetlist={setlist.length > 0}
+            currentSong={currentSong}
+            safePhraseIndex={safePhraseIndex}
+            micActive={micActive}
+            micError={micError}
+            audioLevel={audioLevel}
+            connection={connection}
+            online={app.online}
+            syncStatus={app.syncStatus}
+            history={history}
+            churchLogo={churchLogo}
+            bible={bible}
+            onPrev={() => handleShortcut("prev")}
+            onNext={() => handleShortcut("next")}
+            onSendLive={sendLive}
+            onOpenProjection={openProjection}
+            onProjectInPage={projectInPage}
+            onCommand={runCommand}
+            onGoTo={goTo}
+            onProjectBible={projectBible}
+            onBackToSong={() => {
+              bible.stopProjecting();
+              clearLiveCommandsIfDirect();
+            }}
+            onOpenLibrary={() => setTab("musicas")}
+            onOpenSetlist={() => setTab("setlist")}
+            onLogoChange={handleLogoChange}
+            onClearHistory={clearHistory}
+          />
+        ))}
 
       {tab === "musicas" && (
         <>

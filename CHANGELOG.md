@@ -9,6 +9,33 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 4 da evolução — painel profissional do operador)
+
+- Painel em quatro áreas claras (biblioteca de conteúdos com Bíblia,
+  plano do culto, pré-visualização e projeção ao vivo) com barra de
+  indicadores: conexão da projeção (conectada/aguardando/reconectando via
+  ack/heartbeat), áudio com nível, online/offline e sync.
+- Prévia separada do ao vivo: modo prévia só muda o telão no "Enviar ao
+  vivo" (botão/Enter), com selo "Diferente do telão"; modo direto segue
+  sendo o padrão e preserva o fluxo do voluntário (espaço avança e vai
+  ao vivo). Alternância salva nas preferências.
+- Controles ao vivo imediatos nos dois modos: emergência, tela preta,
+  logo da igreja (upload local png/jpeg/webp/svg até 1,5 MB, guardado só
+  neste navegador; sem logo, identidade LouvorPro), ocultar letras,
+  congelar projeção (bloqueia conteúdo até descongelar), pausar
+  animações, transições (nenhuma/fade/subir/zoom + duração), seleção
+  direta de versos/refrões/seções e histórico do que foi exibido.
+- Atalhos personalizáveis salvos, com os padrões atuais preservados
+  (espaço/→, ←, T, E, B/Ctrl+K), validação de conflitos, restaurar
+  padrões e as proteções anti-avanço involuntário da Fase 1.
+- Modo simplificado do voluntário (frase atual/próxima, avançar/voltar,
+  emergência, sair), alternável e salvo; opera sempre em direto.
+- `ProjectionState` versão 2 validado por schema e retrocompatível com
+  estados antigos; preferências novas com clamp e colunas no PostgreSQL
+  (migration da Fase 4). Guia do operador em `docs/USER_GUIDE.md` e
+  decisão D13 em `docs/DECISIONS.md`. Suíte de 67 testes (25 novos da
+  lógica do operador).
+
 ### Adicionado/Alterado (Fase 3 da evolução — identidade visual e design system)
 
 - Identidade original derivada do telão: símbolo de três feixes sob um
