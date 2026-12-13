@@ -514,6 +514,8 @@ export interface LocalState {
   bibleAbsent?: boolean;
   /** Aba antiga sem retorno do palco: preservar o atual (Fase 11). */
   stageAbsent?: boolean;
+  /** Aba antiga sem controle remoto: preservar o atual (Fase 12). */
+  remoteAbsent?: boolean;
 }
 
 /**
@@ -565,6 +567,7 @@ export function subscribeLocalState(
       audioAbsent: message.audioAbsent,
       bibleAbsent: message.bibleAbsent,
       stageAbsent: message.stageAbsent,
+      remoteAbsent: message.remoteAbsent,
     });
   });
 }

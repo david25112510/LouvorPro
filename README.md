@@ -236,6 +236,33 @@ congregação:
   retorno/operador, emergência com instrução calma e reconexão
   automática restaurando frase, aviso e tempos.
 
+## Controle remoto (Fase 12 da evolução)
+
+O celular do voluntário/ministro controla a projeção em **/remoto**
+pelo servidor do próprio app (polling curto, sem serviço pago) —
+na nuvem, com login na conta da igreja, ou em **servidor local na
+rede da igreja** sem internet (`npx next start -H 0.0.0.0 -p 3000`
+no computador da cabine e o celular no mesmo Wi-Fi). Sem servidor
+acessível, o painel declara o limite e o controle segue na mesma
+máquina.
+
+- **Pareamento seguro:** código temporário de uso único gerado pelo
+  operador (expira em 5 minutos) + aprovação explícita com papel
+  (**operador completo**, **só avançar/voltar**, **só mensagens do
+  palco** ou **somente leitura**) + sessão com expiração e
+  **revogação imediata**. Nasce desligado; sem código e sem
+  aprovação, nenhum comando é aceito.
+- **Interface do celular:** frase atual/próxima grandes,
+  avançar/voltar enormes, itens do plano, emergência, tela preta/
+  logo/ocultar, enviar ao vivo e mensagem do palco — conforme o
+  papel, com confirmação de aplicação e reconexão automática.
+- **Confiabilidade:** só o operador principal aplica comandos (pelos
+  mesmos caminhos do teclado; prévia/congelado/emergência locais
+  mandam), idempotência/sequência contra avanço em dobro, comando
+  expira na fila sem disparar atrasado, auditoria quem/quando/o quê
+  no painel. Guia completo em `docs/USER_GUIDE.md` (“Controle
+  remoto”); decisão D21.
+
 ## Conta, nuvem e offline (Fase 3)
 
 - **Modo local (sem conta):** tudo continua salvo no navegador
@@ -348,9 +375,11 @@ docs/plano-mvp.md     Plano completo do MVP
   mergeada (PR #13).
 - ✅ **Evolução — Fase 10 (Bíblia profissional):** mergeada
   (PR #14).
-- 🔧 **Evolução — Fase 11 (monitor de retorno do palco):**
-  implementada, aguardando publicação/merge. A evolução do produto
-  segue as 22 fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 11 (monitor de retorno do palco):** mergeada
+  (PR #15).
+- 🔧 **Evolução — Fase 12 (controle remoto):** implementada,
+  aguardando publicação/merge. A evolução do produto segue as 22
+  fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

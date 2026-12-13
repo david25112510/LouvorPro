@@ -35,6 +35,11 @@
  * telão/transmissão/celular) e cronômetro do culto/item por timestamp;
  * configuração em Settings.stageMonitor (D20).
  *
+ * Fase 12 (controle remoto): o celular pareado comanda pelo servidor
+ * do app (polling); esta aba, como operador principal, aplica os
+ * comandos pelos mesmos caminhos do teclado e publica o estado
+ * refletido. Sem servidor/login, o painel declara o limite (D21).
+ *
  * Fase 9 (áudio reativo): fonte (metrônomo/microfone/linha) com
  * detector puro, BPM da música como referência e avanço automático
  * opcional por compassos — desligado por padrão e cancelado por
@@ -64,6 +69,8 @@ import { useBible } from "@/hooks/useBible";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
+import { useRemoteOperator } from "@/hooks/useRemoteOperator";
+import type { RemoteQueuedCommand } from "@/lib/remote";
 import type { BackupData } from "@/lib/backup";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
@@ -127,6 +134,8 @@ import type {
   PlanItem,
   PlanProjection,
   ProjectionState,
+  RemoteProjection,
+  RemoteStateSnapshot,
   ServicePlan,
   ServiceTimerState,
   ShortcutAction,
@@ -430,7 +439,7 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 8,
+      version: 9,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -562,6 +571,14 @@ export function LouvorApp() {
     [settings.stageMonitor, stageMessage, serviceTimer],
   );
 
+  // Fase 12: resumo do remoto (dispositivos/último comando) entra no
+  // estado v9 como status imediato; o hook do remoto, mais abaixo,
+  // atualiza este espelho quando os dispositivos mudam.
+  const [remoteProjection, setRemoteProjection] = useState<RemoteProjection>({
+    connectedDevices: 0,
+    pendingDevices: 0,
+  });
+
   const {
     live,
     commands,
@@ -580,6 +597,7 @@ export function LouvorApp() {
     outputs: settings.outputs,
     audio: projectionAudio,
     stage: stageImmediate,
+    remote: remoteProjection,
   });
 
   // Fase 11: aviso do palco expira sozinho também no operador (a
@@ -889,6 +907,7 @@ export function LouvorApp() {
     cancelAutoAdvance();
     sendLive();
   }, [cancelAutoAdvance, sendLive]);
+
   const handleRunCommand = useCallback(
     (command: Parameters<typeof runCommand>[0]) => {
       cancelAutoAdvance();
@@ -896,6 +915,113 @@ export function LouvorApp() {
     },
     [cancelAutoAdvance, runCommand],
   );
+
+  // Fase 12: estado refletido publicado para os dispositivos remotos
+  // (derivado do AO VIVO, nunca da prévia) e aplicação dos comandos
+  // remotos pelos mesmos caminhos locais — prévia × ao vivo,
+  // congelado e emergência do operador continuam mandando.
+  const remoteSnapshot: RemoteStateSnapshot = useMemo(
+    () => ({
+      phrase: live.bible
+        ? (live.bible.pages[live.bible.pageIndex] ?? [])
+            .map((verse) => verse.text)
+            .join(" ")
+        : live.phrase,
+      nextPhrase: live.bible?.nextText ?? live.nextPhrase,
+      title: live.songTitle,
+      section: live.section,
+      displayMode: live.displayMode ?? "content",
+      emergency: live.emergency,
+      frozen: live.frozen ?? false,
+      operatorMode: effectiveMode,
+      pendingPreview,
+      planItems: planItems.map((item) => ({
+        id: item.id,
+        title: planItemTitle(item, songs),
+        kind: PLAN_ITEM_TYPE_LABELS[item.type],
+        current: item.id === live.planItemId,
+      })),
+      // O aviso do palco some do estado ao expirar (efeito acima).
+      stageMessageText: stageMessage?.text,
+      // O heartbeat carimba o instante da publicação no servidor.
+      updatedAt: 0,
+    }),
+    [effectiveMode, live, pendingPreview, planItems, songs, stageMessage],
+  );
+
+  const applyRemoteCommand = useCallback(
+    (command: RemoteQueuedCommand) => {
+      switch (command.type) {
+        case "next":
+          next();
+          break;
+        case "prev":
+          prev();
+          break;
+        case "planItem":
+          if (command.payload.itemId) goToPlanItem(command.payload.itemId, 0);
+          break;
+        case "emergency":
+          handleRunCommand("toggleEmergency");
+          break;
+        case "black":
+          handleRunCommand("toggleBlack");
+          break;
+        case "logo":
+          handleRunCommand("toggleLogo");
+          break;
+        case "hidden":
+          handleRunCommand("toggleHidden");
+          break;
+        case "sendLive":
+          if (effectiveMode === "preview") handleSendLive();
+          break;
+        case "stageMessage":
+          if (command.payload.text) sendStageMessage(command.payload.text);
+          break;
+        case "clearStageMessage":
+          clearStageMessage();
+          break;
+      }
+    },
+    [
+      clearStageMessage,
+      effectiveMode,
+      goToPlanItem,
+      handleRunCommand,
+      handleSendLive,
+      next,
+      prev,
+      sendStageMessage,
+    ],
+  );
+
+  const remoteOperator = useRemoteOperator({
+    settings: settings.remote,
+    snapshot: remoteSnapshot,
+    onCommand: applyRemoteCommand,
+  });
+  const {
+    connectedDevices: remoteConnected,
+    pendingDevices: remotePending,
+    lastCommandAt: remoteLastAt,
+    lastCommandLabel: remoteLastLabel,
+  } = remoteOperator.projection;
+  // Ajuste durante a renderização (mesmo padrão do cronômetro do
+  // item): o resumo do remoto entra no estado v9 sem efeito nem loop.
+  if (
+    remoteProjection.connectedDevices !== remoteConnected ||
+    remoteProjection.pendingDevices !== remotePending ||
+    remoteProjection.lastCommandAt !== remoteLastAt ||
+    remoteProjection.lastCommandLabel !== remoteLastLabel
+  ) {
+    setRemoteProjection({
+      connectedDevices: remoteConnected,
+      pendingDevices: remotePending,
+      lastCommandAt: remoteLastAt,
+      lastCommandLabel: remoteLastLabel,
+    });
+  }
 
   // Batida → pulso no telão + avanço automático opcional por
   // compassos (só dentro da música, só no direto, nunca calado).
@@ -1216,16 +1342,18 @@ export function LouvorApp() {
     setSongs(data.songs);
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
-    // Backup antigo sem dados da Bíblia/retorno do palco não apaga
-    // favoritos/listas nem layout/mensagens prontas atuais.
+    // Backup antigo sem dados da Bíblia/retorno do palco/remoto não
+    // apaga favoritos/listas, layout/mensagens prontas nem a
+    // preferência do controle remoto atuais.
     setSettings(
-      data.bibleAbsent || data.stageAbsent
+      data.bibleAbsent || data.stageAbsent || data.remoteAbsent
         ? {
             ...data.settings,
             ...(data.bibleAbsent ? { bible: settings.bible } : {}),
             ...(data.stageAbsent
               ? { stageMonitor: settings.stageMonitor }
               : {}),
+            ...(data.remoteAbsent ? { remote: settings.remote } : {}),
           }
         : data.settings,
     );
@@ -1471,6 +1599,7 @@ export function LouvorApp() {
             onForgetGeometry={forgetOutputGeometry}
             themeMedia={themeMedia}
             onThemeMediaChange={reloadThemeMedia}
+            remote={remoteOperator}
           />
         ))}
 

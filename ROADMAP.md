@@ -355,7 +355,7 @@ SaaS (22).
   importado fica no computador do operador; homologação visual no
   culto segue para o piloto; CI aguarda permissão de workflows.
 
-### Fase 11 — Monitor de retorno (palco) · implementada, aguardando publicação/merge
+### Fase 11 — Monitor de retorno (palco) · mergeada (PR #15)
 
 - **Objetivo:** a banda vê frase atual, próxima e informações do culto.
 - **Escopo:** saída de palco independente (janela/tela própria), relógio,
@@ -363,8 +363,8 @@ SaaS (22).
 - **Critérios de aceite:** palco e congregação independentes (fechar um não
   afeta o outro); homologação com monitor real; culto simulado de 2h com as
   duas saídas ativas.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Retorno profissional em `/projecao/palco` (frase
+- **Estado:** implementada em 2026-12-13 e mergeada na `main`
+  (PR #15). Retorno profissional em `/projecao/palco` (frase
   atual/próxima, seção atual/próxima, próximo item, tom/BPM,
   referência bíblica atual/próxima, relógio, cronômetro do culto/item
   com estimativas, contagem, tempo musical), mensagens do operador
@@ -382,7 +382,7 @@ SaaS (22).
   de 2h seguem para o piloto; CI aguarda permissão de workflows;
   nuvem desligada.
 
-### Fase 12 — Controle remoto · planejada
+### Fase 12 — Controle remoto · implementada, aguardando publicação/merge
 
 - **Objetivo:** controlar a projeção pelo celular, com segurança.
 - **Escopo:** pareamento por código/QR, permissões por papel (avançar, Bíblia,
@@ -391,6 +391,30 @@ SaaS (22).
 - **Critérios de aceite:** controle não autorizado é impossível (sem
   pareamento, nada responde); revogar corta o acesso na hora; latência de
   avanço imperceptível no culto simulado.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Canal remoto nas rotas do próprio app
+  (`/api/remoto`) com polling curto — sem serviço pago, na nuvem
+  (login na conta) e em servidor local na rede da igreja sem
+  internet (memória do processo); sem servidor, o limite é
+  declarado na interface. Pareamento por código temporário de uso
+  único (expira, rate limiting) + aprovação do operador com papel
+  (completo, só avançar/voltar, só mensagens do palco, somente
+  leitura) + sessão com expiração e revogação imediata; token/código
+  só como hash, comandos validados por schema com idempotência/
+  sequência e expiração na fila, confirmação no celular, reconexão
+  automática, indicadores nos dois lados, auditoria quem/quando/o
+  quê e operador principal único que sempre manda mais. Interface
+  mobile-first em `/remoto`. `Settings.remote` com migração/clamp
+  (nasce desligado), backup v8 (lê v1–v7), sync/nuvem/abas
+  tolerantes, tabelas `Remote*` no PostgreSQL (migration à mão,
+  nuvem desligada), `ProjectionState` v9 retrocompatível. Decisão
+  D21, guia em `docs/USER_GUIDE.md`. 238 testes/lint/typecheck/build
+  verdes e smoke HTTP do fluxo completo de pareamento no servidor
+  local. Limites declarados: latência de polling (~1s até refletir),
+  aba do operador precisa ficar aberta/visível, homologação em
+  rede/celular reais e culto simulado de 2h seguem para o piloto;
+  QR do código e Bíblia pelo remoto ficam para evolução futura;
+  CI aguarda permissão de workflows; nuvem desligada.
 
 ### Fase 13 — Transmissões ao vivo · planejada
 

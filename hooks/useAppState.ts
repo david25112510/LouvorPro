@@ -176,7 +176,7 @@ export function useAppState(onRemoteApplied: () => void) {
       // Fase 10: nuvem/cliente antigo sem dados da Bíblia não apaga
       // favoritos/histórico/listas locais ao aplicar o snapshot.
       settings:
-        snapshot.bibleAbsent || snapshot.stageAbsent
+        snapshot.bibleAbsent || snapshot.stageAbsent || snapshot.remoteAbsent
           ? {
               ...snapshot.settings,
               ...(snapshot.bibleAbsent
@@ -185,6 +185,10 @@ export function useAppState(onRemoteApplied: () => void) {
               // Fase 11: idem para layout/mensagens prontas do palco.
               ...(snapshot.stageAbsent
                 ? { stageMonitor: stateRef.current.settings.stageMonitor }
+                : {}),
+              // Fase 12: idem para a preferência do controle remoto.
+              ...(snapshot.remoteAbsent
+                ? { remote: stateRef.current.settings.remote }
                 : {}),
             }
           : snapshot.settings,
@@ -228,7 +232,8 @@ export function useAppState(onRemoteApplied: () => void) {
         state.themesAbsent ||
         state.audioAbsent ||
         state.bibleAbsent ||
-        state.stageAbsent
+        state.stageAbsent ||
+        state.remoteAbsent
           ? {
               ...state.settings,
               ...(state.themesAbsent
@@ -245,6 +250,9 @@ export function useAppState(onRemoteApplied: () => void) {
                 : {}),
               ...(state.stageAbsent
                 ? { stageMonitor: current.settings.stageMonitor }
+                : {}),
+              ...(state.remoteAbsent
+                ? { remote: current.settings.remote }
                 : {}),
             }
           : state.settings,
@@ -310,17 +318,20 @@ export function useAppState(onRemoteApplied: () => void) {
         let audioAbsent = true;
         let bibleAbsent = true;
         let stageAbsent = true;
+        let remoteAbsent = true;
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
           themesAbsent = !("customThemes" in raw);
           audioAbsent = !("audio" in raw);
           bibleAbsent = !("bible" in raw);
           stageAbsent = !("stageMonitor" in raw);
+          remoteAbsent = !("remote" in raw);
         } catch {
           themesAbsent = true;
           audioAbsent = true;
           bibleAbsent = true;
           stageAbsent = true;
+          remoteAbsent = true;
         }
         applyFromOtherTab({
           ...current,
@@ -329,6 +340,7 @@ export function useAppState(onRemoteApplied: () => void) {
           audioAbsent,
           bibleAbsent,
           stageAbsent,
+          remoteAbsent,
         });
       }
     };

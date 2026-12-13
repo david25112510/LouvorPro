@@ -429,7 +429,7 @@ function baseState(patch: Partial<ProjectionState> = {}): ProjectionState {
 test("estado v5 antigo ganha reação padrão e normaliza para v7", () => {
   const parsed = parseProjectionState(baseState());
   assert.ok(parsed);
-  assert.equal(parsed.version, 8); // Fase 11: estado normaliza para v8
+  assert.equal(parsed.version, 9); // Fase 12: estado normaliza para v9
   assert.equal(parsed.audio?.outputIntensity.main, 1);
   assert.equal(parsed.audio?.outputIntensity.stream, 0);
   assert.equal(parsed.audio?.showStageTempo, true);
@@ -481,7 +481,7 @@ test("reação vale na hora mesmo congelado (preferência, não conteúdo)", () 
   });
   assert.equal(resolved.phrase, "Ao vivo");
   assert.equal(resolved.audio?.outputIntensity.stage, 1);
-  assert.equal(resolved.version, 8); // Fase 11
+  assert.equal(resolved.version, 9); // Fase 12
 });
 
 test("mensagem entre abas: aba antiga sinaliza audioAbsent", () => {
@@ -520,7 +520,7 @@ test("backup v5 preserva áudio; backup v4 sem áudio importa com padrões", () 
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 7); // Fase 11: backup v7
+  assert.equal(file.version, 8); // Fase 12: backup v8
   const restored = parseBackup(serializeBackup({
     songs: [],
     setlist: [],

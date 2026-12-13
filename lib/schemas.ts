@@ -21,6 +21,11 @@ import {
   normalizeStageProjection,
 } from "./stage-monitor";
 import {
+  defaultRemoteSettings,
+  normalizeRemoteProjection,
+  normalizeRemoteSettings,
+} from "./remote";
+import {
   builtinThemeAt,
   builtinThemeIdAt,
   builtinThemeIndex,
@@ -73,6 +78,8 @@ export const DEFAULT_SETTINGS: Settings = {
   bible: defaultBibleSettings(),
   // Fase 11: retorno do palco (letra grande, mensagens prontas de fábrica).
   stageMonitor: defaultStageMonitorSettings(),
+  // Fase 12: controle remoto nasce desligado (opt-in do operador).
+  remote: defaultRemoteSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -526,6 +533,16 @@ export const settingsSchema = z.object({
         ? undefined
         : normalizeStageMonitorSettings(value),
     ),
+  // Fase 12 — controle remoto (ligado/papel padrão/duração). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva a configuração gravada em vez de apagar, e o clamp local
+  // ganha os padrões (desligado). Dispositivos/tokens nunca viajam.
+  remote: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeRemoteSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -586,12 +603,13 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v8 (Fase 11), retrocompatível: campos novos são
+ * Estado da projeção v9 (Fase 12), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v8
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v9
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
  * segue como reserva do tema; a mensagem do palco, em `stage`, nunca é
- * renderizada fora da saída palco). O tema resolvido é saneado campo a
+ * renderizada fora da saída palco; o resumo do remoto, em `remote`,
+ * nunca é renderizado no telão). O tema resolvido é saneado campo a
  * campo; mídia local só entra aqui como data URL validado.
  */
 export const projectionStateSchema = z.object({
@@ -605,6 +623,7 @@ export const projectionStateSchema = z.object({
       z.literal(6),
       z.literal(7),
       z.literal(8),
+      z.literal(9),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -665,6 +684,14 @@ export const projectionStateSchema = z.object({
     .optional()
     .transform((value) =>
       value === undefined ? undefined : normalizeStageProjection(value),
+    ),
+  // Fase 12: resumo do controle remoto (dispositivos conectados,
+  // último comando); saneado campo a campo na leitura.
+  remote: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeRemoteProjection(value),
     ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
@@ -780,6 +807,11 @@ export interface LocalStateMessage {
    * palco — quem recebe preserva layout/mensagens prontas atuais.
    */
   stageAbsent?: boolean;
+  /**
+   * Fase 12: a aba que enviou é antiga e não conhece o controle
+   * remoto — quem recebe preserva ligado/papel padrão atuais.
+   */
+  remoteAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -894,6 +926,9 @@ export function clampSettings(
       raw.stageMonitor ?? defaults.stageMonitor,
       defaults.stageMonitor,
     ),
+    // Fase 12: ausente/quebrado ganha padrões (desligado); campo
+    // errado saneia sozinho, sem ligar o remoto por acidente.
+    remote: normalizeRemoteSettings(raw.remote ?? defaults.remote, defaults.remote),
   };
 }
 
@@ -956,6 +991,8 @@ export interface ParsedSnapshot {
   bibleAbsent?: boolean;
   /** Fase 11: snapshot antigo sem retorno do palco (preservar o local). */
   stageAbsent?: boolean;
+  /** Fase 12: snapshot antigo sem controle remoto (preservar o local). */
+  remoteAbsent?: boolean;
 }
 
 /**
@@ -978,6 +1015,7 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     settings: clampSettings(raw.settings),
     bibleAbsent: !(rawSettings && "bible" in rawSettings),
     stageAbsent: !(rawSettings && "stageMonitor" in rawSettings),
+    remoteAbsent: !(rawSettings && "remote" in rawSettings),
     services,
     activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
@@ -998,7 +1036,10 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 8,
+    version: 9,
+    // Estado anterior à Fase 12 ganha o resumo zerado do remoto
+    // (nenhum dispositivo conectado, nenhum comando aplicado).
+    remote: raw.remote ?? normalizeRemoteProjection(undefined),
     // Estado anterior à Fase 11 ganha o retorno padrão (letra grande,
     // sem mensagem, cronômetro parado).
     stage: raw.stage ?? normalizeStageProjection(undefined),
@@ -1075,11 +1116,17 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "stageMonitor" in (rawSettings as Record<string, unknown>)
   );
+  const remoteAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "remote" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
     bibleAbsent,
     stageAbsent,
+    remoteAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

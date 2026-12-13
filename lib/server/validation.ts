@@ -23,6 +23,15 @@ export {
   songsSchema,
 } from "../schemas";
 
+// Fase 12: schemas do controle remoto (mesmos do cliente, lib/remote.ts).
+export {
+  remoteCommandSchema,
+  remoteDeviceActionSchema,
+  remoteOperatorHeartbeatSchema,
+  remotePairRequestSchema,
+  remoteStateSnapshotSchema,
+} from "../remote";
+
 export const credentialsSchema = z.object({
   name: z.string().trim().max(120).optional(),
   email: z.string().trim().toLowerCase().email("E-mail inválido."),

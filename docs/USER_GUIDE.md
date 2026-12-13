@@ -617,3 +617,125 @@ a banda continua vendo onde está, com um aviso discreto do estado do
 telão. Na emergência, o retorno mostra uma instrução calma
 (“Respirem. Aguardem a orientação do operador.”) junto do aviso que
 você enviar — nunca um erro técnico para a banda.
+
+## Controle remoto (celular do voluntário/ministro)
+
+O celular de quem está no palco pode avançar as frases sem depender
+de sinais para a cabine. O controle remoto usa o **servidor do
+próprio LouvorPro** — sem serviço pago — e nasce **desligado**: só
+funciona quando você liga no painel “Controle remoto” e aprova cada
+aparelho. Sem servidor acessível (por exemplo, abrindo o app sem o
+servidor rodando), o painel declara o limite e o controle continua
+nesta máquina, como sempre.
+
+### O que precisa estar ligado
+
+Um destes dois cenários:
+
+- **Nuvem (Vercel + Neon ligados):** você faz login na conta da
+  igreja no computador do operador e o celular abre o mesmo endereço
+  do app, em `/remoto`, de qualquer internet.
+- **Servidor local na rede da igreja (sem internet):** o computador
+  da cabine roda o LouvorPro como servidor na rede local (passo a
+  passo abaixo) e o celular, no mesmo Wi-Fi, abre
+  `http://IP-do-computador:3000/remoto`. Sem conta e sem banco: o
+  pareamento vive na memória do servidor e reiniciar o servidor
+  revoga todos os aparelhos.
+
+Nos dois casos, a aba do operador precisa ficar aberta e visível no
+computador do culto: é ela, como **operador principal**, que aplica
+os comandos do celular pelos mesmos caminhos do teclado. Se outra
+aba for a principal, o painel avisa e oferece “Assumir nesta aba”.
+
+### Parear um celular (código + aprovação)
+
+1. No painel do operador, em “Controle remoto”, clique em **Ligar
+   controle remoto** e depois em **Gerar código de pareamento**.
+   Aparece um código como `ABCD-EFGH`, válido por 5 minutos e para
+   um único aparelho (gerar outro invalida o anterior).
+2. O voluntário abre `/remoto` no celular, digita o código e um nome
+   para o aparelho (ex.: “Celular do ministro”) e toca em **Pedir
+   acesso ao operador**.
+3. No seu painel aparece “Aguardando sua aprovação”: escolha o
+   **papel** e clique em **Aprovar** — ou **Recusar**. Sem a sua
+   aprovação, o celular não comanda nem vê a frase.
+4. A tela do celular entra sozinha, já no papel aprovado, com a
+   frase atual e a próxima.
+
+Papéis (menor privilégio primeiro):
+
+- **Só avançar/voltar** (padrão) — botões enormes de avançar/voltar
+  e frase atual/próxima. Ideal para o ministro.
+- **Só mensagens do palco** — envia e limpa avisos exclusivos do
+  retorno da banda, vendo a frase atual/próxima.
+- **Operador completo** — avançar/voltar, itens do plano,
+  emergência, tela preta, logo, ocultar letras, enviar ao vivo (no
+  modo prévia) e mensagens do palco.
+- **Somente leitura** — acompanha a frase atual/próxima, sem
+  comandar nada.
+
+A sessão do celular dura o tempo que você configurou (1 a 12 horas,
+padrão 4) e depois expira sozinha. Você pode **trocar o papel**,
+**revogar** um aparelho ou **encerrar todas as sessões** a qualquer
+momento — o corte vale na hora. **Desligar o controle remoto**
+também corta todas as sessões e cancela o código ativo. No painel
+fica a **auditoria** dos comandos remotos (quem, quando e o quê),
+guardada por poucos dias e sem dados do aparelho além do nome
+informado.
+
+### Como o comando se comporta
+
+- Cada toque é confirmado: a tela do celular mostra “aplicado”
+  quando o operador principal executa e reflete a frase nova. Se a
+  rede falhar no meio, o retry não avança duas vezes.
+- Se o operador estiver fechado ou sem rede, o comando **expira em
+  segundos sem aplicar** — nada dispara atrasado quando você abrir
+  a aba depois. O celular avisa “operador fora do ar”.
+- O remoto respeita o seu modo: em **modo prévia**, avançar pelo
+  celular prepara a próxima frase e o telão muda no seu “Enviar ao
+  vivo” (o papel completo também tem esse botão); com a projeção
+  **congelada**, o conteúdo não muda. Você, operador principal,
+  sempre manda mais: seus comandos locais, a revogação e o desligar
+  valem na hora.
+- Indicadores dos dois lados: no celular, “conectado/sem conexão” e
+  o aviso de operador fora do ar; no painel, quem está conectado,
+  quem aguarda aprovação e o último comando na auditoria.
+
+### Rodar o servidor local na rede da igreja
+
+No computador da cabine, com o projeto instalado (`npm install`):
+
+```bash
+npm run build
+npx next start -H 0.0.0.0 -p 3000
+```
+
+Descubra o IP do computador na rede local (Windows: `ipconfig`;
+macOS/Linux: `ifconfig`/`ip addr` — algo como `192.168.0.10`) e:
+
+- operador: abra `http://192.168.0.10:3000` no computador do culto;
+- celular: no mesmo Wi-Fi, abra `http://192.168.0.10:3000/remoto`.
+
+Se o celular não abrir, libere a porta 3000 no firewall do
+computador para a rede local. **Segurança:** esse modo pressupõe uma
+rede local confiável da igreja — não exponha o servidor local direto
+na internet (sem redirecionar porta no roteador). O primeiro
+navegador que ligar o remoto vira o operador principal daquela rede;
+outro navegador não gera código nem aprova aparelho. Ao terminar o
+culto, desligue o controle remoto no painel (corta as sessões) e
+encerre o servidor com Ctrl+C.
+
+### Problemas comuns
+
+- **“Precisa fazer login”** — na nuvem, o remoto é da conta da
+  igreja: faça login no painel de conta antes de gerar o código.
+- **“Sem servidor acessível”** — o endereço aberto não tem o
+  servidor do LouvorPro respondendo. Rode em servidor (nuvem ou rede
+  local) e abra operador e celular pelo mesmo endereço.
+- **Código recusado** — código expirado, já usado ou digitado
+  errado: gere um código novo (o anterior é invalidado). Muitas
+  tentativas erradas pausam o pareamento por alguns minutos.
+- **Celular aprovado, mas nada avança** — confira se a aba do
+  operador está aberta, visível e como principal (“Você é o
+  operador principal” no painel) e se a projeção não está congelada
+  ou em modo prévia aguardando “Enviar ao vivo”.

@@ -456,3 +456,60 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   de isolamento — quem criar uma saída nova deve passar por ela) e a
   legibilidade real de longe continua dependendo de monitor/
   posicionamento da igreja, a homologar no piloto.
+
+## D21 — Controle remoto: polling no servidor do app, pareamento com aprovação e operador principal
+
+- **Data:** 2026-12-13 (Fase 12 da evolução).
+- **Contexto:** o celular do voluntário/ministro precisa controlar a
+  projeção com segurança de primeira ordem: sem autenticação forte o
+  remoto é inaceitável, não pode custar serviço pago, precisa
+  funcionar na nuvem (Vercel/Neon, ainda desligada) e em servidor
+  local na rede da igreja sem internet, e o estado ao vivo mora no
+  navegador do operador (o servidor não conhece a frase atual). SSE/
+  WebSocket pediriam conexão longa que a hospedagem serverless não
+  sustenta bem; expor a projeção a um serviço de terceiros violaria
+  custo e LGPD.
+- **Decisão:** canal remoto nas **rotas do próprio app**
+  (`/api/remoto/*`) com **polling curto** (operador ~0,8s, celular
+  ~1,2s, reconexão automática com espera em erro). O celular
+  enfileira comandos; só o **operador principal** (uma aba; outra
+  acompanha e pode assumir explicitamente, principal sumido é
+  substituível) busca, aplica pelos mesmos caminhos do teclado —
+  prévia × ao vivo, congelado e emergência locais nunca são
+  contornados, e o operador local sempre manda mais — e publica o
+  **estado refletido** recortado pelo papel. Pareamento em três
+  trancas: **código temporário** de 8 caracteres sem ambíguos
+  (≈40 bits, 5 min, uso único, um ativo por vez, rate limit por IP),
+  **aprovação explícita** do operador com **papel** (completo, só
+  avançar/voltar, só mensagens do palco, somente leitura; padrão de
+  menor privilégio) e **sessão com expiração** (1–12h) e **revogação
+  imediata** (individual, todas, ou desligando o remoto, que nasce
+  desligado/opt-in). Token e código só como SHA-256 com segredo;
+  cookie httpOnly `sameSite=lax` e `secure` sob HTTPS (no servidor
+  local HTTP da rede da igreja o cookie não pode ser `secure`, senão
+  o navegador descarta — rede local confiável é o pressuposto
+  declarado, nunca expor o servidor local na internet). Comando tem
+  **chave de idempotência + sequência** do dispositivo (retry não
+  avança duas vezes, atrasado é recusado), **expira em 20s** na fila
+  (nada dispara atrasado quando o operador reabre), é validado por
+  schema zod e conferido contra sessão/papel a cada envio; a
+  confirmação aplicada/expirada volta no estado refletido. Auditoria
+  é a própria tabela de comandos (quem/quando/o quê, retenção de 7
+  dias, sem IP/user-agent — LGPD mínima). Dois armazenamentos da
+  mesma interface: PostgreSQL/Prisma na nuvem (isolado por conta,
+  login obrigatório) e **memória do processo** no servidor local sem
+  banco (posse do operador por cookie reivindicada ao ligar;
+  reiniciar revoga tudo). Preferência em `Settings.remote` com
+  migração tolerante (`remoteAbsent`), backup v8 (dispositivos/
+  tokens nunca entram), tabelas `Remote*` + migration à mão (nuvem
+  desligada) e `ProjectionState` v9 retrocompatível (resumo de
+  dispositivos/último comando, nunca no telão). Sem servidor
+  acessível, a interface declara o limite em vez de fingir.
+- **Consequência:** o ministro avança do palco com latência de
+  polling (~1s até refletir) sem custo nem terceiro, e controle não
+  autorizado exige código vigente + aprovação + sessão válida;
+  em troca, o remoto depende do servidor ligado e da aba do operador
+  aberta/visível (timer de aba oculta é estrangulado pelo navegador),
+  o rate limiting é por processo (como o do login, distribuído é da
+  Fase 17) e a homologação em rede/celular reais e o culto simulado
+  de 2h seguem para o piloto.

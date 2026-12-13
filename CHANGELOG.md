@@ -9,6 +9,45 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 12 da evolução — controle remoto)
+
+- Celular do voluntário/ministro controla a projeção em `/remoto`
+  (mobile-first: frase atual/próxima grandes, avançar/voltar
+  enormes, itens do plano, emergência, tela preta/logo/ocultar,
+  enviar ao vivo e mensagem do palco — conforme o papel) pelo
+  servidor do próprio app, com polling curto e sem serviço pago:
+  funciona na nuvem (login na conta da igreja) e em servidor local
+  na rede da igreja sem internet (memória do processo, sem conta).
+  Sem servidor acessível, o painel declara o limite e o controle
+  segue na mesma máquina.
+- Pareamento seguro em três trancas: código temporário de uso único
+  gerado pelo operador (expira em 5 minutos, um ativo por vez, rate
+  limiting nas tentativas), aprovação explícita com papel
+  (operador completo, só avançar/voltar, só mensagens do palco,
+  somente leitura — padrão de menor privilégio) e sessão remota com
+  expiração (1–12h) e revogação imediata (individual, todas ou
+  desligando o remoto, que nasce desligado). Sem código e sem
+  aprovação, nenhum comando é aceito nem a frase é vista.
+- Confiabilidade: só o operador principal aplica comandos (outra aba
+  acompanha e pode assumir), pelos mesmos caminhos do teclado
+  (prévia × ao vivo, congelado e emergência locais mandam);
+  idempotência + sequência (retry não avança duas vezes, comando
+  atrasado é recusado), comando expira em 20s na fila sem disparar
+  depois, confirmação aplicada/expirada no celular, reconexão
+  automática e indicador de conexão nos dois lados.
+- Segurança/LGPD: token do dispositivo e código só como hash no
+  servidor, cookie httpOnly, validação de todo comando por schema,
+  estado refletido recortado pelo papel, auditoria básica de
+  comandos (quem/quando/o quê) visível ao operador com retenção
+  curta e sem IP/user-agent.
+- Modelo evolutivo: `Settings.remote` com schema/clamp/migração
+  tolerante, backup v8 (lê v1–v7; dispositivos/tokens nunca
+  entram), sync/nuvem/abas tolerantes, tabelas de dispositivos/
+  sessões/comandos/sala no PostgreSQL (migration à mão, nuvem
+  desligada) e `ProjectionState` v9 retrocompatível. Decisão D21,
+  guia em `docs/USER_GUIDE.md` (seção “Controle remoto”, incluindo
+  como rodar o servidor local).
+
 ### Adicionado (Fase 11 da evolução — monitor de retorno do palco)
 
 - Retorno profissional em `/projecao/palco` para a banda ler de

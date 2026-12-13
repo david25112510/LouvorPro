@@ -21,6 +21,8 @@ export interface SyncSnapshot {
   bibleAbsent?: boolean;
   /** Fase 11: snapshot antigo sem retorno do palco (preservar o local). */
   stageAbsent?: boolean;
+  /** Fase 12: snapshot antigo sem controle remoto (preservar o local). */
+  remoteAbsent?: boolean;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

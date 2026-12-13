@@ -287,6 +287,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // Fase 11: cliente antigo não envia stageMonitor — undefined
     // preserva layout/mensagens prontas do retorno na nuvem.
     stageMonitor: settings.stageMonitor,
+    // Fase 12: cliente antigo não envia remote — undefined preserva a
+    // preferência do controle remoto na nuvem. Dispositivos pareados,
+    // códigos e tokens nunca sobem por aqui (são do servidor).
+    remote: settings.remote,
   };
   await db.userSettings.upsert({
     where: { userId },

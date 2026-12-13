@@ -54,8 +54,17 @@ do culto/item por timestamp — iniciar/pausar/zerar/trocar item/
 estouro —, expiração e saneamento de mensagens, layouts/config
 clamp e migração, **isolamento da mensagem do palco** das saídas
 telão/transmissão/celular, backup v7 e projeção v8 retrocompatível —
-Fase 11; 217 testes no total. Leitura de longe em monitor real não é
-testável aqui e homologa no piloto).
+Fase 11) e `tests/remote.test.ts` (código de pareamento —
+formato/expiração/uso único —, aprovação/papéis/revogação/expiração
+de sessão, permissões por papel, idempotência/sequência de comandos,
+expiração de comando na fila, rate limiting, validação por schema,
+recorte do estado refletido por papel, operador principal, migração
+de `Settings.remote`, backup v8 e projeção v9 retrocompatível —
+Fase 12; 238 testes no total. Transporte real — nuvem, rede local da
+igreja, celular do voluntário, latência no culto simulado de 2h —
+não é testável aqui e homologa no piloto; o fluxo HTTP completo de
+pareamento no servidor local é verificado por smoke manual das
+rotas `/api/remoto/*`).
 
 O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
 teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda
