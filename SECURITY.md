@@ -45,6 +45,22 @@ corrigida.
   conta e sincronização são sempre rede.
 - **Sem banco, sem conta:** sem `DATABASE_URL`, as rotas de conta respondem
   503 explicado e o app segue em modo local — nada de conta "meio ligada".
+- **Controle remoto (Fase 12):** nasce desligado (opt-in). Pareamento em
+  três trancas — código temporário de 8 caracteres sem ambíguos
+  (≈40 bits, expira em 5 min, uso único, um ativo por vez, rate limit
+  por IP), aprovação explícita do operador principal com papel
+  (completo/avançar/mensagens/leitura, padrão de menor privilégio) e
+  sessão com expiração (1–12h) e revogação imediata. Token do
+  dispositivo e código só como SHA-256 com segredo; cookie httpOnly
+  `sameSite=lax` (`secure` sob HTTPS), checagem de origem nas
+  mutações, todo comando validado por schema e conferido contra
+  sessão/papel, idempotência + sequência contra avanço em dobro,
+  comando expira em 20s na fila, estado refletido recortado pelo
+  papel e auditoria quem/quando/o quê com retenção de 7 dias (sem
+  IP/user-agent — LGPD mínima). Na nuvem, isolado por conta com login
+  obrigatório; no servidor local sem banco, memória do processo com
+  posse do operador por cookie (reiniciar revoga tudo). Sem código e
+  sem aprovação, nenhum comando é aceito nem a frase é vista.
 
 ## Limites conhecidos (declarados, com fase para resolver)
 
@@ -60,6 +76,8 @@ corrigida.
 | Nuvem ainda não ligada | As práticas acima valem para o código; produção real ainda não foi exercitada | 15 |
 | Sem CI nem auditoria automática de dependências | Vulnerabilidade em dependência pode passar despercebida | 21 (CI antecipado) e 17 |
 | Dados locais em `localStorage` sem criptografia | Quem tem acesso ao navegador/computador lê músicas e preferências locais | Aceito no modo local; rever na 14/17 |
+| Servidor local do remoto em HTTP na rede da igreja (cookie sem `secure`, posse por primeiro navegador que liga) | Quem está na rede local pode tentar parear (precisa do código vigente + aprovação) ou reivindicar a posse se ligar antes do operador | Aceito para rede local confiável, declarado no guia; nunca expor o servidor local na internet; HTTPS/proxy e endurecimento na 17 |
+| Rate limit do remoto em memória do processo (pareamento/comandos) | Não vale entre instâncias serverless; adivinhação distribuída do código é freada pela entropia + expiração + aprovação, não só pelo limite | 17 (distribuído) |
 
 ## Direção
 

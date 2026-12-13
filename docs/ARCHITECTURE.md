@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–10
-da evolução mergeadas, a Fase 10 no PR #14; Fase 11 da evolução —
-monitor de retorno do palco — implementada em 2026-12-13, aguardando
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–11
+da evolução mergeadas, a Fase 11 no PR #15; Fase 12 da evolução —
+controle remoto — implementada em 2026-12-13, aguardando
 publicação/merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
@@ -47,6 +47,7 @@ flowchart LR
 | Autenticação | Própria: bcryptjs (12 rounds) + sessão httpOnly | Token no banco só como SHA-256; ver `SECURITY.md` |
 | Validação | zod nas rotas da API | Schemas em `lib/server/validation.ts` |
 | Tempo real local | BroadcastChannel + localStorage | Operador e projeção no mesmo navegador; zero infraestrutura |
+| Controle remoto | Rotas `/api/remoto` + polling curto | Sem serviço pago; nuvem ou servidor local na rede da igreja (D21) |
 | Áudio | Web Audio API (AnalyserNode, FFT) | Energia grave 40–150 Hz = bumbo |
 | Offline | PWA: `public/sw.js` + manifest | `/api/*` nunca é cacheado |
 | Bíblia | Bíblia Livre (BLIVRE, CC BY 3.0 BR) em JSON por livro | `public/biblia/*.json`, 66 arquivos, carregados sob demanda |
@@ -213,7 +214,47 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Monitor de retorno do palco (Fase 11, implementada, aguardando publicação/merge)
+## Controle remoto (Fase 12, implementada, aguardando publicação/merge)
+
+Canal remoto sobre o **servidor do próprio app** (rotas
+`/api/remoto/*` com polling curto — operador ~0,8s, celular ~1,2s):
+SSE/WebSocket exigiriam conexão longa que a hospedagem serverless
+não sustenta, e polling funciona igual na Vercel e em servidor local
+na rede da igreja, sem serviço pago. O estado ao vivo continua no
+navegador do **operador principal** (única aba que aplica comandos —
+outra aba da mesma conta acompanha e pode assumir): o celular
+enfileira o comando no servidor, o principal busca no heartbeat,
+aplica pelos mesmos caminhos do teclado (prévia × ao vivo, congelado
+e emergência locais nunca são contornados) e publica o **estado
+refletido** (frase atual/próxima, plano, exibição) recortado pelo
+papel. Núcleo puro em `lib/remote.ts` (código de pareamento de uso
+único com expiração, transições de dispositivo, matriz de permissões
+por papel completo/avançar/mensagens/leitura, idempotência por chave
++ sequência anti-atraso, expiração curta de comando na fila, rate
+limiting, schemas zod, recorte do estado por papel, principal
+substituível quando some); servidor em `lib/server/remote.ts` com
+dois armazenamentos da mesma interface — PostgreSQL/Prisma na nuvem
+(isolado por conta, login obrigatório) e memória do processo no
+servidor local sem banco (posse do operador por cookie httpOnly,
+reiniciar revoga tudo). Token do dispositivo e código só como
+SHA-256; auditoria é a tabela de comandos (quem/quando/o quê,
+retenção de 7 dias, limpeza oportunista; sem IP/user-agent).
+Apresentação em `components/operator/RemotePanel.tsx` (ligar/desligar,
+código, aprovação com papel, revogação, auditoria),
+`hooks/useRemoteOperator.ts` (heartbeat, aplicação, reconexão) e
+`components/remote/RemoteControl.tsx` em `/remoto` (mobile-first,
+confirmação aplicada/expirada, retry idempotente, wake lock).
+Preferência em `Settings.remote` (nasce desligada; migração tolerante
+via sinal `remoteAbsent`), backup v8 (lê v1–v7; dispositivos/tokens
+nunca entram), tabelas `RemotePairingCode`/`RemoteDevice`/
+`RemoteCommand`/`RemoteRoom` + coluna JSON `remote` (migration
+`20261213080000_fase12_controle_remoto` escrita à mão — nuvem
+desligada) e `ProjectionState` v9 retrocompatível (lê v1–v8; resumo
+de dispositivos/último comando, imediato, nunca renderizado no
+telão). Sem servidor acessível não há remoto — a interface declara o
+limite. Decisão D21.
+
+## Monitor de retorno do palco (Fase 11, mergeada no PR #15)
 
 Núcleo puro em `lib/stage-monitor.ts`: layouts do retorno
 (letra/letra+relógio/relógio/grade), configuração e mensagens prontas

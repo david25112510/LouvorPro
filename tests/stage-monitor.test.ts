@@ -290,7 +290,7 @@ test("aba antiga e snapshot antigo sinalizam stageAbsent (preservar atual)", () 
   assert.equal(snapshot?.settings.stageMonitor.layout, "letra");
 });
 
-test("backup v7 carrega o retorno; backup antigo sinaliza ausência", () => {
+test("backup v8 carrega o retorno; backup antigo sinaliza ausência", () => {
   const settings = {
     ...DEFAULT_SETTINGS,
     stageMonitor: withStageMonitorSettings(DEFAULT_SETTINGS.stageMonitor, {
@@ -306,7 +306,7 @@ test("backup v7 carrega o retorno; backup antigo sinaliza ausência", () => {
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 7);
+  assert.equal(file.version, 8); // Fase 12: backup v8
   const parsed = parseBackup(JSON.stringify(file));
   assert.ok(parsed.ok);
   if (parsed.ok) {
@@ -344,7 +344,7 @@ test("estado v8 carrega palco saneado; estado antigo ganha padrão seguro", () =
       campoInventado: "ignorado",
     },
   });
-  assert.equal(parsed?.version, 8);
+  assert.equal(parsed?.version, 9); // Fase 12: v9
   assert.equal(parsed?.stage?.layout, "grade");
   assert.equal(parsed?.stage?.message?.text, "Última vez");
   assert.equal(parsed?.stage?.nextItemTitle, "Santa ceia");
@@ -356,7 +356,7 @@ test("estado v8 carrega palco saneado; estado antigo ganha padrão seguro", () =
 
   // Estado v7 (sem stage) continua válido e ganha o retorno padrão.
   const old = parseProjectionState({ ...baseState(), version: 7, stage: undefined });
-  assert.equal(old?.version, 8);
+  assert.equal(old?.version, 9); // Fase 12: v9
   assert.equal(old?.stage?.layout, "letra");
   assert.equal(old?.stage?.message, undefined);
   assert.equal(old?.stage?.timer, undefined);
@@ -402,7 +402,7 @@ test("resolução ao vivo: mensagem/cronômetro imediatos, contexto do conteúdo
       timer,
     },
   });
-  assert.equal(resolved.version, 8);
+  assert.equal(resolved.version, 9); // Fase 12: v9
   assert.equal(resolved.phrase, "Frase ao vivo");
   // …mas layout/mensagem/cronômetro valem na hora (comando do operador).
   assert.equal(resolved.stage?.layout, "letra-relogio");

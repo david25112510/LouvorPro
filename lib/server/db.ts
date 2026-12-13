@@ -17,6 +17,7 @@ export interface DbDelegate {
   upsert: (args: unknown) => Promise<unknown>;
   delete: (args: unknown) => Promise<unknown>;
   deleteMany: (args?: unknown) => Promise<unknown>;
+  updateMany: (args: unknown) => Promise<unknown>;
 }
 
 export interface Db {
@@ -30,6 +31,11 @@ export interface Db {
   serviceItem: DbDelegate;
   userSettings: DbDelegate;
   syncState: DbDelegate;
+  // Fase 12: controle remoto (códigos, dispositivos, comandos, sala).
+  remotePairingCode: DbDelegate;
+  remoteDevice: DbDelegate;
+  remoteCommand: DbDelegate;
+  remoteRoom: DbDelegate;
   $transaction: <T>(fn: (tx: Db) => Promise<T>) => Promise<T>;
 }
 

@@ -22,6 +22,11 @@ model User {
   services     Service[]
   settings     UserSettings?
   syncState    SyncState?
+  // Fase 12: controle remoto (códigos, dispositivos, comandos, sala).
+  remotePairingCodes RemotePairingCode[]
+  remoteDevices      RemoteDevice[]
+  remoteCommands     RemoteCommand[]
+  remoteRoom         RemoteRoom?
 }
 
 model Session {
@@ -155,6 +160,11 @@ model UserSettings {
   // mensagens prontas e duração do aviso em JSON, saneados na leitura.
   // Mensagem ao vivo e cronômetro são do culto e não sobem.
   stageMonitor   Json   @default(dbgenerated("'{}'::jsonb"))
+  // Fase 12 da evolução (controle remoto): preferência (ligado/papel
+  // padrão/duração da sessão) em JSON, saneada na leitura.
+  // Dispositivos pareados, códigos e tokens vivem nas tabelas
+  // Remote* e nunca sobem por backup/sync de preferências.
+  remote         Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 
@@ -220,4 +230,85 @@ model ServiceItem {
   position       Int
 
   @@index([serviceId, position])
+}
+
+/// Código temporário de pareamento do controle remoto (Fase 12).
+/// Uso único, expira em minutos, um ativo por conta: gerar outro
+/// invalida o anterior. Só o SHA-256 do código fica no banco.
+model RemotePairingCode {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  codeHash  String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Dispositivo remoto pareado (celular do voluntário/ministro).
+/// Nasce "pending" e só comanda depois da aprovação do operador
+/// principal, com papel e expiração; revogar corta na hora. Token só
+/// como SHA-256; dado mínimo (nome informado, sem IP/user-agent).
+model RemoteDevice {
+  id            String          @id @default(cuid())
+  userId        String
+  user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name          String
+  tokenHash     String          @unique
+  // completo | avancar | mensagens | leitura (lib/remote.ts)
+  role          String          @default("avancar")
+  // pending | approved | refused | revoked (expired é derivado)
+  status        String          @default("pending")
+  expiresAt     DateTime?
+  lastSeenAt    DateTime?
+  // Maior sequência já aceita do dispositivo (anti comando atrasado).
+  lastClientSeq Int             @default(0)
+  approvedAt    DateTime?
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  commands      RemoteCommand[]
+
+  @@index([userId, status])
+}
+
+/// Comando remoto enfileirado para o operador principal aplicar.
+/// A unicidade (deviceId, clientCommandId) é a idempotência: retry
+/// de rede confirma sem avançar duas vezes. A tabela também é a
+/// auditoria (quem/quando/o quê), com retenção curta e limpeza.
+model RemoteCommand {
+  id              String       @id @default(cuid())
+  userId          String
+  user            User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  deviceId        String
+  device          RemoteDevice @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  // Nome no momento do comando (auditoria legível mesmo após revogar).
+  deviceName      String
+  clientCommandId String
+  clientSeq       Int
+  type            String
+  payload         Json         @default(dbgenerated("'{}'::jsonb"))
+  // queued | applied | expired | ignored
+  status          String       @default("queued")
+  serverSeq       Int          @default(autoincrement())
+  expiresAt       DateTime
+  appliedAt       DateTime?
+  createdAt       DateTime     @default(now())
+
+  @@unique([deviceId, clientCommandId])
+  @@index([userId, status, serverSeq])
+}
+
+/// Sala remota da conta: operador principal (aba que aplica os
+/// comandos) e estado refletido publicado para os dispositivos
+/// lerem. O conteúdo ao vivo continua no navegador do operador.
+model RemoteRoom {
+  userId              String    @id
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  principalInstanceId String?
+  principalSeenAt     DateTime?
+  state               Json      @default(dbgenerated("'{}'::jsonb"))
+  stateUpdatedAt      DateTime?
+  updatedAt           DateTime  @updatedAt
 }

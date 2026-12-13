@@ -48,8 +48,10 @@ import type {
   StageMessage,
   TransitionType,
 } from "@/lib/types";
+import type { RemoteOperatorState } from "@/hooks/useRemoteOperator";
 import { OperatorSettings } from "./OperatorSettings";
 import { OutputsPanel } from "./OutputsPanel";
+import { RemotePanel } from "./RemotePanel";
 import { StageMonitorPanel } from "./StageMonitorPanel";
 
 export interface OperatorPanelProps {
@@ -118,6 +120,8 @@ export interface OperatorPanelProps {
   /** Fase 8: mídia local dos temas e recarga após guardar/remover. */
   themeMedia: ThemeMediaMap;
   onThemeMediaChange: () => void;
+  /** Fase 12: controle remoto (pareamento, dispositivos, auditoria). */
+  remote: RemoteOperatorState;
 }
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -786,6 +790,12 @@ export function OperatorPanel(props: OperatorPanelProps) {
         onTimerCommand={props.onTimerCommand}
         stageConnection={props.outputConnections.stage}
         onOpenStage={() => props.onOpenOutput("stage")}
+      />
+
+      <RemotePanel
+        settings={settings}
+        setSettings={setSettings}
+        remote={props.remote}
       />
 
       <OutputsPanel

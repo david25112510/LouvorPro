@@ -18,6 +18,7 @@ import type {
   OutputSettings,
   ProjectionAudio,
   ProjectionState,
+  RemoteProjection,
 } from "@/lib/types";
 
 /**
@@ -47,8 +48,13 @@ export function useLiveProjection(input: {
    * hora, não são conteúdo do telão.
    */
   stage: StageImmediate;
+  /**
+   * Controle remoto (Fase 12): resumo de dispositivos/último comando
+   * vale na hora, não é conteúdo do telão.
+   */
+  remote?: RemoteProjection;
 }) {
-  const { preview, mode, churchLogo, outputs, audio, stage } = input;
+  const { preview, mode, churchLogo, outputs, audio, stage, remote } = input;
   const [commands, setCommands] =
     useState<LiveCommands>(DEFAULT_LIVE_COMMANDS);
   const [liveState, setLiveState] = useState<ProjectionState | null>(null);
@@ -65,6 +71,7 @@ export function useLiveProjection(input: {
     outputs: OutputSettings;
     audio: ProjectionAudio;
     stage: StageImmediate;
+    remote?: RemoteProjection;
   } | null>(null);
   if (
     lastResolution === null ||
@@ -74,7 +81,8 @@ export function useLiveProjection(input: {
     lastResolution.logo !== churchLogo ||
     lastResolution.outputs !== outputs ||
     lastResolution.audio !== audio ||
-    lastResolution.stage !== stage
+    lastResolution.stage !== stage ||
+    lastResolution.remote !== remote
   ) {
     const first = lastResolution === null;
     setLastResolution({
@@ -85,6 +93,7 @@ export function useLiveProjection(input: {
       outputs,
       audio,
       stage,
+      remote,
     });
     setLiveState((previous) =>
       resolveLiveState({
@@ -96,6 +105,7 @@ export function useLiveProjection(input: {
         outputs,
         audio,
         stage,
+        remote,
       }),
     );
   }
@@ -147,9 +157,10 @@ export function useLiveProjection(input: {
         outputs,
         audio,
         stage,
+        remote,
       }),
     );
-  }, [audio, churchLogo, commands, outputs, preview, stage]);
+  }, [audio, churchLogo, commands, outputs, preview, remote, stage]);
 
   /** Backup importado: comandos zerados e ao vivo renasce da prévia. */
   const resetLive = useCallback(() => {

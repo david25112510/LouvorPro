@@ -619,6 +619,110 @@ export interface StageProjection {
   estimatedTotalSec?: number;
 }
 
+/**
+ * Controle remoto (Fase 12 da evolução, decisão D21).
+ *
+ * O celular do voluntário/ministro controla a projeção pelo servidor
+ * do próprio app (rotas /api/remoto + polling — sem serviço pago,
+ * funciona na nuvem e em servidor local na rede da igreja). Nada é
+ * aceito sem pareamento: código temporário de uso único gerado pelo
+ * operador, aprovação explícita com papel, sessão remota com
+ * expiração e revogação imediata. A preferência (ligado/papel padrão/
+ * duração da sessão) mora em `Settings.remote` e viaja em backup/
+ * nuvem/abas com migração tolerante; dispositivos, códigos, tokens e
+ * comandos NUNCA viajam em backup — são do servidor e do culto.
+ * A lógica pura vive em lib/remote.ts.
+ */
+
+/** Papel do dispositivo remoto, definido na aprovação pelo operador. */
+export type RemoteRole = "completo" | "avancar" | "mensagens" | "leitura";
+
+export interface RemoteSettings {
+  /**
+   * Controle remoto ligado neste operador. Nasce DESLIGADO (opt-in):
+   * desligar corta as sessões remotas na hora no servidor.
+   */
+  enabled: boolean;
+  /** Papel sugerido ao aprovar um dispositivo (menor privilégio). */
+  defaultRole: RemoteRole;
+  /** Duração da sessão remota após a aprovação, em horas (1–12). */
+  sessionHours: number;
+}
+
+/** Comandos que um dispositivo remoto pode pedir (validados por schema). */
+export type RemoteCommandType =
+  | "next"
+  | "prev"
+  | "planItem"
+  | "emergency"
+  | "black"
+  | "logo"
+  | "hidden"
+  | "sendLive"
+  | "stageMessage"
+  | "clearStageMessage";
+
+export interface RemoteCommandPayload {
+  /** planItem: id do item do plano do culto. */
+  itemId?: string;
+  /** stageMessage: texto do aviso exclusivo do palco. */
+  text?: string;
+}
+
+/** Ciclo de vida do dispositivo pareado (servidor é a fonte da verdade). */
+export type RemoteDeviceStatus =
+  | "pending"
+  | "approved"
+  | "refused"
+  | "revoked"
+  | "expired";
+
+/** Item do plano como o remoto enxerga (só o necessário, LGPD mínima). */
+export interface RemotePlanItem {
+  id: string;
+  title: string;
+  /** Tipo legível (ex.: "Música", "Versículo"). */
+  kind: string;
+  current: boolean;
+}
+
+/**
+ * Estado refletido que o operador principal publica no servidor para
+ * o remoto ler (frase atual/próxima, item, comandos de exibição).
+ * É derivado do estado ao vivo — o servidor nunca inventa conteúdo.
+ */
+export interface RemoteStateSnapshot {
+  phrase: string;
+  nextPhrase: string;
+  title: string;
+  section?: string;
+  displayMode: DisplayMode;
+  emergency: boolean;
+  frozen: boolean;
+  operatorMode: OperatorMode;
+  /** Há prévia aguardando "Enviar ao vivo" (modo prévia). */
+  pendingPreview: boolean;
+  planItems: RemotePlanItem[];
+  /** Aviso do palco vigente (só papéis completo/mensagens recebem). */
+  stageMessageText?: string;
+  /** Epoch ms da publicação pelo operador principal. */
+  updatedAt: number;
+}
+
+/**
+ * Resumo do remoto que viaja no estado da projeção (v9): quantos
+ * dispositivos aprovados estão conectados e o último comando remoto
+ * aplicado. Não é renderizado no telão — serve ao operador e ao
+ * retorno do palco; projeção antiga ignora o campo.
+ */
+export interface RemoteProjection {
+  connectedDevices: number;
+  pendingDevices: number;
+  lastCommandAt?: number;
+  /** Rótulo legível, ex.: "Avançar (Celular do ministro)". */
+  lastCommandLabel?: string;
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -652,6 +756,8 @@ export interface Settings {
   bible: BibleSettings;
   /** Retorno do palco (Fase 11); ausente em dado antigo ganha padrões. */
   stageMonitor: StageMonitorSettings;
+  /** Controle remoto (Fase 12); ausente em dado antigo ganha padrões. */
+  remote: RemoteSettings;
 }
 
 /**
@@ -826,7 +932,9 @@ export interface VerseOfDayProjection {
  * (`stage` — layout, mensagem exclusiva do palco com expiração,
  * cronômetro do culto/item por timestamp e contexto do plano);
  * projeção antiga ignora o campo e a mensagem nunca é renderizada
- * fora da saída palco.
+ * fora da saída palco. Versão 9 (Fase 12): resumo do controle
+ * remoto (`remote` — dispositivos conectados e último comando
+ * aplicado); não é renderizado no telão e projeção antiga ignora.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -834,7 +942,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -888,6 +996,12 @@ export interface ProjectionState {
    * telão/transmissão/celular ignoram o campo inteiro.
    */
   stage?: StageProjection;
+  /**
+   * Fase 12: resumo do controle remoto (dispositivos conectados,
+   * último comando). Imediato como saídas/áudio/palco; nunca
+   * renderizado no telão/transmissão/celular.
+   */
+  remote?: RemoteProjection;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;

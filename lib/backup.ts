@@ -36,15 +36,18 @@ export const BACKUP_APP = "louvorpro";
  * computador de origem e é reimportado no destino); a v7 (Fase 11)
  * carrega a configuração do retorno do palco nas preferências
  * (layout, mensagens prontas e duração do aviso — a mensagem ao vivo
- * e o cronômetro são do culto, não entram no backup).
- * Backups v1–v6 continuam importáveis — os campos novos ganham os
+ * e o cronômetro são do culto, não entram no backup); a v8 (Fase 12)
+ * carrega a preferência do controle remoto (ligado/papel padrão/
+ * duração da sessão — dispositivos pareados, códigos e tokens são do
+ * servidor e NUNCA entram no backup, por segurança).
+ * Backups v1–v7 continuam importáveis — os campos novos ganham os
  * padrões seguros na leitura (lib/schemas.ts), o themeIndex legado
  * migra para themeId e o setlist vira um culto sem data, sem perda.
  * Arquivo de mídia local de tema nunca entra no backup (fica só neste
  * navegador); o tema guarda o nome para reenviar depois de restaurar.
  */
-export const BACKUP_VERSION = 7;
-export const SUPPORTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7] as const;
+export const BACKUP_VERSION = 8;
+export const SUPPORTED_BACKUP_VERSIONS = [1, 2, 3, 4, 5, 6, 7, 8] as const;
 
 export interface BackupData {
   songs: Song[];
@@ -56,6 +59,8 @@ export interface BackupData {
   bibleAbsent?: boolean;
   /** Backup antigo sem retorno do palco: importar preserva o atual. */
   stageAbsent?: boolean;
+  /** Backup antigo sem controle remoto: importar preserva o atual. */
+  remoteAbsent?: boolean;
 }
 
 export interface BackupFile extends BackupData {
@@ -66,7 +71,7 @@ export interface BackupFile extends BackupData {
 
 const backupSchema = z.object({
   app: z.literal(BACKUP_APP),
-  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4), z.literal(5), z.literal(6), z.literal(7), z.literal(8)]),
   exportedAt: z.string().max(40),
   songs: songsSchema,
   setlist: setlistSchema,
@@ -174,6 +179,7 @@ export function parseBackup(input: string | unknown): BackupParseResult {
     data: {
       bibleAbsent: !(rawSettings && "bible" in rawSettings),
       stageAbsent: !(rawSettings && "stageMonitor" in rawSettings),
+      remoteAbsent: !(rawSettings && "remote" in rawSettings),
       songs,
       setlist: active
         ? deriveSetlist(active, songs)

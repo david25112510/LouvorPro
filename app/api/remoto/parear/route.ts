@@ -1,0 +1,70 @@
+import { NextResponse } from "next/server";
+import { PAIRING_RATE_LIMIT } from "@/lib/remote";
+import { jsonError, readJson } from "@/lib/server/http";
+import {
+  clientIp,
+  hashRemoteSecret,
+  isHttpsRequest,
+  isSameOrigin,
+  newRemoteToken,
+  remoteRateLimited,
+  remoteStore,
+  setRemoteCookie,
+} from "@/lib/server/remote";
+import { firstZodError, remotePairRequestSchema } from "@/lib/server/validation";
+
+/**
+ * Dispositivo remoto apresenta o código de pareamento. O código é
+ * consumido (uso único) e o dispositivo nasce AGUARDANDO aprovação
+ * do operador principal — sem aprovação, nenhum comando é aceito.
+ * O token da sessão remota vai em cookie httpOnly; no servidor, só
+ * o hash. Tentativas são limitadas por IP e a resposta de erro é a
+ * mesma para código errado, expirado ou já usado.
+ */
+export async function POST(request: Request) {
+  if (!isSameOrigin(request)) return jsonError(403, "Origem não permitida.");
+  const now = Date.now();
+  const limit = remoteRateLimited(
+    `parear:${clientIp(request)}`,
+    PAIRING_RATE_LIMIT,
+    now,
+  );
+  if (limit.limited) {
+    return jsonError(
+      429,
+      "Muitas tentativas de pareamento. Aguarde alguns minutos e tente de novo.",
+    );
+  }
+  const parsed = remotePairRequestSchema.safeParse(await readJson(request));
+  if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
+
+  const store = await remoteStore();
+  await store.cleanup(now);
+  const claimed = await store.claimPairingCode(
+    hashRemoteSecret(parsed.data.code),
+    now,
+  );
+  if (!claimed) {
+    return jsonError(
+      401,
+      "Código inválido, expirado ou já usado. Peça um código novo ao operador.",
+    );
+  }
+  const token = newRemoteToken();
+  const device = await store.createDevice({
+    roomKey: claimed.roomKey,
+    name: parsed.data.deviceName ?? "Celular",
+    tokenHash: hashRemoteSecret(token),
+    // Papel inicial é o de menor privilégio; o operador define o
+    // papel de verdade na aprovação.
+    role: "avancar",
+    now,
+  });
+  await setRemoteCookie(token, isHttpsRequest(request));
+  return NextResponse.json({
+    status: "pending",
+    deviceId: device.id,
+    deviceName: device.name,
+    serverTime: now,
+  });
+}

@@ -4,6 +4,7 @@ import {
   mergeStageProjection,
   type StageImmediate,
 } from "./stage-monitor";
+import { normalizeRemoteProjection } from "./remote";
 import type {
   DisplayMode,
   OperatorMode,
@@ -11,6 +12,7 @@ import type {
   OutputSettings,
   ProjectionAudio,
   ProjectionState,
+  RemoteProjection,
   PulseMode,
   ShortcutAction,
   ShortcutMap,
@@ -391,6 +393,12 @@ export interface ResolveLiveInput {
    * continua vindo do conteúdo ao vivo.
    */
   stage?: StageImmediate;
+  /**
+   * Controle remoto (Fase 12): resumo de dispositivos/último comando
+   * é status do operador — vale na hora nos dois modos e mesmo
+   * congelado, como saídas/áudio/palco. Nunca renderizado no telão.
+   */
+  remote?: RemoteProjection;
 }
 
 /**
@@ -425,7 +433,9 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // Fase 10: Bíblia profissional/versículo do dia no conteúdo (v7).
     // Fase 11: retorno do palco (v8) — mensagem/cronômetro imediatos,
     // contexto do conteúdo ao vivo.
-    version: 8,
+    // Fase 12: resumo do controle remoto (v9) — status imediato.
+    version: 9,
+    remote: normalizeRemoteProjection(input.remote ?? content.remote),
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     audio: normalizeProjectionAudio(input.audio ?? content.audio),
     stage: mergeStageProjection(content.stage, input.stage),
