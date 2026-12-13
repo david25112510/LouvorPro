@@ -22,7 +22,12 @@ import { isValidLogoDataUrl } from "./operator";
 import { createSong } from "./library";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
-import type { ServicePlan, Settings, Song } from "./types";
+import {
+  normalizeWindowGeometries,
+  normalizeWindowGeometry,
+  type WindowGeometry,
+} from "./outputs";
+import type { OutputRole, ServicePlan, Settings, Song } from "./types";
 
 export { DEFAULT_SETTINGS };
 
@@ -54,6 +59,9 @@ export const STORAGE_KEYS = {
   // Logo da igreja (Fase 4): só neste navegador — não vai para a nuvem
   // nem para o backup (é imagem grande e específica deste computador).
   churchLogo: "louvorpro.church-logo.v1",
+  // Posição/tamanho das janelas de saída (Fase 7): só neste computador
+  // (layout de monitores), fora de nuvem e backup — como o logo.
+  outputWindows: "louvorpro.output-windows.v1",
 } as const;
 
 const KEYS = STORAGE_KEYS;
@@ -541,4 +549,33 @@ export function saveChurchLogo(dataUrl: string): boolean {
 
 export function removeChurchLogo(): boolean {
   return removeLocal(KEYS.churchLogo);
+}
+
+// ---- Janelas de saída: posição/tamanho lembrados (Fase 7, só local) ----
+
+/** Geometrias lembradas por papel, saneadas; ausente/corrompido = {}. */
+export function loadOutputWindowGeometries(): Partial<
+  Record<OutputRole, WindowGeometry>
+> {
+  return normalizeWindowGeometries(readJson(KEYS.outputWindows));
+}
+
+/** Lembra a geometria de uma saída sem apagar as demais. */
+export function saveOutputWindowGeometry(
+  role: OutputRole,
+  geometry: WindowGeometry,
+): boolean {
+  const normalized = normalizeWindowGeometry(geometry);
+  if (!normalized) return false;
+  return writeLocal(KEYS.outputWindows, {
+    ...loadOutputWindowGeometries(),
+    [role]: normalized,
+  });
+}
+
+/** Esquece a posição lembrada de uma saída (volta ao tamanho padrão). */
+export function removeOutputWindowGeometry(role: OutputRole): boolean {
+  const geometries = loadOutputWindowGeometries();
+  delete geometries[role];
+  return writeLocal(KEYS.outputWindows, geometries);
 }

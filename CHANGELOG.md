@@ -9,6 +9,46 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 7 da evolução — motor de projeção profissional)
+
+- Quatro saídas com papéis, cada uma em janela/rota própria recebendo
+  o mesmo estado ao vivo: telão principal (`/projecao`, visual
+  aprovado intacto), retorno do palco (`/projecao/palco`, frase atual
+  e próxima em destaque — base da Fase 11), transmissão
+  (`/projecao/transmissao`, lower-third com fundo transparente ou
+  chroma verde/magenta quando configurado — base da Fase 13) e
+  celular (`/projecao/celular`, enxuto e legível). Emergência limpa a
+  transmissão; tela preta na transmissão com fundo transparente/chroma
+  é “nada” na live; rota de saída desconhecida e falha na janela
+  mostram tela calma com identidade, nunca erro técnico.
+- Segunda tela: abrir/focar/reabrir cada saída do painel, posição e
+  tamanho da janela lembrados neste computador (fora de nuvem/backup),
+  detecção de telas (Window Management API) com permissão e fallback
+  manual de arrastar, abertura direta na tela detectada e tela cheia
+  por clique na janela (Fullscreen API com fallback gracioso).
+- Configuração por saída salva como preferência (`Settings.outputs`):
+  proporção alvo automática/16:9/4:3/21:9/personalizada sem corte
+  (letterbox centrado), área segura horizontal/vertical, escala de
+  fonte, alinhamento, posição vertical, espelhamento e mostrar ou não
+  a próxima frase — com schema/clamp e migração de preferências,
+  backup e nuvem antigos sem perda.
+- Robustez ao vivo: presença por saída (ack/heartbeat/`bye` com
+  papel+instância), operador detecta saída fechada/reconectando,
+  alerta e reabre com um clique sem derrubar as outras; reconexão por
+  handshake (`request-state`) restaura o estado ao fechar/recarregar
+  sem piscar conteúdo errado; projeção nesta tela como fallback;
+  fluxo simples do voluntário intacto.
+- Desempenho: pulso só no telão e `requestAnimationFrame` apenas
+  enquanto há decaimento, palavra por palavra só no telão,
+  `prefers-reduced-motion` e pausa respeitados em todas as saídas,
+  listeners/timers limpos ao trocar/fechar saída, transições
+  preservadas (transmissão usa fade).
+- Modelo evolutivo: `ProjectionState` v4 retrocompatível (lê
+  v1/v2/v3), mensagens de presença com papel retrocompatíveis, coluna
+  `outputs` (JSON) em `UserSettings` com migration escrita à mão
+  (nuvem desligada). Decisão D16, guia em `docs/USER_GUIDE.md`.
+  Suíte de 129 testes (17 novos do motor de projeção).
+
 ### Adicionado (Fase 6 da evolução — plano do culto profissional)
 
 - Cultos nomeados e datados (nome, data, horário, tipo, responsável,

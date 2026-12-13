@@ -19,6 +19,12 @@
  * nos dois modos; congelado bloqueia troca de conteúdo até descongelar.
  * Modo simplificado e projeção nesta tela operam sempre em direto.
  *
+ * Fase 7 (motor de projeção): quatro saídas com papéis (telão,
+ * retorno do palco, transmissão, celular), cada uma em janela própria
+ * com configuração salva, posição lembrada e presença acompanhada —
+ * saída caída é detectada e reaberta num clique, sem derrubar as
+ * outras; projetar nesta tela continua o fallback.
+ *
  * Fase 6 (plano do culto): o item atual do culto ativo manda no
  * conteúdo — música com frases/seções/arranjo, versículo, aviso,
  * contagem, relógio, mídia, preta/logo — e avançar atravessa os itens
@@ -48,10 +54,22 @@ import type { BackupData } from "@/lib/backup";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
   loadChurchLogo,
+  loadOutputWindowGeometries,
   markSeeded,
   removeChurchLogo,
+  removeOutputWindowGeometry,
   saveChurchLogo,
 } from "@/lib/repository";
+import {
+  geometryForScreen,
+  OUTPUT_LABELS,
+  OUTPUT_ROLES,
+  OUTPUT_ROUTES,
+  outputNeedsAttention,
+  outputWindowName,
+  windowFeatures,
+  type ScreenInfo,
+} from "@/lib/outputs";
 import {
   executionPhrases,
   isActiveSong,
@@ -68,6 +86,7 @@ import {
 } from "@/lib/service-plan";
 import { THEMES } from "@/lib/themes";
 import type {
+  OutputRole,
   PlanItem,
   PlanProjection,
   ProjectionState,
@@ -293,7 +312,7 @@ export function LouvorApp() {
         : undefined;
     const itemTitle = item ? planItemTitle(item, songs) : "";
     return {
-      version: 3,
+      version: 4,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -340,6 +359,7 @@ export function LouvorApp() {
       churchLogoDataUrl: churchLogo ?? undefined,
       planItemId: item?.id,
       planItem: planProjection,
+      outputs: settings.outputs,
     };
   }, [
     bible.pages,
@@ -379,10 +399,18 @@ export function LouvorApp() {
     preview: previewState,
     mode: effectiveMode,
     churchLogo,
+    outputs: settings.outputs,
   });
 
-  const { publishCurrent, handlePulse, stagePulse, beatFlash, connection } =
-    useProjectionPublisher(live, suppressPulse);
+  const {
+    publishCurrent,
+    handlePulse,
+    stagePulse,
+    beatFlash,
+    connection,
+    outputConnections,
+    markOutputClosed,
+  } = useProjectionPublisher(live, suppressPulse);
 
   // Fase 5: utilização registrada ao projetar — quando uma música
   // entra no telão (conteúdo visível, sem Bíblia/emergência), conta
@@ -671,22 +699,64 @@ export function LouvorApp() {
     onAction: handleShortcut,
   });
 
-  const openProjection = () => {
-    publishCurrent();
-    const popup = window.open(
-      "/projecao",
-      "louvorpro-projecao",
-      "popup,width=1280,height=720",
-    );
-    if (!popup) {
-      setPopupError(
-        "O navegador bloqueou a janela de projeção. Permita pop-ups para este site e tente de novo — ou use “Projetar nesta tela”.",
+  // Fase 7: janelas das saídas abertas por esta aba. O handle permite
+  // focar a janela existente e detectar o fechamento (complemento ao
+  // aviso `bye` e ao heartbeat) para oferecer reabrir num clique.
+  const outputWindowsRef = useRef<
+    Partial<Record<OutputRole, Window | null>>
+  >({});
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      for (const role of OUTPUT_ROLES) {
+        const handle = outputWindowsRef.current[role];
+        if (handle) markOutputClosed(role, handle.closed);
+      }
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [markOutputClosed]);
+
+  /**
+   * Abre (ou foca/reabre) a janela de uma saída: posição/tamanho
+   * lembrados neste computador, ou a tela detectada escolhida. Popup
+   * bloqueado vira mensagem compreensível com o fallback nesta tela.
+   */
+  const openOutput = useCallback(
+    (role: OutputRole, screen?: ScreenInfo) => {
+      publishCurrent();
+      const existing = outputWindowsRef.current[role];
+      if (existing && !existing.closed && !screen) {
+        existing.focus();
+        setPopupError(null);
+        return;
+      }
+      const geometry = screen
+        ? geometryForScreen(screen)
+        : (loadOutputWindowGeometries()[role] ?? null);
+      const popup = window.open(
+        OUTPUT_ROUTES[role],
+        outputWindowName(role),
+        windowFeatures(role, geometry),
       );
-      return;
-    }
-    setPopupError(null);
-    popup.focus();
-  };
+      if (!popup) {
+        setPopupError(
+          `O navegador bloqueou a janela de ${OUTPUT_LABELS[role].toLowerCase()}. Permita pop-ups para este site e tente de novo — ou use “Projetar nesta tela”.`,
+        );
+        return;
+      }
+      outputWindowsRef.current[role] = popup;
+      markOutputClosed(role, false);
+      setPopupError(null);
+      popup.focus();
+    },
+    [markOutputClosed, publishCurrent],
+  );
+
+  const openProjection = useCallback(() => openOutput("main"), [openOutput]);
+
+  const forgetOutputGeometry = useCallback((role: OutputRole) => {
+    removeOutputWindowGeometry(role);
+  }, []);
 
   const projectInPage = () => {
     controls.show();
@@ -782,7 +852,7 @@ export function LouvorApp() {
         onMouseMove={controls.wake}
         onTouchStart={controls.wake}
       >
-        <Stage state={live} pulse={stagePulse} />
+        <Stage state={live} pulse={stagePulse} role="main" output={settings.outputs.main} />
         <button
           type="button"
           className={`absolute right-4 bottom-4 z-20 rounded-pilula bg-noite/60 px-4 py-2 text-sm font-semibold text-texto backdrop-blur transition-opacity duration-500 ${
@@ -855,6 +925,32 @@ export function LouvorApp() {
           {popupError}
         </Alert>
       )}
+      {outputNeedsAttention(outputConnections.main) &&
+        !inPageProjection && (
+          <Alert
+            tone="alerta"
+            className="mb-4"
+            actions={
+              <>
+                <Button size="sm" variant="primary" onClick={openProjection}>
+                  Reabrir telão
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    projectInPage();
+                  }}
+                >
+                  Projetar nesta tela
+                </Button>
+              </>
+            }
+          >
+            {outputConnections.main === "fechada"
+              ? "A janela do telão foi fechada. Reabra com um clique — ela volta ao conteúdo atual sozinha, sem reiniciar o culto."
+              : "A janela do telão parou de responder. Se ela voltar, reconecta sozinha; ou reabra com um clique."}
+          </Alert>
+        )}
       {planBibleError && (
         <Alert
           tone="alerta"
@@ -955,6 +1051,9 @@ export function LouvorApp() {
             onOpenSetlist={() => setTab("plano")}
             onLogoChange={handleLogoChange}
             onClearHistory={clearHistory}
+            outputConnections={outputConnections}
+            onOpenOutput={openOutput}
+            onForgetGeometry={forgetOutputGeometry}
           />
         ))}
 

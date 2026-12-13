@@ -26,7 +26,7 @@ Fase 1 (2026-12-12, `npm test`: 21 pass, 0 fail):
 | `tests/bible.test.ts` (10) | Os 66 livros cadastrados, referência por extenso/com dois-pontos, sem acento, abreviação, capítulo inteiro, intervalo de versículos, Jó × João, livro de um capítulo, erros amigáveis, paginação sem cortar versículo |
 | `tests/sync.test.ts` (4) | "Última escrita vence" (`resolveSync`), oferta de importação em conta nova, fila offline guardando só o snapshot mais recente, isolamento por usuário (`onlyOwnedBy`/`isOwnedBy`) |
 
-Desde então a suíte cresceu com cada fase (112 testes na Fase 6):
+Desde então a suíte cresceu com cada fase (129 testes na Fase 7):
 `tests/regressao-fase1.test.ts` (regressões da auditoria),
 `tests/operator.test.ts` (prévia×ao vivo, comandos, atalhos — Fase 4),
 `tests/library.test.ts` (busca/filtros, ordem de execução,
@@ -35,7 +35,12 @@ antigos e contagem de uso — Fase 5) e `tests/service-plan.test.ts`
 (migração do setlist antigo, schema tolerante, duplicar/modelo/
 histórico, reordenação, blocos, duração total, navegação entre itens
 pulando indisponível, contagem regressiva pura, validação de mídia,
-exportação texto/JSON, backup v2→v3 e projeção v3 — Fase 6).
+exportação texto/JSON, backup v2→v3 e projeção v3 — Fase 6) e
+`tests/outputs.test.ts` (papéis/rotas, padrão/clamp/migração da
+configuração por saída, proporção sem corte, área segura, escala de
+fonte, status/recuperação por saída, mensagens de presença com
+papel, projeção v4 retrocompatível, geometria lembrada e detecção de
+telas saneada — Fase 7).
 
 O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
 teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda

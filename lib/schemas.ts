@@ -6,6 +6,7 @@ import {
   normalizeShortcuts,
   normalizeTransition,
 } from "./operator";
+import { normalizeOutputSettings } from "./outputs";
 import type {
   BibleProjection,
   Phrase,
@@ -38,6 +39,8 @@ export const DEFAULT_SETTINGS: Settings = {
   transitionType: DEFAULT_TRANSITION.type,
   transitionMs: DEFAULT_TRANSITION.durationMs,
   shortcuts: { ...DEFAULT_SHORTCUTS },
+  // Fase 7: saídas com os padrões por papel (telão como sempre foi).
+  outputs: normalizeOutputSettings(undefined),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -416,6 +419,12 @@ export const settingsSchema = z.object({
     .record(z.string().max(40), z.string().max(24))
     .transform((value) => normalizeShortcuts(value))
     .default({ ...DEFAULT_SHORTCUTS }),
+  // Fase 7 — configuração por saída; ausente em backup/nuvem antigos,
+  // campo errado saneia por papel/campo (lib/outputs.ts).
+  outputs: z
+    .unknown()
+    .optional()
+    .transform((value) => normalizeOutputSettings(value)),
 });
 
 export const snapshotSchema = z.object({
@@ -460,13 +469,13 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v2 (Fase 4), retrocompatível: campos novos são
+ * Estado da projeção v4 (Fase 7), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
  * estado v1 (sem version/displayMode/…) continua válido e um estado v2
  * lido por código antigo só tem campos a mais, ignorados.
  */
 export const projectionStateSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3), z.literal(4)]).optional(),
   phrase: z.string().max(2000),
   nextPhrase: z.string().max(2000),
   songTitle: z.string().max(500),
@@ -491,6 +500,13 @@ export const projectionStateSchema = z.object({
   // Fase 6: item do plano. Mídia só aceita referência já validada na
   // origem (http/https ou caminho); esquema perigoso derruba o campo,
   // nunca o estado inteiro — ver parseProjectionState.
+  // Fase 7: configuração das saídas; saneada campo a campo na leitura.
+  outputs: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeOutputSettings(value),
+    ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
     .object({
@@ -522,19 +538,34 @@ export const projectionMessageSchema = z.discriminatedUnion("type", [
   z.object({
     type: z.literal("request-state"),
     requestId: z.string().max(120).optional(),
+    // Fase 7: qual saída pede; ausente (mensagem antiga) = telão.
+    role: z.enum(["main", "stage", "stream", "mobile"]).optional(),
+    outputId: z.string().min(1).max(120).optional(),
   }),
   // Handshake/heartbeat da Fase 4: a projeção confirma presença.
+  // Fase 7: role/outputId dizem qual saída confirmou.
   z.object({
     type: z.literal("ack"),
     seq: z.number().int().min(0).optional(),
     session: z.string().min(1).max(120).optional(),
     at: z.number().finite().min(0),
+    role: z.enum(["main", "stage", "stream", "mobile"]).optional(),
+    outputId: z.string().min(1).max(120).optional(),
   }),
   z.object({
     type: z.literal("heartbeat"),
     seq: z.number().int().min(0).optional(),
     session: z.string().min(1).max(120).optional(),
     at: z.number().finite().min(0),
+    role: z.enum(["main", "stage", "stream", "mobile"]).optional(),
+    outputId: z.string().min(1).max(120).optional(),
+  }),
+  // Fase 7: saída fechando/recarregando avisa para o operador reabrir.
+  z.object({
+    type: z.literal("bye"),
+    at: z.number().finite().min(0),
+    role: z.enum(["main", "stage", "stream", "mobile"]).optional(),
+    outputId: z.string().min(1).max(120).optional(),
   }),
 ]);
 
@@ -642,6 +673,7 @@ export function clampSettings(
       true,
     ),
     shortcuts: normalizeShortcuts(raw.shortcuts),
+    outputs: normalizeOutputSettings(raw.outputs ?? defaults.outputs),
   };
 }
 
@@ -733,7 +765,9 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   // padrões seguros — conteúdo normal, sem congelar/pausar.
   const state: ProjectionState = {
     ...raw,
-    version: 3,
+    version: 4,
+    // Estado antigo (sem saídas) ganha os padrões por papel.
+    outputs: raw.outputs ?? normalizeOutputSettings(undefined),
     displayMode: raw.displayMode ?? "content",
     frozen: raw.frozen ?? false,
     animationsPaused: raw.animationsPaused ?? false,

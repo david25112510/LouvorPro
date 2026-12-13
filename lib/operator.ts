@@ -1,7 +1,9 @@
+import { normalizeOutputSettings } from "./outputs";
 import type {
   DisplayMode,
   OperatorMode,
   Phrase,
+  OutputSettings,
   ProjectionState,
   PulseMode,
   ShortcutAction,
@@ -366,6 +368,11 @@ export interface ResolveLiveInput {
   sendNow?: boolean;
   /** Logo guardado do operador (só entra no estado no modo logo). */
   churchLogoDataUrl?: string;
+  /**
+   * Configuração das saídas (Fase 7): preferência de exibição, vale na
+   * hora nos dois modos e mesmo congelado — não é conteúdo.
+   */
+  outputs?: OutputSettings;
 }
 
 /**
@@ -394,7 +401,8 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
       : (content.displayMode ?? "content");
   const next: ProjectionState = {
     ...content,
-    version: 3,
+    version: 4,
+    outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     emergency: commands.emergency,
     displayMode,
     frozen: commands.frozen,

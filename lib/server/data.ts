@@ -247,8 +247,9 @@ export async function getSettings(userId: string): Promise<Settings> {
   const db = await getDb();
   const row = await db.userSettings.findUnique({ where: { userId } });
   if (!row) return DEFAULT_SETTINGS;
-  // Clamp campo a campo: linha antiga/sem os campos da Fase 4, ou com
-  // valor fora da faixa, volta ao padrão seguro daquele campo.
+  // Clamp campo a campo: linha antiga/sem os campos das Fases 4/7, ou
+  // com valor fora da faixa, volta ao padrão seguro daquele campo
+  // (inclusive a configuração das saídas, em JSON).
   return clampSettings(row);
 }
 

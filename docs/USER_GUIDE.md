@@ -248,3 +248,71 @@ pausar) continuam mandando por cima de qualquer item. O **modo
 simplificado** do voluntário segue igual: espaço avança pelo plano.
 Biblioteca e Bíblia avulsas continuam disponíveis como escape, sem
 desmontar o plano.
+
+## Saídas de projeção e segunda tela
+
+Além do telão, o LouvorPro tem **quatro saídas**, cada uma numa janela
+própria recebendo o mesmo conteúdo ao vivo. No painel do operador, a
+área **Saídas de projeção** mostra o estado de cada uma e abre/foca/
+reabre a janela com um clique:
+
+| Saída | Para quem | Como aparece |
+| --- | --- | --- |
+| **Telão principal** | Congregação | Visual aprovado: fundo do tema, letra palavra por palavra, pulso da banda |
+| **Retorno do palco** | Banda/ministro | Frase atual grande, **próxima frase em destaque**, título e seção |
+| **Transmissão** | Live (YouTube/OBS) | Letra em faixa na base (lower-third), fundo transparente ou chroma |
+| **Celular** | Visualização enxuta | Frase e próxima legíveis numa janela estreita |
+
+Detalhes que evitam susto:
+
+- **Cada saída é independente**: fechar ou recarregar uma não derruba
+  as outras. Ao reabrir, ela volta sozinha ao conteúdo atual — sem
+  reiniciar o culto e sem piscar a frase errada. Enquanto o operador
+  não abriu, a saída mostra a tela calma com a identidade LouvorPro.
+- **Saída caída avisa**: se uma janela fechar ou parar de responder, o
+  painel marca **Fechada/Reconectando** e oferece **Reabrir saída**
+  com um clique. Se o telão cair, um alerta no topo oferece reabrir ou
+  **Projetar nesta tela** (o fallback de sempre).
+- **Posição lembrada**: arraste a janela para o projetor/TV uma vez;
+  posição e tamanho ficam guardados **neste computador** e a próxima
+  abertura volta para o mesmo lugar. Em “Configurar”, dá para
+  **esquecer a posição lembrada**.
+- **Detectar telas**: o botão pede permissão ao navegador (quando ele
+  oferece a API) e lista os monitores para abrir o telão direto na
+  tela do projetor. Sem a API ou sem permissão, o caminho manual
+  continua: abrir e arrastar.
+- **Tela cheia**: clique na janela da saída. O navegador exige esse
+  gesto na própria janela — por isso o operador não consegue forçar
+  tela cheia de fora. Na transmissão o clique não faz nada (para não
+  atrapalhar a captura).
+- **Emergência e tela preta na transmissão**: emergência limpa a letra
+  da live; tela preta com fundo transparente/chroma mostra “nada” (a
+  live não ganha um retângulo preto). Nas outras saídas, emergência é
+  a tela calma de sempre.
+
+### Configurar cada saída
+
+Em **Configurar** (dentro de cada saída), tudo fica salvo como
+preferência e vale na hora, mesmo com a projeção congelada ou no modo
+prévia (é exibição, não conteúdo):
+
+- **Proporção alvo**: automática (preenche a janela, como sempre),
+  16:9, 4:3, 21:9 ou personalizada (ex.: painel de LED 32:9). A saída
+  cabe sem corte, com barras centradas quando a janela tem outra
+  proporção — projetor 4:3 não corta a letra.
+- **Área segura** horizontal/vertical: recua o conteúdo das bordas que
+  o projetor/TV pode cortar.
+- **Escala da fonte**: 0,5×–2× sobre o tamanho aprovado.
+- **Alinhamento** (esquerda/centro/direita) e **posição vertical**
+  (topo/centro/base — base é o lower-third da transmissão).
+- **Mostrar próxima frase** e **Espelhar** (teleprompter/espelho).
+- **Fundo da transmissão**: transparente (para capturar por cima do
+  vídeo), chroma verde/magenta (para recortar no OBS) ou o tema do
+  telão.
+
+Limite honesto desta fase: as saídas vivem **neste navegador/
+computador**. A janela do celular é uma visualização enxuta aqui; ver
+e controlar de outro aparelho é a fase de controle remoto, e a saída
+de transmissão definitiva para o OBS (browser source) é a fase de
+transmissões — esta já serve para captura de janela com fundo
+transparente/chroma.
