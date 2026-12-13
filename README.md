@@ -179,23 +179,26 @@ da música são a referência do metrônomo, e o avanço automático de
 frases por compassos é opção desligada por padrão, cancelada por
 qualquer ação manual. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
-## Bíblia na tela (Fase 2)
+## Bíblia profissional (Fase 10 da evolução)
 
-Na tela do operador, o painel **Bíblia na tela** projeta versículo por
-referência digitada — atalho **B** ou **Ctrl+K** foca a busca:
+Na tela do operador, o painel **Bíblia na tela** projeta qualquer
+trecho dos 66 livros — atalho **B** ou **Ctrl+K** foca a busca rápida:
 
-- Aceita a referência como a pessoa fala, com ou sem acento, nome por
-  extenso ou abreviação dos 66 livros: `joao 3 16`, `João 3:16`, `sl 23`
-  (capítulo inteiro), `1co 13 4-7`, `gn 1 1-3`, `Jó 1 21`, `jd 5` (livro de
-  um capítulo: o número é o versículo). `jo` sem acento é João.
-- Prévia do trecho antes de projetar, botão **Projetar versículo**,
-  versículo anterior/próximo dentro do capítulo, trechos longos quebrados
-  em telas navegáveis (espaço/setas com a Bíblia no telão) e **Voltar ao
-  louvor** retomando a música de onde parou.
-- Histórico dos trechos projetados recentemente, salvo no navegador.
-- No telão: texto grande e legível, referência em destaque, versão e
-  crédito da licença discretos, no tema atual e com o fundo pulsando se
-  estiver ligado.
+- Referência como a pessoa fala, com ou sem acento: `joao 3 16`,
+  `sl 23` (capítulo inteiro), `sl 23-24`, `1co 13 4-7`,
+  `gn 1:31-2:3` (atravessa capítulos), `jd 5`, e listas
+  (`Jo 3:16,18-20; Rm 8:28`). Busca por **palavra-chave** tolerante a
+  acentos (frase entre aspas, destaque, contexto, teclado nos
+  resultados) e **capítulo navegável** para leitura.
+- Projetar em blocos, versículo a versículo ou **leitura responsiva**
+  dirigente/congregação; referência sempre no telão, fonte adaptativa
+  e atual/próximo no retorno do palco/celular.
+- Favoritos, histórico de projetadas/lidas, marcadores, anotações,
+  listas e planos de leitura; passagem direto para o plano do culto;
+  versículo do dia configurável na tela de espera/logo.
+- Multi-tradução com comparação na prévia e importação pelo usuário
+  (formato documentado no guia, com aviso de direitos); embutida só a
+  Bíblia Livre, com crédito sempre visível.
 
 O texto é o da **Bíblia Livre (BLIVRE)** — atualização em português do
 Brasil da tradução de 1819 de João Ferreira de Almeida — sob licença
@@ -320,9 +323,11 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #11).
 - ✅ **Evolução — Fase 8 (estúdio de temas e fundos):** mergeada
   (PR #12).
-- 🔧 **Evolução — Fase 9 (áudio reativo e sincronização musical):**
-  implementada, aguardando merge. A evolução do produto segue as 22
-  fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 9 (áudio reativo e sincronização musical):**
+  mergeada (PR #13).
+- 🔧 **Evolução — Fase 10 (Bíblia profissional):** implementada,
+  aguardando merge. A evolução do produto segue as 22 fases do
+  [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

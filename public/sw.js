@@ -3,11 +3,13 @@
  * Depois de carregado uma vez, o culto continua sem internet:
  * - app shell (operador e projeção) em cache;
  * - arquivos estáticos do Next (/_next/static) cache-first;
- * - livros da Bíblia já abertos (/biblia/*.json) cache-first;
+ * - livros da Bíblia já abertos (/biblia/*.json) cache-first — a
+ *   busca por palavra-chave (Fase 10) carrega os livros sob demanda e,
+ *   depois da primeira busca completa, funciona offline;
  * - /api/* nunca é cacheado (conta/sincronização sempre rede; offline,
  *   as alterações ficam na fila do app e sobem ao reconectar).
  */
-const CACHE = "louvorpro-v3";
+const CACHE = "louvorpro-v4";
 const SHELL = ["/", "/projecao", "/projecao/palco", "/projecao/transmissao", "/projecao/celular", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-maskable.svg", "/brand/simbolo.svg"];
 
 self.addEventListener("install", (event) => {

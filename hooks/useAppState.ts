@@ -173,6 +173,12 @@ export function useAppState(onRemoteApplied: () => void) {
     });
     const pruned: SyncSnapshot = {
       ...snapshot,
+      // Fase 10: nuvem/cliente antigo sem dados da Bíblia não apaga
+      // favoritos/histórico/listas locais ao aplicar o snapshot.
+      settings:
+        snapshot.bibleAbsent
+          ? { ...snapshot.settings, bible: stateRef.current.settings.bible }
+          : snapshot.settings,
       services: ensured.services,
       activeServiceId: ensured.activeServiceId,
       setlist: deriveSetlist(
@@ -210,7 +216,7 @@ export function useAppState(onRemoteApplied: () => void) {
       // Fase 8: aba antiga não conhece temas personalizados — os
       // atuais são preservados em vez de apagados pelo sync.
       settings:
-        state.themesAbsent || state.audioAbsent
+        state.themesAbsent || state.audioAbsent || state.bibleAbsent
           ? {
               ...state.settings,
               ...(state.themesAbsent
@@ -221,6 +227,9 @@ export function useAppState(onRemoteApplied: () => void) {
                 : {}),
               ...(state.audioAbsent
                 ? { audio: current.settings.audio }
+                : {}),
+              ...(state.bibleAbsent
+                ? { bible: current.settings.bible }
                 : {}),
             }
           : state.settings,
@@ -284,19 +293,23 @@ export function useAppState(onRemoteApplied: () => void) {
         // temas personalizados atuais (Fase 8).
         let themesAbsent = true;
         let audioAbsent = true;
+        let bibleAbsent = true;
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
           themesAbsent = !("customThemes" in raw);
           audioAbsent = !("audio" in raw);
+          bibleAbsent = !("bible" in raw);
         } catch {
           themesAbsent = true;
           audioAbsent = true;
+          bibleAbsent = true;
         }
         applyFromOtherTab({
           ...current,
           settings: parseStoredSettings(event.newValue),
           themesAbsent,
           audioAbsent,
+          bibleAbsent,
         });
       }
     };

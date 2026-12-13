@@ -10,6 +10,10 @@ import {
   normalizeAudioSettings,
   normalizeProjectionAudio,
 } from "./beat-detector";
+import {
+  defaultBibleSettings,
+  normalizeBibleSettings,
+} from "./bible-library";
 import { normalizeOutputSettings } from "./outputs";
 import {
   builtinThemeAt,
@@ -60,6 +64,8 @@ export const DEFAULT_SETTINGS: Settings = {
   outputs: normalizeOutputSettings(undefined),
   // Fase 9: áudio reativo (reação plena só no telão, avanço desligado).
   audio: normalizeAudioSettings(undefined),
+  // Fase 10: Bíblia profissional (BLIVRE selecionada, sem dados pessoais).
+  bible: defaultBibleSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -491,6 +497,16 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeAudioSettings(value),
     ),
+  // Fase 10 — Bíblia (favoritos/histórico/listas/tradução). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva os dados bíblicos gravados em vez de apagar, e o clamp
+  // local ganha os padrões/migração do histórico antigo.
+  bible: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeBibleSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -507,7 +523,7 @@ export const snapshotSchema = z.object({
 export const bibleHistorySchema = z.array(z.string().min(1).max(120)).max(50);
 
 export const bibleProjectionSchema = z.object({
-  label: z.string().min(1).max(120),
+  label: z.string().min(1).max(500),
   version: z.string().max(120),
   credit: z.string().max(300),
   pages: z
@@ -517,12 +533,28 @@ export const bibleProjectionSchema = z.object({
           z.object({
             number: z.number().int().min(0).max(1000),
             text: z.string().max(4000),
+            // Fase 10: capítulo/segmento/papel responsivo (opcionais —
+            // projeção antiga ignora, estado antigo continua válido).
+            chapter: z.number().int().min(1).max(200).optional(),
+            referenceLabel: optionalText(200),
+            role: z.enum(["dirigente", "congregacao"]).optional(),
           }),
         )
         .max(50),
     )
-    .max(200),
+    .max(500),
   pageIndex: z.number().int().min(0).max(1000),
+  translationId: optionalText(80),
+  responsive: z.boolean().optional(),
+  nextLabel: optionalText(200),
+  nextText: optionalText(4000),
+});
+
+export const verseOfDaySchema = z.object({
+  label: z.string().min(1).max(200),
+  version: z.string().max(120),
+  credit: z.string().max(300),
+  text: z.string().min(1).max(4000),
 });
 
 export const transitionSchema = z.object({
@@ -535,7 +567,7 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v6 (Fase 9), retrocompatível: campos novos são
+ * Estado da projeção v7 (Fase 10), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
  * estado v1 (sem version/displayMode/…) continua válido e um estado v5
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
@@ -551,6 +583,7 @@ export const projectionStateSchema = z.object({
       z.literal(4),
       z.literal(5),
       z.literal(6),
+      z.literal(7),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -601,6 +634,8 @@ export const projectionStateSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeProjectionAudio(value),
     ),
+  // Fase 10: versículo do dia da tela de espera/logo.
+  verseOfDay: verseOfDaySchema.optional(),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
     .object({
@@ -705,6 +740,11 @@ export interface LocalStateMessage {
    * quem recebe preserva a configuração atual em vez de apagar.
    */
   audioAbsent?: boolean;
+  /**
+   * Fase 10: a aba que enviou é antiga e não conhece os dados da
+   * Bíblia — quem recebe preserva favoritos/histórico/listas atuais.
+   */
+  bibleAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -810,6 +850,9 @@ export function clampSettings(
     // Fase 9: ausente/quebrado ganha padrões; o legado
     // pulseMode/bpm/sensitivity acima continua valendo.
     audio: normalizeAudioSettings(raw.audio, defaults.audio),
+    // Fase 10: ausente/quebrado ganha padrões; a migração do
+    // histórico antigo entra na leitura local (lib/repository.ts).
+    bible: normalizeBibleSettings(raw.bible ?? defaults.bible),
   };
 }
 
@@ -868,6 +911,8 @@ export interface ParsedSnapshot {
   updatedAt: string;
   services: ServicePlan[];
   activeServiceId: string | null;
+  /** Fase 10: snapshot antigo sem dados da Bíblia (preservar os locais). */
+  bibleAbsent?: boolean;
 }
 
 /**
@@ -880,10 +925,15 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
   const raw = value as Record<string, unknown>;
   if (!Array.isArray(raw.songs)) return null;
   const services = parseServices(raw.services);
+  const rawSettings =
+    raw.settings && typeof raw.settings === "object"
+      ? (raw.settings as Record<string, unknown>)
+      : null;
   return {
     songs: parseSongs(raw.songs),
     setlist: parseSetlist(raw.setlist),
     settings: clampSettings(raw.settings),
+    bibleAbsent: !(rawSettings && "bible" in rawSettings),
     services,
     activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
@@ -904,7 +954,7 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 6,
+    version: 7,
     // Estado anterior à Fase 9 ganha a reação padrão (telão pleno,
     // transmissão/celular desligados).
     audio: raw.audio ?? normalizeProjectionAudio(undefined),
@@ -968,9 +1018,15 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "audio" in (rawSettings as Record<string, unknown>)
   );
+  const bibleAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "bible" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
+    bibleAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

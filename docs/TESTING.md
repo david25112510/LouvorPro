@@ -45,7 +45,11 @@ contraste, prioridade, mídia, pacotes, backup/projeção — Fase 8) e
 `tests/beat-detector.test.ts` (detector com sinais sintéticos,
 limiar adaptativo, BPM/confiança, tap tempo, calibração, reação por
 modo/saída, migração de áudio, backup v5 e projeção v6 — Fase 9;
-áudio real não é testável aqui e homologa no culto).
+áudio real não é testável aqui e homologa no culto) e
+`tests/bible-pro.test.ts` (parser ampliado, busca por palavra-chave,
+favoritos/histórico/listas, importação de tradução, migração de
+dados bíblicos, backup v6 e projeção v7 — Fase 10; textos de exemplo
+são fictícios de teste).
 
 O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
 teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda

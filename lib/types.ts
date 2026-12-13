@@ -396,6 +396,116 @@ export interface CustomTheme extends ResolvedTheme {
   updatedAt: string;
 }
 
+/**
+ * Bíblia profissional (Fase 10 da evolução, decisão D19).
+ *
+ * Os dados pessoais bíblicos (favoritos, histórico, marcadores,
+ * anotações, listas/planos de leitura, versículo do dia e a seleção de
+ * tradução) vivem em `Settings.bible` — viajam em backup/nuvem/abas
+ * como temas e áudio, com migração tolerante (lib/bible-library.ts).
+ * O TEXTO de uma tradução importada pelo usuário fica só neste
+ * navegador (como a mídia local de tema): aqui viaja só o cadastro
+ * (nome/crédito/licença informados), e em outro computador o operador
+ * importa o arquivo de novo. Tradução embutida: só a Bíblia Livre
+ * (BLIVRE, CC BY 3.0 BR) — nenhuma tradução protegida é distribuída.
+ */
+
+/** Como o trecho é quebrado em telas no telão. */
+export type BibleProjectionMode = "blocos" | "versiculo" | "responsiva";
+
+/** Quem lê na leitura responsiva (alterna a cada versículo). */
+export type BibleReaderRole = "dirigente" | "congregacao";
+
+/** Referência guardada (favorito, histórico, lista…): rótulo + estrutura. */
+export interface BibleSavedReference {
+  id: string;
+  /** Rótulo legível, ex.: "João 3:16-18" (fonte para reabrir). */
+  reference: string;
+  bookCode?: string;
+  chapter?: number;
+  verseStart?: number;
+  verseEnd?: number;
+  /** Capítulo final quando o trecho atravessa capítulos. */
+  chapterEnd?: number;
+  /** Tradução em uso quando foi guardada (informativo). */
+  translationId?: string;
+  createdAt: string;
+}
+
+export interface BibleFavorite extends BibleSavedReference {
+  note?: string;
+}
+
+export interface BibleHistoryEntry extends BibleSavedReference {
+  kind: "projetada" | "lida";
+}
+
+export interface BibleBookmark extends BibleSavedReference {
+  /** Nome do marcador, ex.: "Onde parei na leitura". */
+  label?: string;
+}
+
+export interface BibleNote extends BibleSavedReference {
+  text: string;
+  updatedAt: string;
+}
+
+export interface BibleListItem extends BibleSavedReference {
+  note?: string;
+  /** Plano de leitura: dia sugerido (1 em diante). */
+  day?: number;
+  /** Plano de leitura: ISO de quando foi marcado como lido. */
+  doneAt?: string;
+}
+
+export interface BibleList {
+  id: string;
+  name: string;
+  kind: "lista" | "plano";
+  items: BibleListItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Cadastro de tradução importada pelo usuário (texto fica local). */
+export interface BibleTranslationMeta {
+  id: string;
+  name: string;
+  language?: string;
+  /** Crédito exibido junto ao texto (informado na importação). */
+  credit: string;
+  /** Licença informada pelo usuário na importação. */
+  license?: string;
+  /** Códigos de livro presentes no arquivo importado. */
+  bookCodes: string[];
+  importedAt: string;
+}
+
+export interface BibleVerseOfDaySettings {
+  enabled: boolean;
+  /** "fixa": sempre a referência escolhida; "lista": gira pela lista. */
+  mode: "fixa" | "lista";
+  reference?: string;
+  listId?: string;
+}
+
+export interface BibleSettings {
+  /** Tradução selecionada para leitura/projeção ("blivre" = embutida). */
+  translationId: string;
+  /** Segunda tradução para comparar na prévia (ausente = sem comparação). */
+  compareTranslationId?: string;
+  projectionMode: BibleProjectionMode;
+  /** Quem começa a leitura responsiva. */
+  responsiveStart: BibleReaderRole;
+  favorites: BibleFavorite[];
+  history: BibleHistoryEntry[];
+  bookmarks: BibleBookmark[];
+  notes: BibleNote[];
+  lists: BibleList[];
+  verseOfDay: BibleVerseOfDaySettings;
+  importedTranslations: BibleTranslationMeta[];
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -425,6 +535,8 @@ export interface Settings {
   outputs: OutputSettings;
   /** Áudio reativo (Fase 9); ausente em dado antigo ganha padrões. */
   audio: AudioSettings;
+  /** Bíblia (Fase 10); ausente em dado antigo ganha padrões/migração. */
+  bible: BibleSettings;
 }
 
 /**
@@ -538,17 +650,47 @@ export interface PlanProjection {
   countdownSec?: number;
 }
 
+/** Versículo de uma tela da projeção bíblica. */
+export interface BibleProjectionVerse {
+  number: number;
+  text: string;
+  /** Capítulo do versículo (trecho que atravessa capítulos — Fase 10). */
+  chapter?: number;
+  /** Referência do segmento (lista de referências — Fase 10). */
+  referenceLabel?: string;
+  /** Leitura responsiva: quem lê este versículo (Fase 10). */
+  role?: BibleReaderRole;
+}
+
 /** Trecho bíblico projetado (Fase 2), já quebrado em telas navegáveis. */
 export interface BibleProjection {
-  /** Referência em destaque, ex.: "João 3:16". */
+  /** Referência em destaque, ex.: "João 3:16" (sempre no telão). */
   label: string;
   /** Versão exibida, ex.: "Bíblia Livre (BLIVRE)". */
   version: string;
   /** Crédito obrigatório da licença, discreto no rodapé da tela. */
   credit: string;
   /** Telas do trecho; cada tela é uma lista de versículos. */
-  pages: { number: number; text: string }[][];
+  pages: BibleProjectionVerse[][];
   pageIndex: number;
+  /** Fase 10: id da tradução projetada ("blivre" ou importada). */
+  translationId?: string;
+  /** Fase 10: leitura responsiva ativa (rótulo dirigente/congregação). */
+  responsive?: boolean;
+  /**
+   * Fase 10: próxima tela/versículo para o retorno do palco e o
+   * celular (atual/próximo). O telão principal não mostra.
+   */
+  nextLabel?: string;
+  nextText?: string;
+}
+
+/** Versículo do dia na tela de espera/logo (Fase 10). */
+export interface VerseOfDayProjection {
+  label: string;
+  version: string;
+  credit: string;
+  text: string;
 }
 
 /**
@@ -562,7 +704,10 @@ export interface BibleProjection {
  * prioridade item > música > culto > padrão aplicada e a mídia local
  * injetada — aplicar tema não reinicia a projeção. Versão 6 (Fase 9):
  * configuração de reação ao áudio (`audio`) — o tempo/BPM viaja junto
- * de cada mensagem de pulso, não no estado.
+ * de cada mensagem de pulso, não no estado. Versão 7 (Fase 10):
+ * Bíblia profissional — tradução, leitura responsiva, atual/próximo
+ * no retorno (`bible.nextText`) e versículo do dia na tela de logo
+ * (`verseOfDay`).
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -570,7 +715,7 @@ export interface BibleProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -616,6 +761,8 @@ export interface ProjectionState {
   outputs?: OutputSettings;
   /** Fase 9: reação ao áudio por modo/saída (padrões na leitura). */
   audio?: ProjectionAudio;
+  /** Fase 10: versículo do dia (mostrado na tela de espera/logo). */
+  verseOfDay?: VerseOfDayProjection;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;

@@ -146,6 +146,11 @@ model UserSettings {
   // reação em JSON, saneada na leitura. pulseMode/bpm/sensitivity
   // legados continuam sendo a fonte da fonte/BPM/sensibilidade.
   audio          Json   @default(dbgenerated("'{}'::jsonb"))
+  // Fase 10 da evolução (Bíblia profissional): dados pessoais bíblicos
+  // (favoritos/histórico/marcadores/anotações/listas/versículo do dia,
+  // seleção e cadastro de traduções) em JSON, saneados na leitura.
+  // O texto de tradução importada fica só no navegador do operador.
+  bible          Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

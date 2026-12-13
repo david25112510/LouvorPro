@@ -293,7 +293,7 @@ SaaS (22).
   pacote; fontes além da Archivo são do sistema; homologação visual
   em equipamento real segue para o piloto.
 
-### Fase 9 — Áudio reativo · implementada, aguardando merge
+### Fase 9 — Áudio reativo · mergeada (PR #13)
 
 - **Objetivo:** fundo que responde à banda de verdade, com controle fino.
 - **Escopo:** seleção de dispositivo de entrada, calibração de sensibilidade
@@ -324,7 +324,7 @@ SaaS (22).
   valida (sem teste de áudio real nesta fase); CI segue aguardando
   permissão de workflows.
 
-### Fase 10 — Módulo Bíblia · planejada
+### Fase 10 — Módulo Bíblia · implementada, aguardando merge
 
 - **Objetivo:** Bíblia completa e rápida para o pregador pedir qualquer texto.
 - **Escopo:** navegação por livro/capítulo além da referência digitada,
@@ -333,6 +333,26 @@ SaaS (22).
 - **Critérios de aceite:** qualquer referência dos 66 livros projeta em
   segundos, offline; crédito da licença sempre visível; nenhuma tradução
   protegida embutida ou baixada.
+- **Estado:** implementada em 2026-12-13, aguardando merge. Parser
+  ampliado (intervalos, capítulos inteiros/em intervalo, trecho entre
+  capítulos, listas), busca por palavra-chave tolerante a acentos com
+  destaque/contexto/progresso/cancelamento e teclado nos resultados,
+  capítulo navegável, projeção em blocos/versículo a versículo/leitura
+  responsiva, atual/próximo no retorno do palco, fonte adaptativa,
+  favoritos/histórico projetadas-lidas/marcadores/anotações/listas e
+  planos de leitura, passagem direto para o plano do culto, versículo
+  do dia na tela de logo e arquitetura multi-tradução (seleção,
+  comparação na prévia, importação pelo usuário com aviso de direitos;
+  embutida só a Bíblia Livre CC BY 3.0 BR com crédito sempre visível).
+  `Settings.bible` com migração/clamp, backup v6 (lê v1–v5),
+  sync/nuvem tolerantes, coluna JSON no PostgreSQL (migration escrita
+  à mão, nuvem desligada), `ProjectionState` v7 retrocompatível.
+  Decisão D19, guia em `docs/USER_GUIDE.md`. 202 testes/lint/
+  typecheck/build verdes. Limites declarados: nenhuma segunda tradução
+  livre verificável embutida (importação cobre o uso legítimo);
+  referências cruzadas aguardam fonte livre estruturada; texto
+  importado fica no computador do operador; homologação visual no
+  culto segue para o piloto; CI aguarda permissão de workflows.
 
 ### Fase 11 — Monitor de retorno (palco) · planejada
 

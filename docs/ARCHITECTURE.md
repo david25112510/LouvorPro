@@ -191,7 +191,7 @@ navegador (outro aparelho é das Fases 12/13).
 
 ### PWA / offline
 
-`public/sw.js` (cache `louvorpro-v3`): shell (`/`, `/projecao` e as
+`public/sw.js` (cache `louvorpro-v4`): shell (`/`, `/projecao` e as
 saídas `/projecao/palco|transmissao|celular`, manifest,
 ícone) em cache na instalação; `/_next/static`, `/biblia/*.json` e `/icons`
 cache-first; navegação rede-primeiro com cache de reserva; `/api/*` nunca
@@ -202,15 +202,48 @@ da Bíblia já abertos ficam disponíveis offline.
 
 `lib/bible.ts` conhece os 66 livros (nome, abreviações, nº de capítulos),
 interpreta a referência como a pessoa fala (com/sem acento, `joao 3 16`,
-`sl 23`, `1co 13 4-7`, livro de um capítulo) e pagina trechos longos em telas
-sem cortar versículo. O texto vem de `public/biblia/<codigo>.json` sob
-demanda. Crédito da licença (CC BY 3.0 BR) é exibido na tela de projeção.
+`sl 23`, `1co 13 4-7`, livro de um capítulo, intervalos de capítulos,
+trechos entre capítulos e listas) e pagina trechos em telas sem cortar
+versículo (blocos, versículo a versículo, leitura responsiva). O texto
+vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
+(CC BY 3.0 BR) é exibido onde o texto aparece. Ver a Fase 10 abaixo.
 
 ### Áudio reativo
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Áudio reativo e sincronização musical (Fase 9, aguardando merge)
+## Bíblia profissional (Fase 10, aguardando merge)
+
+Núcleo puro em `lib/bible.ts` (parser ampliado: capítulos inteiros e
+intervalos, trecho entre capítulos, listas com `;`/vírgula; busca por
+palavra-chave tolerante a acentos com frase entre aspas, contexto e
+destaque; paginação blocos/versículo/responsiva; fonte adaptativa por
+tamanho do texto; validação do formato de tradução importada
+`louvorpro-biblia`) e `lib/bible-library.ts` (favoritos, histórico
+projetadas/lidas, marcadores, anotações, listas/planos de leitura,
+versículo do dia, saneamento/migração). O texto é servido por um
+`BookProvider`: embutido busca `/biblia/<codigo>.json` sob demanda
+(cache PWA depois da primeira abertura); importado lê do
+armazenamento local do operador. A busca por palavra-chave percorre
+os livros um a um cedendo o controle (progresso/cancelamento, limite
+de resultados) — sem índice pesado nem travar o operador; a primeira
+busca completa baixa os livros restantes e depois funciona offline.
+Estado em `hooks/useBible.ts`; apresentação em
+`components/bible/BiblePanel.tsx` + `BibleLibrary.tsx` (teclado nos
+resultados, capítulo navegável, comparação lado a lado só na prévia).
+Dados pessoais em `Settings.bible` com migração tolerante (histórico
+antigo de rótulos migra; aba/cliente/backup antigos preservam via
+sinal `bibleAbsent`), backup v6 (lê v1–v5), coluna JSON `bible` no
+PostgreSQL (migration `20261213060000_fase10_biblia` escrita à mão —
+nuvem desligada) e `ProjectionState` v7 retrocompatível (lê v1–v6):
+tradução projetada, papel responsivo por versículo, atual/próximo
+(`bible.nextText`, só retorno/celular) e versículo do dia na tela de
+logo. Só a Bíblia Livre (CC BY 3.0 BR) é embutida, com crédito sempre
+visível; outra tradução só por importação do usuário com aviso de
+direitos (texto local, cadastro sincroniza). Referências cruzadas
+aguardam fonte livre estruturada (pendência declarada, D19).
+
+## Áudio reativo e sincronização musical (Fase 9, mergeada no PR #13)
 
 Detector puro em `lib/beat-detector.ts`, separado da Web Audio API:
 energia por faixas (graves 40–150 Hz do bumbo, médios, agudos),

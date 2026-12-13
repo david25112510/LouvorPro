@@ -25,6 +25,11 @@
  * saída caída é detectada e reaberta num clique, sem derrubar as
  * outras; projetar nesta tela continua o fallback.
  *
+ * Fase 10 (Bíblia profissional): busca por palavra-chave, capítulo
+ * navegável, favoritos/histórico/listas, traduções com comparação e
+ * importação, leitura responsiva, versículo do dia na tela de logo e
+ * atual/próximo no retorno — dados em Settings.bible (D19).
+ *
  * Fase 9 (áudio reativo): fonte (metrônomo/microfone/linha) com
  * detector puro, BPM da música como referência e avanço automático
  * opcional por compassos — desligado por padrão e cancelado por
@@ -54,7 +59,6 @@ import { useBible } from "@/hooks/useBible";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
-import { BIBLE_CREDIT, BIBLE_VERSION_NAME } from "@/lib/bible";
 import type { BackupData } from "@/lib/backup";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
@@ -87,6 +91,7 @@ import {
   activeService as findActiveService,
   adjacentPlanIndex,
   countdownEndsAt,
+  createPlanItem,
   createServicePlan,
   firstAvailablePlanIndex,
   planItemTitle,
@@ -100,6 +105,7 @@ import {
   resolveThemeSelection,
 } from "@/lib/theme-studio";
 import type {
+  BibleSettings,
   OutputRole,
   PlanItem,
   PlanProjection,
@@ -176,7 +182,15 @@ export function LouvorApp() {
     settings,
     setSettings,
   } = app;
-  const bible = useBible();
+  const bible = useBible(
+    settings.bible,
+    useCallback(
+      (update: (current: BibleSettings) => BibleSettings) =>
+        setSettings((current) => ({ ...current, bible: update(current.bible) })),
+      [setSettings],
+    ),
+  );
+  const [biblePlanNotice, setBiblePlanNotice] = useState<string | null>(null);
   const controls = useAutoHideControls(inPageProjection);
 
   // Fase 5: arquivada/lixeira não entra no culto; sem plano, a fila é
@@ -266,8 +280,7 @@ export function LouvorApp() {
 
   // Versículo do plano sem texto próprio: busca na Bíblia embutida e
   // projeta. Com texto informado, a prévia monta o versículo direto.
-  const bibleSearch = bible.search;
-  const bibleSetProjecting = bible.setProjecting;
+  const bibleProjectReference = bible.projectReference;
   useEffect(() => {
     if (
       currentPlanItem?.type !== "bible" ||
@@ -277,7 +290,7 @@ export function LouvorApp() {
       return;
     }
     let cancelled = false;
-    void bibleSearch(currentPlanItem.bibleReference).then((error) => {
+    void bibleProjectReference(currentPlanItem.bibleReference).then((error) => {
       if (cancelled) return;
       if (error) {
         setPlanBibleError(
@@ -285,13 +298,12 @@ export function LouvorApp() {
         );
       } else {
         setPlanBibleError(null);
-        bibleSetProjecting(true);
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [bibleSearch, bibleSetProjecting, currentPlanItem]);
+  }, [bibleProjectReference, currentPlanItem]);
 
   // Prévia: o que o operador está preparando. Emergência/comandos de
   // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
@@ -316,10 +328,16 @@ export function LouvorApp() {
       bible.projecting && bible.passage
         ? {
             label: bible.passage.label,
-            version: BIBLE_VERSION_NAME,
-            credit: BIBLE_CREDIT,
+            version: bible.passage.translationName,
+            credit: bible.passage.translationCredit,
             pages: bible.pages,
             pageIndex: bible.page,
+            // Fase 10: tradução, leitura responsiva e atual/próximo
+            // para o retorno do palco/celular.
+            translationId: bible.passage.translationId,
+            responsive: settings.bible.projectionMode === "responsiva",
+            nextLabel: bible.nextPreview?.label,
+            nextText: bible.nextPreview?.text,
           }
         : undefined;
     const bibleProjection = manualBible ?? fetchedBible;
@@ -377,7 +395,7 @@ export function LouvorApp() {
         }
       : selection.theme;
     return {
-      version: 6,
+      version: 7,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -430,12 +448,16 @@ export function LouvorApp() {
       planItem: planProjection,
       outputs: settings.outputs,
       audio: projectionAudioFromSettings(settings.audio),
+      // Fase 10: versículo do dia na tela de espera/logo.
+      verseOfDay: bible.verseOfDay ?? undefined,
     };
   }, [
+    bible.nextPreview,
     bible.pages,
     bible.passage,
     bible.projecting,
     bible.page,
+    bible.verseOfDay,
     churchLogo,
     countdown,
     currentPhrase,
@@ -1014,6 +1036,40 @@ export function LouvorApp() {
     );
   };
 
+  /** Bíblia → plano: adiciona a referência ao culto ativo (cria um se não houver). */
+  const addBibleToPlan = (referenceLabel: string) => {
+    const item = createPlanItem({
+      type: "bible",
+      title: referenceLabel,
+      bibleReference: referenceLabel,
+      group: "Palavra",
+    });
+    if (!planService) {
+      const service = createServicePlan({
+        name: "Culto sem data",
+        type: "personalizado",
+        items: [item],
+      });
+      setServices([...services, service]);
+      setActiveServiceId(service.id);
+    } else {
+      setServices(
+        services.map((service) =>
+          service.id === planService.id
+            ? {
+                ...service,
+                items: [...service.items, item],
+                updatedAt: new Date().toISOString(),
+              }
+            : service,
+        ),
+      );
+    }
+    setBiblePlanNotice(
+      `${referenceLabel} adicionado ao plano do culto${planService ? ` (${planService.name})` : ""}.`,
+    );
+  };
+
   /** Iniciar apresentação a partir do editor do plano. */
   const startPlan = (serviceId: string, itemId: string | null) => {
     setActiveServiceId(serviceId);
@@ -1030,7 +1086,12 @@ export function LouvorApp() {
     setSongs(data.songs);
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
-    setSettings(data.settings);
+    // Backup antigo sem dados da Bíblia não apaga favoritos/listas.
+    setSettings(
+      data.bibleAbsent
+        ? { ...data.settings, bible: settings.bible }
+        : data.settings,
+    );
     resetCurrent();
     resetLive();
     bible.stopProjecting();
@@ -1151,6 +1212,16 @@ export function LouvorApp() {
           {planBibleError}
         </Alert>
       )}
+      {biblePlanNotice && (
+        <Alert
+          tone="sucesso"
+          className="mb-4"
+          onDismiss={() => setBiblePlanNotice(null)}
+          dismissLabel="Entendi"
+        >
+          {biblePlanNotice}
+        </Alert>
+      )}
       {app.crossTabNotice && (
         <Alert tone="info" className="mb-4 text-sm">
           {app.crossTabNotice}
@@ -1180,11 +1251,7 @@ export function LouvorApp() {
             }
             nextText={
               bible.projecting && bible.passage && !currentPlanItem
-                ? bible.page + 1 < bible.pages.length
-                  ? (bible.pages[bible.page + 1] ?? [])
-                      .map((verse) => verse.text)
-                      .join(" ")
-                  : "Próximo versículo"
+                ? (bible.nextPreview?.text ?? "Próximo versículo")
                 : nextPhraseText
             }
             emergency={commands.emergency}
@@ -1246,6 +1313,7 @@ export function LouvorApp() {
             onGoToPlanItem={(itemId) => goToPlanItem(itemId, 0)}
             onRestartCountdown={restartCountdown}
             onProjectBible={projectBible}
+            onAddBibleToPlan={addBibleToPlan}
             onBackToSong={() => {
               cancelAutoAdvance();
               bible.stopProjecting();

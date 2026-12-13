@@ -17,6 +17,8 @@ export interface SyncSnapshot {
   /** Fase 6: cultos/modelos/histórico e o culto ativo. */
   services: ServicePlan[];
   activeServiceId: string | null;
+  /** Fase 10: snapshot antigo sem dados da Bíblia (preservar locais). */
+  bibleAbsent?: boolean;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

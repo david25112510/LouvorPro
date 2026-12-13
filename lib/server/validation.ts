@@ -8,6 +8,7 @@ import { z } from "zod";
 export {
   bibleHistorySchema,
   bibleProjectionSchema,
+  verseOfDaySchema,
   firstZodError,
   phraseSchema,
   planItemSchema,

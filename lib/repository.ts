@@ -22,6 +22,8 @@ import { isValidLogoDataUrl } from "./operator";
 import { isValidThemeMediaDataUrl } from "./theme-studio";
 import { createSong } from "./library";
 import { pruneSetlist } from "./setlist";
+import { normalizeBibleSettings } from "./bible-library";
+import { bookByCode } from "./bible";
 import type { SyncSnapshot } from "./sync";
 import {
   normalizeWindowGeometries,
@@ -67,6 +69,10 @@ export const STORAGE_KEYS = {
   // por id de tema. Só neste navegador — fora de Settings, backup,
   // nuvem e pacote de tema; o tema guarda só o nome do arquivo.
   themeMedia: "louvorpro.theme-media.v1",
+  // Texto de traduções bíblicas importadas (Fase 10): só neste
+  // navegador — fora de Settings/backup/nuvem, como a mídia de tema.
+  // O cadastro (nome/crédito/licença) viaja em Settings.bible.
+  bibleTranslations: "louvorpro.bible-translations.v1",
 } as const;
 
 const KEYS = STORAGE_KEYS;
@@ -314,7 +320,19 @@ export function saveSetlist(setlist: string[]): boolean {
 }
 
 export function loadSettings(): Settings {
-  return clampSettings(readJson(KEYS.settings));
+  const raw = readJson(KEYS.settings);
+  const settings = clampSettings(raw);
+  // Migração Fase 10: preferências antigas sem `bible` herdam o
+  // histórico de versículos da Fase 2 (rótulos) sem perda; a próxima
+  // gravação já persiste no formato novo.
+  const hasBible =
+    raw !== null &&
+    typeof raw === "object" &&
+    "bible" in (raw as Record<string, unknown>);
+  if (!hasBible) {
+    settings.bible = normalizeBibleSettings(undefined, loadBibleHistory());
+  }
+  return settings;
 }
 
 export function saveSettings(settings: Settings): boolean {
@@ -492,6 +510,8 @@ export interface LocalState {
   themesAbsent?: boolean;
   /** Aba antiga sem áudio reativo: preservar o atual (Fase 9). */
   audioAbsent?: boolean;
+  /** Aba antiga sem dados da Bíblia: preservar os atuais (Fase 10). */
+  bibleAbsent?: boolean;
 }
 
 /**
@@ -541,6 +561,7 @@ export function subscribeLocalState(
       activeServiceId: message.activeServiceId,
       themesAbsent: message.themesAbsent,
       audioAbsent: message.audioAbsent,
+      bibleAbsent: message.bibleAbsent,
     });
   });
 }
@@ -651,4 +672,63 @@ export function removeThemeMedia(themeId: string): boolean {
   if (!(themeId in media)) return true;
   delete media[themeId];
   return writeLocal(KEYS.themeMedia, media);
+}
+
+// ---- Traduções bíblicas importadas (Fase 10, só local) ----
+
+/** Texto importado por id de tradução: código do livro → capítulos. */
+export type ImportedBibleTexts = Record<
+  string,
+  Record<string, string[][]>
+>;
+
+function sanitizeImportedTexts(value: unknown): ImportedBibleTexts {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const texts: ImportedBibleTexts = {};
+  for (const [translationId, books] of Object.entries(
+    value as Record<string, unknown>,
+  )) {
+    if (!books || typeof books !== "object" || Array.isArray(books)) continue;
+    const cleanBooks: Record<string, string[][]> = {};
+    for (const [code, chapters] of Object.entries(
+      books as Record<string, unknown>,
+    )) {
+      if (!bookByCode(code) || !Array.isArray(chapters)) continue;
+      cleanBooks[code] = chapters.map((chapter) =>
+        Array.isArray(chapter)
+          ? chapter.map((verse) =>
+              typeof verse === "string" ? verse.slice(0, 4000) : "",
+            )
+          : [],
+      );
+    }
+    if (Object.keys(cleanBooks).length > 0) texts[translationId] = cleanBooks;
+  }
+  return texts;
+}
+
+export function loadImportedBibleTexts(): ImportedBibleTexts {
+  return sanitizeImportedTexts(readJson(KEYS.bibleTranslations));
+}
+
+/**
+ * Guarda o texto de uma tradução importada neste navegador. Devolve
+ * false quando não coube no armazenamento (tradução completa é grande)
+ * — o cadastro em Settings.bible continua, e o operador pode importar
+ * de novo ou usar a Bíblia Livre embutida.
+ */
+export function saveImportedBibleText(
+  translationId: string,
+  books: Record<string, string[][]>,
+): boolean {
+  const texts = loadImportedBibleTexts();
+  texts[translationId] = books;
+  return writeLocal(KEYS.bibleTranslations, texts);
+}
+
+export function removeImportedBibleText(translationId: string): boolean {
+  const texts = loadImportedBibleTexts();
+  if (!(translationId in texts)) return true;
+  delete texts[translationId];
+  return writeLocal(KEYS.bibleTranslations, texts);
 }

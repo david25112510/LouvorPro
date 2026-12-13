@@ -280,6 +280,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // Fase 9: cliente antigo não envia audio — undefined não toca na
     // coluna e a configuração de áudio da igreja é preservada.
     audio: settings.audio,
+    // Fase 10: cliente antigo não envia bible — undefined preserva
+    // favoritos/histórico/listas da Bíblia na nuvem. O texto de
+    // tradução importada nunca sobe (fica no computador do operador).
+    bible: settings.bible,
   };
   await db.userSettings.upsert({
     where: { userId },
