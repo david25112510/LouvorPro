@@ -193,11 +193,35 @@ docs/plano-mvp.md     Plano completo do MVP
   versículo com crédito da Bíblia Livre, navegação e histórico.
 - ✅ **Fase 3 — Conta, nuvem e offline:** cadastro/login, sincronização com
   PostgreSQL/Neon (última escrita vence), importação dos dados locais, PWA
-  offline com fila de alterações (aguardando merge do PR da fase e o banco
-  configurado para ligar a nuvem).
-- ⏳ **Fase 4 — Piloto:** uso num culto real e coleta de feedback.
+  offline com fila de alterações. Mergeada; falta o banco Neon configurado
+  para ligar a nuvem (passo a passo acima).
+- ✅ **Redesign do telão:** profundidade visual nos 5 temas, tipografia
+  Archivo embutida e pulso musical (seção própria acima). Mergeado junto
+  com as Fases 1–3 do MVP via PRs #1–#4 em 12/12/2026.
+- ⏳ **Piloto:** uso num culto real e coleta de feedback (ainda não feito).
+- 🔧 **Evolução — Fase 1 (auditoria e correção):** em andamento. A evolução
+  do produto segue as 22 fases do [`ROADMAP.md`](ROADMAP.md); o estado
+  encontrado e os problemas em correção estão em
+  [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
+
+## Documentação
+
+- [`ROADMAP.md`](ROADMAP.md) — as 22 fases da evolução, critérios de aceite
+  e estado de cada uma.
+- [`CHANGELOG.md`](CHANGELOG.md) — histórico de mudanças (Keep a Changelog).
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitetura atual e a
+  direção modular da refatoração.
+- [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.
+- [`docs/TESTING.md`](docs/TESTING.md) — como rodar os testes e a estratégia
+  de qualidade.
+- [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md) — auditoria inicial
+  do MVP e backlog priorizado.
+- [`SECURITY.md`](SECURITY.md) — práticas, limites conhecidos e como
+  reportar uma vulnerabilidade.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — fluxo branch/PR, verificação
+  obrigatória e convenções.
 
 ## Decisões
 

@@ -1,0 +1,77 @@
+# Changelog — LouvorPro
+
+Todas as mudanças relevantes do projeto são registradas aqui.
+
+O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
+o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) a partir da
+primeira versão pública; o MVP foi entregue sem numeração de release (o
+`package.json` está em `0.1.0`).
+
+## [Não publicado]
+
+### Adicionado
+
+- Documentação inicial da evolução (Fase 1): `ROADMAP.md` com as 22 fases,
+  este changelog, `SECURITY.md`, `CONTRIBUTING.md`, `docs/ARCHITECTURE.md`,
+  `docs/DECISIONS.md`, `docs/TESTING.md` e `docs/AUDITORIA-FASE-1.md`.
+- Auditoria inicial do MVP registrada em `docs/AUDITORIA-FASE-1.md`, com os
+  problemas classificados por severidade e status de verificação.
+
+### Corrigido (Fase 1 da evolução — auditoria e correção)
+
+- Os 15 problemas da especificação, verificados item a item em
+  `docs/AUDITORIA-FASE-1.md`: música de exemplo não reaparece após exclusão;
+  setlist sem referências órfãs e reordenação consistente; validação com
+  schemas zod de tudo que vem do armazenamento/mensagens; falha ao salvar
+  localmente avisa o operador; backup/restauração em JSON com validação;
+  abas do operador sincronizadas sem conflito; emergência sem pulsação;
+  projeção sem inconsistência de hidratação, com handshake de reconexão e
+  tratamento de pop-up bloqueado; error boundary e avisos compreensíveis;
+  atalhos sem avanço involuntário; letras extensas quebradas e com fonte
+  ajustável; animação consistente ao editar a frase projetada.
+- Headers de segurança (CSP e companhia) e CI no GitHub Actions
+  (lint, typecheck, testes e build).
+- Suíte de testes: 42 testes (21 novos de regressão da Fase 1).
+
+## MVP — 2026-12-12
+
+Base entregue e mergeada na `main` via PRs #1–#4. A nuvem ainda não está
+ligada (falta o banco Neon e as variáveis de ambiente; ver README).
+
+### Adicionado
+
+- **Núcleo do culto (PR #1, Fase 1 do MVP):** biblioteca de músicas colando a
+  letra (quebra em frases, marcadores `[Verso]`/`[Refrão]`), edição,
+  reordenação e busca; setlist do culto; tela do operador com prévia, frase
+  atual/próxima e atalhos (espaço, setas, **T** tema, **E** emergência);
+  janela de projeção `/projecao` sincronizada via BroadcastChannel +
+  localStorage; letra animada palavra por palavra com velocidade ajustável;
+  5 temas originais; fundo pulsando com batida demo (BPM) ou microfone/mesa
+  (detecção do grave do bumbo, 40–150 Hz, Web Audio API).
+- **Bíblia na tela (PR #2, Fase 2 do MVP):** projeção de versículo por
+  referência digitada como a pessoa fala (`joao 3 16`, `sl 23`,
+  `1co 13 4-7`), prévia, navegação entre versículos/telas, histórico recente
+  e retorno ao louvor. Texto da Bíblia Livre (BLIVRE, CC BY 3.0 BR) embutido
+  em `public/biblia/` (66 livros), com crédito na tela.
+- **Conta, nuvem e offline (PR #3, Fase 3 do MVP):** cadastro/login por
+  e-mail e senha (bcrypt, sessão httpOnly de 30 dias com token hasheado em
+  SHA-256 no banco), sincronização de músicas/setlist/preferências com
+  PostgreSQL/Neon via Prisma ("última escrita vence"), isolamento por
+  usuário, importação dos dados locais no primeiro login, modo local sem
+  conta e PWA offline com fila de alterações.
+- **Redesign do telão (PR #4):** profundidade visual nos 5 temas (névoa
+  luminosa, feixes de luz, halo, partículas douradas, grão cinematográfico,
+  vinheta), tipografia Archivo pesada embutida no build, palavra atual em
+  dourado luminoso, pulso musical com acento no tempo 1 e controles que
+  esmaecem sozinhos na projeção. Vale para projeção, prévia do operador e
+  tela de versículo, respeitando `prefers-reduced-motion`.
+- Testes unitários da lógica pura (letras, referência bíblica, sincronização)
+  com `node:test` via `tsx` — 21 testes.
+
+### Conhecido / pendente nesta base
+
+- Nuvem não ligada: sem `DATABASE_URL`/`DIRECT_URL`/`SESSION_SECRET`, o app
+  roda em modo local e a conta fica indisponível (resposta 503 explicada).
+- Sem confirmação de e-mail nem recuperação de senha.
+- Piloto num culto real ainda não realizado; detecção de bumbo por microfone
+  e projeção em segundo monitor aguardam homologação em equipamento real.

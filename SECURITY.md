@@ -1,0 +1,69 @@
+# Segurança — LouvorPro
+
+## Como reportar uma vulnerabilidade
+
+Não abra issue pública com detalhes de uma vulnerabilidade ainda não
+corrigida.
+
+- Fale diretamente com o mantenedor (David, dono do repositório
+  `david25112510/LouvorPro`) pelo canal privado que vocês já usam, ou use o
+  recurso de relato privado de vulnerabilidades do GitHub
+  (*Security → Report a vulnerability*), se estiver habilitado no repositório.
+- Inclua: o que você encontrou, como reproduzir, impacto provável e, se
+  tiver, uma sugestão de correção. Não acesse dados de outras contas nem
+  derrube o serviço para provar o problema.
+- Você recebe confirmação de recebimento e, depois da correção publicada, o
+  crédito no changelog se quiser.
+
+## Práticas atuais (verificadas no código do MVP)
+
+- **Senha:** hash bcrypt com 12 rounds (`lib/server/auth.ts`); senha mínima de
+  8 e máxima de 72 caracteres (limite do bcrypt, validado no schema).
+- **Sessão:** token aleatório de 32 bytes em cookie `httpOnly`,
+  `sameSite=lax`, `secure` em produção, validade de 30 dias. No banco fica
+  só o SHA-256 do token combinado com o `SESSION_SECRET` (mínimo de 32
+  caracteres, exigido em tempo de execução) — vazamento do banco não expõe
+  tokens utilizáveis.
+- **Isolamento por usuário:** toda rota de dados exige a sessão e filtra por
+  `userId` da sessão; uma conta não acessa músicas, setlist ou preferências
+  de outra. A regra tem função pura testada (`lib/sync.ts`).
+- **Validação de entrada:** todas as rotas da API validam o corpo com zod
+  (`lib/server/validation.ts`), com limites de tamanho para textos, frases,
+  músicas e configurações.
+- **Login sem vazar existência de conta:** e-mail inexistente compara contra
+  um hash descartável, para o tempo de resposta não revelar se a conta
+  existe; a mensagem de erro é a mesma nos dois casos.
+- **Rate limit:** tentativas de login e cadastro limitadas por e-mail
+  (10 a cada 15 minutos) — ver limites abaixo.
+- **Segredos fora do código:** `DATABASE_URL`, `DIRECT_URL` e
+  `SESSION_SECRET` só por variável de ambiente; `.env` está no `.gitignore`
+  e o repositório traz apenas `.env.example` com valores de exemplo.
+- **Sem injeção óbvia:** consultas via Prisma (parametrizadas); nenhum
+  `dangerouslySetInnerHTML` nem `eval` no código; letras e versículos são
+  renderizados como texto pelo React.
+- **API fora do cache offline:** o service worker nunca cacheia `/api/*`;
+  conta e sincronização são sempre rede.
+- **Sem banco, sem conta:** sem `DATABASE_URL`, as rotas de conta respondem
+  503 explicado e o app segue em modo local — nada de conta "meio ligada".
+
+## Limites conhecidos (declarados, com fase para resolver)
+
+| Limite | Risco | Fase |
+| --- | --- | --- |
+| Sem confirmação de e-mail | Conta criada com e-mail de outra pessoa | 16 |
+| Sem recuperação de senha | Usuário trancado fora da conta; suporte manual | 16 |
+| Rate limit em memória do processo, só por e-mail (o comentário no código diz IP+e-mail, mas a chave é só o e-mail) | Não vale entre instâncias; não freia ataque distribuído nem enumeração por IP | 1 (corrigir chave/comentário) e 17 (distribuído) |
+| Cadastro responde 409 "já existe conta com este e-mail" | Permite enumerar e-mails cadastrados (o login não vaza, o cadastro vaza) | 16/17 |
+| Sem headers de segurança (`next.config.ts` vazio: sem CSP, `X-Content-Type-Options`, `Referrer-Policy`, proteção contra iframe) | Endurecimento do navegador ausente | 1/17 |
+| Sem token CSRF dedicado (mitigado por `sameSite=lax`) | Defesa em profundidade menor em requisições cross-site | 17 |
+| Sessões expiradas não são limpas e não há tela de sessões ativas/revogação | Tokens mortos acumulam; usuário não revoga um aparelho perdido | 16 |
+| Nuvem ainda não ligada | As práticas acima valem para o código; produção real ainda não foi exercitada | 15 |
+| Sem CI nem auditoria automática de dependências | Vulnerabilidade em dependência pode passar despercebida | 21 (CI antecipado) e 17 |
+| Dados locais em `localStorage` sem criptografia | Quem tem acesso ao navegador/computador lê músicas e preferências locais | Aceito no modo local; rever na 14/17 |
+
+## Direção
+
+A Fase 17 do roadmap (`ROADMAP.md`) é a revisão completa OWASP/LGPD: headers
+e CSP, rate limit distribuído, política de privacidade, exportação e exclusão
+de dados, auditoria de dependências. Até lá, este documento é a fonte da
+verdade sobre o que já existe e o que ainda não existe — sem inflar.

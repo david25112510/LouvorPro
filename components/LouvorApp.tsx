@@ -12,16 +12,28 @@ import {
   type BiblePassage,
   type BibleReference,
 } from "@/lib/bible";
+import {
+  backupFileName,
+  parseBackup,
+  serializeBackup,
+  type BackupData,
+} from "@/lib/backup";
 import { moveItem, newId, parseLyrics } from "@/lib/lyrics";
-import { publishProjection } from "@/lib/projection";
+import { buildPhraseKey } from "@/lib/phraseKey";
+import { publishProjection, subscribeProjection } from "@/lib/projection";
 import {
   loadBibleHistory,
+  loadInitialLocalState,
   loadLocalSnapshot,
   loadLocalUpdatedAt,
   loadOfflineQueue,
-  loadSetlist,
-  loadSettings,
-  loadSongs,
+  markSeeded,
+  onStorageWriteError,
+  onStorageWriteSuccess,
+  parseStoredSetlist,
+  parseStoredSettings,
+  parseStoredSongs,
+  publishLocalState,
   saveBibleHistory,
   saveLocalSnapshot,
   saveLocalUpdatedAt,
@@ -29,7 +41,12 @@ import {
   saveSetlist,
   saveSettings,
   saveSongs,
+  STORAGE_KEYS,
+  subscribeLocalState,
+  type LocalState,
 } from "@/lib/repository";
+import { parseStoredSnapshot } from "@/lib/schemas";
+import { pruneSetlist, reorderSetlist } from "@/lib/setlist";
 import {
   resolveSync,
   shouldOfferImport,
@@ -52,12 +69,23 @@ const input =
 
 export function LouvorApp() {
   const [tab, setTab] = useState<Tab>("operador");
-  const [songs, setSongs] = useState<Song[]>(() => loadSongs());
-  const [setlist, setSetlist] = useState<string[]>(() => loadSetlist());
-  const [settings, setSettings] = useState<Settings>(() => loadSettings());
+  const [initialLocal] = useState(loadInitialLocalState);
+  const [songs, setSongs] = useState<Song[]>(initialLocal.songs);
+  const [setlist, setSetlist] = useState<string[]>(initialLocal.setlist);
+  const [settings, setSettings] = useState<Settings>(initialLocal.settings);
+  // Avisos compreensíveis (salvar local, pop-up, outra aba, backup).
+  const [storageError, setStorageError] = useState<{ key: string; message: string } | null>(null);
+  const [popupError, setPopupError] = useState<string | null>(null);
+  const [crossTabNotice, setCrossTabNotice] = useState<string | null>(null);
+  const crossTabTimerRef = useRef<number | null>(null);
+  // Identidade desta aba (sync entre abas) e desta sessão de projeção.
+  const [tabId] = useState(() => newId("aba"));
+  const [projectionSession] = useState(() => newId("operador"));
+  const projectionSeqRef = useRef(0);
   const [currentSongId, setCurrentSongId] = useState<string | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [emergency, setEmergency] = useState(false);
+  const emergencyRef = useRef(false);
   const [inPageProjection, setInPageProjection] = useState(false);
   // Controles da projeção nesta tela esmaecem sozinhos e voltam ao
   // mover o mouse ou tocar (redesign do telão aprovado em 12/12/2026).
@@ -87,6 +115,12 @@ export function LouvorApp() {
   }, [inPageProjection]);
   const [pulse, setPulse] = useState({ strength: 0, seq: 0 });
   const [beatFlash, setBeatFlash] = useState(false);
+  useEffect(() => {
+    emergencyRef.current = emergency;
+  }, [emergency]);
+  // Em emergência o Stage recebe pulso zerado, mesmo que uma batida
+  // antiga ainda esteja no estado.
+  const stagePulse = emergency ? { strength: 0, seq: pulse.seq } : pulse;
   // Bíblia (Fase 2): trecho encontrado, tela atual e se está no telão.
   const [biblePassage, setBiblePassage] = useState<BiblePassage | null>(null);
   const [biblePage, setBiblePage] = useState(0);
@@ -110,7 +144,25 @@ export function LouvorApp() {
     stateRef.current = { songs, setlist, settings };
   }, [songs, setlist, settings]);
 
-  useEffect(() => saveBibleHistory(bibleHistory), [bibleHistory]);
+  useEffect(() => {
+    saveBibleHistory(bibleHistory);
+  }, [bibleHistory]);
+
+  // Falha ao salvar localmente vira banner, sem travar o culto.
+  useEffect(() => {
+    const offError = onStorageWriteError((error) => {
+      setStorageError(error);
+    });
+    const offSuccess = onStorageWriteSuccess((key) => {
+      setStorageError((current) =>
+        current && current.key === key ? null : current,
+      );
+    });
+    return () => {
+      offError();
+      offSuccess();
+    };
+  }, []);
 
   const pushSnapshot = useCallback(async (snapshot: SyncSnapshot) => {
     try {
@@ -120,9 +172,11 @@ export function LouvorApp() {
         body: JSON.stringify(snapshot),
       });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      const data = (await response.json()) as { snapshot: SyncSnapshot };
+      const data = (await response.json()) as { snapshot?: unknown };
+      const remote = parseStoredSnapshot(data.snapshot);
+      if (!remote) throw new Error("Resposta inválida do servidor.");
       saveOfflineQueue(null);
-      saveLocalUpdatedAt(data.snapshot.updatedAt);
+      saveLocalUpdatedAt(remote.updatedAt);
       setSyncStatus("sincronizado com a nuvem");
       return true;
     } catch {
@@ -146,22 +200,34 @@ export function LouvorApp() {
     }, 800);
   }, [pushSnapshot]);
 
+  const firstSaveRef = useRef(true);
   // Salva local sempre; logado, agenda o envio para a nuvem (com fila offline).
+  // Mudança vinda de outra aba/nuvem não é regravada nem republicada
+  // (sem loop de gravação entre abas).
   useEffect(() => {
+    if (applyingRemoteRef.current) return;
     saveSongs(songs);
-    saveSetlist(setlist);
+    saveSetlist(pruneSetlist(setlist, songs));
     saveSettings(settings);
-    if (!hydratedRef.current || applyingRemoteRef.current) return;
+    if (firstSaveRef.current) {
+      firstSaveRef.current = false;
+      return;
+    }
+    publishLocalState({ songs, setlist, settings }, tabId);
     saveLocalUpdatedAt(new Date().toISOString());
-    scheduleSync();
-  }, [songs, setlist, settings, scheduleSync]);
+    if (hydratedRef.current) scheduleSync();
+  }, [songs, setlist, settings, scheduleSync, tabId]);
 
   const applyRemote = useCallback((snapshot: SyncSnapshot) => {
+    const pruned: SyncSnapshot = {
+      ...snapshot,
+      setlist: pruneSetlist(snapshot.setlist, snapshot.songs),
+    };
     applyingRemoteRef.current = true;
-    saveLocalSnapshot(snapshot);
-    setSongs(snapshot.songs);
-    setSetlist(snapshot.setlist);
-    setSettings(snapshot.settings);
+    saveLocalSnapshot(pruned);
+    setSongs(pruned.songs);
+    setSetlist(pruned.setlist);
+    setSettings(pruned.settings);
     setCurrentSongId(null);
     setPhraseIndex(0);
     window.setTimeout(() => {
@@ -169,14 +235,80 @@ export function LouvorApp() {
     }, 0);
   }, []);
 
+  /** Estado vindo de outra aba do operador: aplica sem regravar/republicar. */
+  const applyFromOtherTab = useCallback((state: LocalState) => {
+    const current = stateRef.current;
+    const next: LocalState = {
+      songs: state.songs,
+      setlist: pruneSetlist(state.setlist, state.songs),
+      settings: state.settings,
+    };
+    if (JSON.stringify(current) === JSON.stringify(next)) return;
+    applyingRemoteRef.current = true;
+    setSongs(next.songs);
+    setSetlist(next.setlist);
+    setSettings(next.settings);
+    setCrossTabNotice(
+      "Dados atualizados em outra aba do LouvorPro — esta tela já está com a versão mais recente.",
+    );
+    if (crossTabTimerRef.current) {
+      window.clearTimeout(crossTabTimerRef.current);
+    }
+    crossTabTimerRef.current = window.setTimeout(
+      () => setCrossTabNotice(null),
+      6000,
+    );
+    window.setTimeout(() => {
+      applyingRemoteRef.current = false;
+    }, 0);
+  }, []);
+
+  // Conflito entre abas: BroadcastChannel (com id de origem) + evento
+  // storage como reserva. Quem recebe aplica; ninguém ecoa.
+  useEffect(() => {
+    const unsubscribe = subscribeLocalState(tabId, applyFromOtherTab);
+    const onStorage = (event: StorageEvent) => {
+      if (event.newValue === null) return;
+      const current = stateRef.current;
+      if (event.key === STORAGE_KEYS.songs) {
+        const songsFromTab = parseStoredSongs(event.newValue);
+        applyFromOtherTab({
+          songs: songsFromTab,
+          setlist: pruneSetlist(current.setlist, songsFromTab),
+          settings: current.settings,
+        });
+      } else if (event.key === STORAGE_KEYS.setlist) {
+        applyFromOtherTab({
+          ...current,
+          setlist: pruneSetlist(parseStoredSetlist(event.newValue), current.songs),
+        });
+      } else if (event.key === STORAGE_KEYS.settings) {
+        applyFromOtherTab({
+          ...current,
+          settings: parseStoredSettings(event.newValue),
+        });
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("storage", onStorage);
+    };
+  }, [applyFromOtherTab, tabId]);
+
   /** Ao logar: nuvem vazia oferece importar o local; senão, última escrita vence. */
   const reconcile = useCallback(
     async (account: AccountUser) => {
       try {
         const response = await fetch("/api/state");
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const data = (await response.json()) as { snapshot: SyncSnapshot };
-        const remote = data.snapshot;
+        const data = (await response.json()) as { snapshot?: unknown };
+        const parsedRemote = parseStoredSnapshot(data.snapshot);
+        if (!parsedRemote) throw new Error("Resposta inválida do servidor.");
+        const remote: SyncSnapshot = {
+          ...parsedRemote,
+          setlist: pruneSetlist(parsedRemote.setlist, parsedRemote.songs),
+        };
         const local = loadLocalSnapshot();
         if (shouldOfferImport(local, remote)) {
           setImportOffer(true);
@@ -284,7 +416,17 @@ export function LouvorApp() {
       themeIndex: settings.themeIndex,
       wordMs: settings.wordMs,
       emergency,
-      phraseKey: `${currentSong?.id ?? "sem-musica"}-${safePhraseIndex}-${emergency ? "e" : "n"}`,
+      phraseKey: buildPhraseKey({
+        songId: currentSong?.id,
+        phraseIndex: safePhraseIndex,
+        phraseText: currentPhrase?.text ?? "",
+        nextPhraseText,
+        emergency,
+        bibleKey:
+          bibleProjecting && biblePassage
+            ? `${biblePassage.label}-${safeBiblePage}`
+            : undefined,
+      }),
       updatedAt: 0,
       bible:
         bibleProjecting && biblePassage
@@ -311,11 +453,43 @@ export function LouvorApp() {
     ],
   );
 
+  const projectionStateRef = useRef(projectionState);
   useEffect(() => {
-    publishProjection({ type: "state", state: projectionState });
+    projectionStateRef.current = projectionState;
   }, [projectionState]);
 
+  /** Publica com seq crescente + sessão, para a projeção ignorar o velho. */
+  const publishCurrentProjection = useCallback(() => {
+    projectionSeqRef.current += 1;
+    publishProjection({
+      type: "state",
+      state: {
+        ...projectionStateRef.current,
+        seq: projectionSeqRef.current,
+        session: projectionSession,
+        updatedAt: Date.now(),
+      },
+    });
+  }, [projectionSession]);
+
+  useEffect(() => {
+    publishCurrentProjection();
+  }, [projectionState, publishCurrentProjection]);
+
+  // Reconexão: a janela de projeção pede o estado ao abrir/ganhar foco;
+  // respondemos com o estado atual. (Estados/pulsos recebidos aqui são
+  // o eco de outros operadores e são ignorados.)
+  useEffect(
+    () =>
+      subscribeProjection((message) => {
+        if (message.type === "request-state") publishCurrentProjection();
+      }),
+    [publishCurrentProjection],
+  );
+
   const handlePulse = useCallback((strength: number) => {
+    // Emergência: nenhum pulso é publicado nem exibido.
+    if (emergencyRef.current) return;
     setPulse((prev) => ({ strength, seq: prev.seq + 1 }));
     setBeatFlash(true);
     window.setTimeout(() => setBeatFlash(false), 90);
@@ -438,10 +612,16 @@ export function LouvorApp() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
+      // Ctrl+K (busca na Bíblia) é o único atalho com modificador.
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        if (event.repeat) return;
         event.preventDefault();
         setTab("operador");
         window.setTimeout(() => bibleInputRef.current?.focus(), 0);
+        return;
+      }
+      // Segurar a tecla ou usar Ctrl/Alt/Meta não dispara atalho nenhum.
+      if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) {
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -454,29 +634,87 @@ export function LouvorApp() {
       ) {
         return;
       }
+      // B (busca na Bíblia) funciona de qualquer aba do operador.
+      if (event.key.toLowerCase() === "b" && !inPageProjection) {
+        setTab("operador");
+        window.setTimeout(() => bibleInputRef.current?.focus(), 0);
+        return;
+      }
+      // Avançar/voltar/tema/emergência só no Operador ou na projeção
+      // nesta tela — espaço na aba Músicas não mexe na letra.
+      if (tab !== "operador" && !inPageProjection) return;
+      // Espaço com botão focado clicaria o botão E avançaria: o clique
+      // do botão vence, o atalho não dispara.
+      const buttonFocused =
+        target?.tagName === "BUTTON" || target?.closest?.("button") != null;
+      if (event.code === "Space" && buttonFocused) return;
       if (event.code === "Space" || event.code === "ArrowRight") {
         event.preventDefault();
         if (bibleProjecting) bibleNext();
         else next();
       } else if (event.code === "ArrowLeft") {
+        event.preventDefault();
         if (bibleProjecting) biblePrev();
         else prev();
       } else if (event.key.toLowerCase() === "t") {
         cycleTheme();
       } else if (event.key.toLowerCase() === "e") {
         setEmergency((value) => !value);
-      } else if (event.key.toLowerCase() === "b") {
-        setTab("operador");
-        window.setTimeout(() => bibleInputRef.current?.focus(), 0);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [bibleNext, biblePrev, bibleProjecting, cycleTheme, next, prev]);
+  }, [
+    bibleNext,
+    biblePrev,
+    bibleProjecting,
+    cycleTheme,
+    inPageProjection,
+    next,
+    prev,
+    tab,
+  ]);
 
   const openProjection = () => {
-    publishProjection({ type: "state", state: projectionState });
-    window.open("/projecao", "louvorpro-projecao", "popup,width=1280,height=720");
+    publishCurrentProjection();
+    const popup = window.open(
+      "/projecao",
+      "louvorpro-projecao",
+      "popup,width=1280,height=720",
+    );
+    if (!popup) {
+      setPopupError(
+        "O navegador bloqueou a janela de projeção. Permita pop-ups para este site e tente de novo — ou use “Projetar nesta tela”.",
+      );
+      return;
+    }
+    setPopupError(null);
+    popup.focus();
+  };
+
+  /** Biblioteca alterada (criar/editar/excluir): setlist é podado junto. */
+  const handleSongsChange = (nextSongs: Song[]) => {
+    setSongs(nextSongs);
+    setSetlist((list) => pruneSetlist(list, nextSongs));
+    if (
+      currentSongId &&
+      !nextSongs.some((song) => song.id === currentSongId)
+    ) {
+      setCurrentSongId(null);
+      setPhraseIndex(0);
+    }
+  };
+
+  /** Backup importado e confirmado: substitui tudo (setlist já podado). */
+  const handleImportBackup = (data: BackupData) => {
+    markSeeded();
+    setSongs(data.songs);
+    setSetlist(pruneSetlist(data.setlist, data.songs));
+    setSettings(data.settings);
+    setCurrentSongId(null);
+    setPhraseIndex(0);
+    setEmergency(false);
+    setBibleProjecting(false);
   };
 
   if (inPageProjection) {
@@ -486,7 +724,7 @@ export function LouvorApp() {
         onMouseMove={wakeProjectionControls}
         onTouchStart={wakeProjectionControls}
       >
-        <Stage state={projectionState} pulse={pulse} />
+        <Stage state={projectionState} pulse={stagePulse} />
         <button
           type="button"
           className={`absolute right-4 bottom-4 z-20 rounded-full bg-black/50 px-4 py-2 text-sm font-semibold text-white/80 backdrop-blur transition-opacity duration-500 ${
@@ -546,11 +784,63 @@ export function LouvorApp() {
         onDismissImport={() => setImportOffer(false)}
       />
 
+      {storageError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/15 px-5 py-4 text-red-100"
+        >
+          <p>{storageError.message}</p>
+          <button
+            type="button"
+            className={btnSmall}
+            onClick={() => setStorageError(null)}
+          >
+            Entendi
+          </button>
+        </div>
+      )}
+      {popupError && (
+        <div
+          role="alert"
+          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-5 py-4 text-amber-100"
+        >
+          <p>{popupError}</p>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              className={btnSmall}
+              onClick={() => {
+                setPopupError(null);
+                setProjectionControlsVisible(true);
+                setInPageProjection(true);
+              }}
+            >
+              Projetar nesta tela
+            </button>
+            <button
+              type="button"
+              className={btnSmall}
+              onClick={() => setPopupError(null)}
+            >
+              Fechar
+            </button>
+          </div>
+        </div>
+      )}
+      {crossTabNotice && (
+        <div
+          role="status"
+          className="mb-4 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm text-white/70"
+        >
+          {crossTabNotice}
+        </div>
+      )}
+
       {tab === "operador" && (
         <section className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
           <div>
             <div className="aspect-video overflow-hidden rounded-2xl border border-white/15 shadow-2xl">
-              <Stage state={projectionState} pulse={pulse} compact />
+              <Stage state={projectionState} pulse={stagePulse} compact />
             </div>
             <div className="mt-4 flex flex-wrap items-center gap-3">
               <button type="button" className={btn} onClick={prev}>
@@ -635,7 +925,7 @@ export function LouvorApp() {
                 <span
                   aria-hidden
                   className={`inline-block h-3.5 w-3.5 rounded-full transition ${
-                    beatFlash ? "scale-150 bg-amber-400" : "bg-white/20"
+                    beatFlash && !emergency ? "scale-150 bg-amber-400" : "bg-white/20"
                   }`}
                 />
               </h2>
@@ -766,14 +1056,22 @@ export function LouvorApp() {
       )}
 
       {tab === "musicas" && (
-        <Library
-          songs={songs}
-          onChange={setSongs}
-          onAddToSetlist={(id) =>
-            setSetlist((list) => (list.includes(id) ? list : [...list, id]))
-          }
-          setlist={setlist}
-        />
+        <>
+          <Library
+            songs={songs}
+            onChange={handleSongsChange}
+            onAddToSetlist={(id) =>
+              setSetlist((list) =>
+                list.includes(id) ? list : pruneSetlist([...list, id], songs),
+              )
+            }
+            setlist={setlist}
+          />
+          <BackupPanel
+            data={{ songs, setlist, settings }}
+            onImport={handleImportBackup}
+          />
+        </>
       )}
 
       {tab === "setlist" && (
@@ -859,12 +1157,14 @@ function Library({
           <input
             className={input}
             placeholder="Título da música"
+            maxLength={500}
             value={title}
             onChange={(event) => setTitle(event.target.value)}
           />
           <input
             className={input}
             placeholder="Artista / ministério (opcional)"
+            maxLength={500}
             value={artist}
             onChange={(event) => setArtist(event.target.value)}
           />
@@ -967,6 +1267,7 @@ function PhraseEditor({
           </span>
           <input
             className="min-w-0 flex-1 rounded-lg border border-white/15 bg-black/40 px-3 py-2 text-white outline-none focus:border-amber-400"
+            maxLength={2000}
             value={phrase.text}
             onChange={(event) =>
               setPhrases(
@@ -1036,10 +1337,13 @@ function SetlistEditor({
   onStart: (songId: string) => void;
 }) {
   const byId = new Map(songs.map((song) => [song.id, song]));
-  const items = setlist
+  // Índices da tela são os da lista podada — reordenar/remover/adicionar
+  // opera sobre ela, nunca sobre o array bruto com ids órfãos.
+  const pruned = pruneSetlist(setlist, songs);
+  const items = pruned
     .map((id) => byId.get(id))
     .filter((song): song is Song => Boolean(song));
-  const available = songs.filter((song) => !setlist.includes(song.id));
+  const available = songs.filter((song) => !pruned.includes(song.id));
 
   return (
     <section className="grid gap-6 lg:grid-cols-2">
@@ -1070,7 +1374,7 @@ function SetlistEditor({
                 type="button"
                 className={btnSmall}
                 disabled={index === 0}
-                onClick={() => onChange(moveItem(setlist, index, index - 1))}
+                onClick={() => onChange(reorderSetlist(setlist, songs, index, index - 1))}
                 aria-label="Subir no setlist"
               >
                 ↑
@@ -1079,7 +1383,7 @@ function SetlistEditor({
                 type="button"
                 className={btnSmall}
                 disabled={index === items.length - 1}
-                onClick={() => onChange(moveItem(setlist, index, index + 1))}
+                onClick={() => onChange(reorderSetlist(setlist, songs, index, index + 1))}
                 aria-label="Descer no setlist"
               >
                 ↓
@@ -1087,7 +1391,7 @@ function SetlistEditor({
               <button
                 type="button"
                 className={btnSmall}
-                onClick={() => onChange(setlist.filter((id) => id !== song.id))}
+                onClick={() => onChange(pruned.filter((id) => id !== song.id))}
               >
                 Remover
               </button>
@@ -1117,7 +1421,7 @@ function SetlistEditor({
               <button
                 type="button"
                 className={btnSmall}
-                onClick={() => onChange([...setlist, song.id])}
+                onClick={() => onChange([...pruned, song.id])}
               >
                 + Adicionar
               </button>
@@ -1130,6 +1434,114 @@ function SetlistEditor({
           )}
         </ul>
       </div>
+    </section>
+  );
+}
+
+function BackupPanel({
+  data,
+  onImport,
+}: {
+  data: BackupData;
+  onImport: (data: BackupData) => void;
+}) {
+  const [feedback, setFeedback] = useState<{
+    kind: "ok" | "erro";
+    message: string;
+  } | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const exportBackup = () => {
+    try {
+      const blob = new Blob([serializeBackup(data)], {
+        type: "application/json",
+      });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = backupFileName();
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setFeedback({
+        kind: "ok",
+        message: `Backup exportado com ${data.songs.length} música(s). Guarde o arquivo em lugar seguro.`,
+      });
+    } catch {
+      setFeedback({
+        kind: "erro",
+        message: "Não consegui gerar o arquivo de backup neste navegador.",
+      });
+    }
+  };
+
+  const importBackup = async (file: File) => {
+    let text: string;
+    try {
+      text = await file.text();
+    } catch {
+      setFeedback({ kind: "erro", message: "Não consegui ler este arquivo." });
+      return;
+    }
+    const parsed = parseBackup(text);
+    if (!parsed.ok) {
+      setFeedback({ kind: "erro", message: parsed.error });
+      return;
+    }
+    const confirmed = window.confirm(
+      `Importar backup com ${parsed.data.songs.length} música(s) e setlist de ${parsed.data.setlist.length} item(ns)?\n\nIsso substitui as músicas, o setlist e as preferências atuais neste navegador.`,
+    );
+    if (!confirmed) {
+      setFeedback({ kind: "ok", message: "Importação cancelada. Nada foi alterado." });
+      return;
+    }
+    onImport(parsed.data);
+    setFeedback({
+      kind: "ok",
+      message: `Backup importado: ${parsed.data.songs.length} música(s) restauradas.`,
+    });
+  };
+
+  return (
+    <section className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5">
+      <h2 className="mb-1 text-lg font-bold">Backup</h2>
+      <p className="mb-4 text-sm text-white/50">
+        Exporte um arquivo com músicas, setlist e preferências para guardar
+        fora do navegador, ou restaure um backup exportado antes. Importar
+        substitui os dados atuais — o arquivo é validado antes e você
+        confirma a troca.
+      </p>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={btn} onClick={exportBackup}>
+          Exportar backup
+        </button>
+        <button
+          type="button"
+          className={btn}
+          onClick={() => fileInputRef.current?.click()}
+        >
+          Importar backup
+        </button>
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="application/json,.json"
+          className="hidden"
+          aria-label="Arquivo de backup do LouvorPro"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = "";
+            if (file) void importBackup(file);
+          }}
+        />
+      </div>
+      {feedback && (
+        <p
+          role={feedback.kind === "erro" ? "alert" : "status"}
+          className={`mt-3 ${feedback.kind === "erro" ? "text-red-300" : "text-emerald-300"}`}
+        >
+          {feedback.message}
+        </p>
+      )}
     </section>
   );
 }

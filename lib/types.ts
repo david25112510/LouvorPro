@@ -51,10 +51,16 @@ export interface ProjectionState {
   /** Muda a cada troca de frase para reiniciar a animação das palavras. */
   phraseKey: string;
   updatedAt: number;
+  /** Sequência crescente dentro da sessão do operador (ignora mensagens velhas). */
+  seq?: number;
+  /** Identifica a aba/sessão do operador que publicou o estado. */
+  session?: string;
   /** Presente quando o telão mostra um versículo em vez da letra. */
   bible?: BibleProjection;
 }
 
 export type ProjectionMessage =
   | { type: "state"; state: ProjectionState }
-  | { type: "pulse"; strength: number };
+  | { type: "pulse"; strength: number }
+  /** Janela de projeção pede o estado atual ao operador (reconexão). */
+  | { type: "request-state"; requestId?: string };

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
 import { themeAt, type Theme } from "@/lib/themes";
 import type { ProjectionState } from "@/lib/types";
 
@@ -24,25 +25,39 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const bgRef = useRef<HTMLDivElement>(null);
   const pulseValue = useRef(0);
-
-  // Ataque instantâneo: o pulso novo assume na hora.
+  const emergencyRef = useRef(state.emergency);
   useEffect(() => {
+    emergencyRef.current = state.emergency;
+    // Emergência é tela calma de verdade: zera o pulso na hora.
+    if (state.emergency) pulseValue.current = 0;
+  }, [state.emergency]);
+
+  // Ataque instantâneo: o pulso novo assume na hora (nunca em emergência).
+  useEffect(() => {
+    if (emergencyRef.current) {
+      pulseValue.current = 0;
+      return;
+    }
     pulseValue.current = Math.min(1, Math.max(pulseValue.current, pulse.strength));
   }, [pulse]);
 
   // Decaimento suave direto no DOM (variável --pulse + escala/brilho do
-  // fundo), sem re-renderizar a cada frame.
+  // fundo), sem re-renderizar a cada frame. Em emergência o valor fica
+  // zerado, então névoa/feixes/halo/fundo param de pulsar.
   useEffect(() => {
     let frame = 0;
     const animate = () => {
+      if (emergencyRef.current) pulseValue.current = 0;
       pulseValue.current *= 0.9;
-      const value = pulseValue.current;
+      const value = emergencyRef.current ? 0 : pulseValue.current;
       if (rootRef.current) {
         rootRef.current.style.setProperty("--pulse", value.toFixed(3));
       }
       if (bgRef.current) {
         bgRef.current.style.transform = `scale(${1 + value * 0.045})`;
-        bgRef.current.style.filter = `brightness(${1 + value * 0.5}) saturate(${1 + value * 0.4})`;
+        bgRef.current.style.filter = emergencyRef.current
+          ? "brightness(.45) saturate(.6)"
+          : `brightness(${1 + value * 0.5}) saturate(${1 + value * 0.4})`;
       }
       frame = window.requestAnimationFrame(animate);
     };
@@ -53,21 +68,52 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
   const words = state.emergency ? [] : state.phrase.split(/\s+/).filter(Boolean);
   // A primeira palavra já nasce acesa; o intervalo revela as seguintes.
   // Ao trocar de frase (phraseKey muda), a contagem recomeça sozinha.
-  const [anim, setAnim] = useState({ key: state.phraseKey, revealed: 1 });
-  const revealed = anim.key === state.phraseKey ? anim.revealed : 1;
+  const [anim, setAnim] = useState({
+    key: state.phraseKey,
+    revealed: 1,
+    done: false,
+  });
+  const revealed = clampRevealed(
+    anim.key === state.phraseKey ? anim.revealed : 1,
+    words.length,
+  );
+  const animDone = anim.key === state.phraseKey && anim.done;
 
   useEffect(() => {
     if (words.length <= 1) return;
     let index = 1;
     const timer = window.setInterval(() => {
       index += 1;
-      setAnim({ key: state.phraseKey, revealed: index });
+      setAnim({
+        key: state.phraseKey,
+        revealed: clampRevealed(index, words.length),
+        done: index > words.length,
+      });
       if (index > words.length) window.clearInterval(timer);
     }, Math.max(60, state.wordMs));
     return () => window.clearInterval(timer);
     // Reinicia a animação a cada frase nova.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.phraseKey, state.wordMs, state.emergency]);
+
+  // Frase longa reduz a fonte para não estourar o telão; frase normal
+  // mantém exatamente o tamanho aprovado.
+  const tier = phraseSizeTier(state.phrase);
+  const phraseClass = compact
+    ? [
+        "text-2xl leading-tight font-extrabold tracking-wide uppercase",
+        "text-xl leading-tight font-extrabold tracking-wide uppercase",
+        "text-lg leading-snug font-extrabold tracking-wide uppercase",
+        "text-base leading-snug font-extrabold tracking-wide uppercase",
+        "text-sm leading-snug font-extrabold tracking-wide uppercase",
+      ][tier]
+    : [
+        "text-[clamp(36px,6.4vw,88px)] leading-[1.16] font-black tracking-wide uppercase",
+        "text-[clamp(32px,5.4vw,72px)] leading-[1.16] font-black tracking-wide uppercase",
+        "text-[clamp(28px,4.6vw,60px)] leading-[1.18] font-black tracking-wide uppercase",
+        "text-[clamp(24px,3.8vw,48px)] leading-[1.2] font-black tracking-wide uppercase",
+        "text-[clamp(20px,3.2vw,40px)] leading-[1.22] font-black tracking-wide uppercase",
+      ][tier];
 
   return (
     <div
@@ -166,16 +212,12 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
         ) : (
           <div key={state.phraseKey} className="stage-phrase-in">
             <p
-              className={
-                compact
-                  ? "text-2xl leading-tight font-extrabold tracking-wide uppercase"
-                  : "text-[clamp(36px,6.4vw,88px)] leading-[1.16] font-black tracking-wide uppercase"
-              }
+              className={`${phraseClass} [overflow-wrap:anywhere]`}
               style={{ textShadow: "0 4px 34px rgba(0,0,0,.65)", perspective: "600px" }}
             >
               {words.map((word, index) => {
                 const on = index < revealed;
-                const now = index === revealed - 1 && revealed <= words.length;
+                const now = !animDone && index === revealed - 1;
                 return (
                   <span
                     key={`${state.phraseKey}-${index}`}
@@ -222,7 +264,7 @@ export function Stage({ state, pulse, compact = false }: StageProps) {
                   />
                 </div>
                 <span
-                  className={`font-semibold tracking-[0.14em] text-white/50 uppercase ${
+                  className={`font-semibold tracking-[0.14em] text-white/50 uppercase [overflow-wrap:anywhere] ${
                     compact ? "text-xs" : "text-[clamp(15px,2vw,26px)]"
                   }`}
                 >

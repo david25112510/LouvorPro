@@ -1,0 +1,320 @@
+# Roadmap de evolução — LouvorPro
+
+Projeção de letras de louvor para igrejas brasileiras: letra animada palavra
+por palavra, temas originais, fundo que pulsa com a banda, Bíblia na tela e
+operação simples para voluntários, inclusive offline e em computador modesto.
+
+Este documento registra a evolução do produto em 22 fases, a partir do MVP já
+entregue. Cada fase tem objetivo, escopo resumido, critérios de aceite
+objetivos e estado. Uma fase só é considerada concluída quando os critérios de
+aceite dela — e os critérios gerais abaixo — são verificados, não apenas
+quando o código é escrito.
+
+## Base: MVP entregue (Fases 0–3 + redesign do telão)
+
+Mergeado na `main` via PRs #1–#4 em 2026-12-12. É a base sobre a qual a
+evolução constrói; não é refeito pelas fases abaixo.
+
+- **Fase 0 do MVP — Protótipo visual:** letra animada palavra por palavra,
+  5 temas, fundo pulsando (batida demo/microfone), tela de emergência.
+- **Fase 1 do MVP — Núcleo do culto:** biblioteca de músicas (colar a letra,
+  quebra em frases/seções), setlist, tela do operador e janela de projeção
+  sincronizada (BroadcastChannel + localStorage).
+- **Fase 2 do MVP — Bíblia na tela:** busca por referência digitada, Bíblia
+  Livre (BLIVRE, CC BY 3.0 BR) embutida por livro, navegação e histórico.
+- **Fase 3 do MVP — Conta, nuvem e offline:** e-mail/senha (bcrypt, sessão
+  httpOnly), sync com PostgreSQL/Neon via Prisma ("última escrita vence"),
+  modo local, PWA offline com fila de alterações. **A nuvem ainda não está
+  ligada** — falta criar o banco Neon e configurar as variáveis (passo a
+  passo no README).
+- **Redesign do telão:** profundidade (névoa luminosa, feixes, halo,
+  partículas, grão), tipografia Archivo embutida, palavra atual em dourado,
+  pulso musical com acento no tempo 1.
+
+Pendente da base, fora das 22 fases: o **piloto num culto real** (voluntário
+operando, David na bateria) e ligar a nuvem. O piloto deve acontecer o quanto
+antes — feedback de uso real vale mais que qualquer fase nova — e pode correr
+em paralelo com as Fases 1–3 da evolução.
+
+## Critérios de aceite gerais (valem para toda fase)
+
+- Build sem erros (`npm run build`), lint, typecheck e testes verdes.
+- Salvar e recuperar dados sem perda, inclusive entre atualizações do app.
+- Operar offline durante o culto; ao reconectar, sincronizar sem perder
+  alterações.
+- Recuperar a conexão operador ↔ projeção sem reiniciar o culto (fechar e
+  reabrir a janela de projeção volta ao estado atual).
+- Impedir controle não autorizado (conta, permissões e controle remoto).
+- Projetar sem cortes em qualquer proporção de tela comum (4:3, 16:9, TV,
+  projetor).
+- Saídas independentes quando existirem: congregação, palco e transmissão
+  não derrubam uma à outra.
+- Emergência imediata: uma tecla limpa o telão na hora, em qualquer estado.
+- Restaurar um backup validado (restauração testada, não só o arquivo gerado).
+- Rodar em computador modesto, sem travar a animação da letra.
+- Operação intuitiva por voluntários sem treinamento prévio.
+- Teste simulado de culto de 2 horas sem falha antes de considerar uma fase
+  de operação (4, 7, 11, 12, 14, 20) pronta.
+- Homologação de áudio e monitores em equipamento real (mesa, microfone,
+  segundo monitor) nas fases que tocam nisso (9, 11, 13, 20).
+
+## Ordem de execução e dependências
+
+A numeração abaixo é a da especificação de evolução e é mantida como
+referência estável (issues, PRs e changelog citam "Fase N" por ela). A ordem
+de execução recomendada ajusta três pontos por dependência, sem renumerar:
+
+1. **Parte da Fase 21 (CI no GitHub Actions) sobe para logo após a Fase 1.**
+   Hoje não há CI; sem ela, cada fase seguinte depende de verificação manual.
+   Playwright/E2E completo continua na Fase 21.
+2. **Fases 15 → 16 → 17 nesta ordem, sem paralelizar.** Banco/infraestrutura
+   define onde os dados vivem; autenticação/permissões define quem acessa;
+   segurança/LGPD audita o resultado. Inverter gera retrabalho.
+3. **Fase 14 (offline-first) antes das Fases 11–13 (palco, remoto,
+   transmissão).** As saídas novas precisam nascer sobre a estratégia offline
+   definitiva, não sobre a fila atual do MVP.
+
+Fora isso, a ordem numérica já respeita as dependências: arquitetura (2) e
+design system (3) antes das telas novas (4–8); motor de projeção (7) antes de
+palco/transmissão (11, 13); tudo antes do empacotamento Windows (20) e do
+SaaS (22).
+
+## As 22 fases
+
+### Fase 1 — Auditoria e correção · **em andamento**
+
+- **Objetivo:** conhecer o estado real do MVP e corrigir os problemas
+  conhecidos antes de construir em cima dele.
+- **Escopo:** auditoria de arquitetura, código, dependências, segurança,
+  componentes, estados, persistência, comunicação entre janelas, performance,
+  responsividade, acessibilidade, testes, documentação e produção; correção
+  dos 15 problemas da especificação; documentação inicial da evolução
+  (este roadmap, changelog, segurança, contribuição, arquitetura, decisões,
+  testes e o relatório de auditoria).
+- **Critérios de aceite:** relatório em `docs/AUDITORIA-FASE-1.md` com cada
+  problema classificado por severidade e status verificado; correções com
+  testes de regressão quando aplicável; build/lint/typecheck/testes verdes;
+  nenhum problema de severidade alta aberto sem justificativa registrada.
+- **Estado:** em andamento (auditoria e documentação entregues; correções de
+  código em frente paralela, pendentes de verificação — ver auditoria).
+
+### Fase 2 — Refatoração da arquitetura · planejada
+
+- **Objetivo:** sair do componente monolítico atual (`LouvorApp.tsx`, 1308
+  linhas) para módulos com fronteiras claras, sem mudar comportamento.
+- **Escopo:** separar operador, biblioteca, setlist e Bíblia em componentes e
+  hooks próprios; camada de domínio pura testável; estado da projeção como
+  contrato tipado e versionado; direção detalhada em `docs/ARCHITECTURE.md`.
+- **Critérios de aceite:** nenhum arquivo de componente acima de ~400 linhas
+  sem justificativa; comportamento idêntico verificado pelos testes existentes
+  mais testes novos da lógica extraída; build/testes verdes.
+
+### Fase 3 — Identidade visual e design system · planejada
+
+- **Objetivo:** uma linguagem visual única para operador, telão, palco e
+  remoto, com componentes reutilizáveis.
+- **Escopo:** tokens (cor, tipografia, espaçamento), componentes base
+  (botões, campos, painéis, listas), estados de foco visíveis, tema claro/
+  escuro do operador se fizer sentido, guia de uso curto.
+- **Critérios de aceite:** telas existentes migradas para os componentes do
+  sistema sem regressão visual no telão; contraste mínimo WCAG AA nos textos
+  do operador; foco de teclado visível em todos os controles.
+
+### Fase 4 — Painel profissional do operador · planejada
+
+- **Objetivo:** o operador conduz o culto inteiro sem sair da tela principal
+  e sem medo de errar.
+- **Escopo:** prévia das saídas, frase atual/próxima em destaque, atalhos
+  completos e descobríveis, correção rápida de frase, relógio/cronômetro do
+  culto, avisos de estado (projeção conectada, offline, sync), modo ensaio.
+- **Critérios de aceite:** voluntário sem treinamento opera um culto simulado
+  de 2h só com os atalhos indicados na tela; emergência em uma tecla a partir
+  de qualquer estado; indicador confiável de projeção conectada/desconectada.
+
+### Fase 5 — Biblioteca de louvores · planejada
+
+- **Objetivo:** acervo da igreja organizado e rápido de manter.
+- **Escopo:** busca por título/artista/trecho, tags/categorias, tom e
+  andamento, duplicar/arquivar, importação/exportação (arquivo próprio e,
+  se viável, formatos de outros programas), detecção de duplicadas, histórico
+  de uso (última vez cantada).
+- **Critérios de aceite:** biblioteca com centenas de músicas busca e abre
+  sem travar em computador modesto; importar e exportar sem perda (ida e
+  volta conferidas); nenhuma letra protegida distribuída pelo produto.
+
+### Fase 6 — Cultos e setlists · planejada
+
+- **Objetivo:** planejar cultos completos, não só a lista de músicas.
+- **Escopo:** múltiplos cultos/setlists nomeados e datados, itens além de
+  música (versículo, aviso, contagem regressiva, imagem/vídeo local),
+  duplicar culto anterior, ordem de culto imprimível/compartilhável.
+- **Critérios de aceite:** montar o culto da semana a partir do anterior em
+  poucos minutos; executar itens mistos em sequência sem trocar de tela;
+  dados preservados entre atualizações.
+
+### Fase 7 — Motor avançado de projeção · planejada
+
+- **Objetivo:** projeção robusta e previsível em qualquer tela e situação.
+- **Escopo:** contrato operador→projeção com confirmação/heartbeat e
+  reconexão automática, múltiplas janelas de projeção, ajuste de margens/
+  área segura, escala de fonte adaptativa sem cortes, transições, congelar/
+  blackout, recuperação após fechar/reabrir a janela.
+- **Critérios de aceite:** fechar e reabrir a projeção no meio do culto
+  simulado volta à frase atual sozinha; sem cortes em 4:3 e 16:9; emergência
+  e blackout imediatos; operador sabe se a projeção está viva.
+
+### Fase 8 — Estúdio de temas · planejada
+
+- **Objetivo:** a igreja adapta o visual sem depender de temas fixos.
+- **Escopo:** editor de tema (cores, fonte, fundo imagem/vídeo local,
+  intensidade do pulso), temas por música/culto, importar/exportar tema,
+  prévia ao vivo; temas continuam originais ou da própria igreja.
+- **Critérios de aceite:** criar e aplicar um tema próprio sem reiniciar a
+  projeção; tema exportado importa igual em outro computador; desempenho do
+  telão mantido em computador modesto.
+
+### Fase 9 — Áudio reativo · planejada
+
+- **Objetivo:** fundo que responde à banda de verdade, com controle fino.
+- **Escopo:** seleção de dispositivo de entrada, calibração de sensibilidade
+  e ruído de fundo, detecção de bumbo refinada (hoje FFT 40–150 Hz),
+  medidor de nível, modos de reação por tema, reserva automática sem áudio.
+- **Critérios de aceite:** homologação em equipamento real (mesa/microfone da
+  igreja) com pulso no tempo e sem falsos disparos entre músicas; sem áudio,
+  o tema anima sozinho e nada trava.
+
+### Fase 10 — Módulo Bíblia · planejada
+
+- **Objetivo:** Bíblia completa e rápida para o pregador pedir qualquer texto.
+- **Escopo:** navegação por livro/capítulo além da referência digitada,
+  busca por palavra-chave, favoritos/histórico ampliado, comparação de
+  trechos, somente traduções com licença compatível e crédito exibido.
+- **Critérios de aceite:** qualquer referência dos 66 livros projeta em
+  segundos, offline; crédito da licença sempre visível; nenhuma tradução
+  protegida embutida ou baixada.
+
+### Fase 11 — Monitor de retorno (palco) · planejada
+
+- **Objetivo:** a banda vê frase atual, próxima e informações do culto.
+- **Escopo:** saída de palco independente (janela/tela própria), relógio,
+  contagem, mensagens ao palco, layout pensado para leitura à distância.
+- **Critérios de aceite:** palco e congregação independentes (fechar um não
+  afeta o outro); homologação com monitor real; culto simulado de 2h com as
+  duas saídas ativas.
+
+### Fase 12 — Controle remoto · planejada
+
+- **Objetivo:** controlar a projeção pelo celular, com segurança.
+- **Escopo:** pareamento por código/QR, permissões por papel (avançar, Bíblia,
+  emergência), sessão com expiração e revogação, funcionamento na rede local
+  sem internet quando possível.
+- **Critérios de aceite:** controle não autorizado é impossível (sem
+  pareamento, nada responde); revogar corta o acesso na hora; latência de
+  avanço imperceptível no culto simulado.
+
+### Fase 13 — Transmissões ao vivo · planejada
+
+- **Objetivo:** letra legível na live sem poluir o telão da igreja.
+- **Escopo:** saída lower-third transparente para OBS (browser source),
+  layout próprio para transmissão, sincronização com a frase atual,
+  independência das outras saídas.
+- **Critérios de aceite:** OBS captura a saída e a letra acompanha o operador;
+  congregação/palco/transmissão independentes; homologação em transmissão de
+  teste real.
+
+### Fase 14 — Offline-first · planejada
+
+- **Objetivo:** o culto nunca depende da internet; a nuvem é sincronização,
+  não requisito.
+- **Escopo:** estratégia offline definitiva (armazenamento local estruturado,
+  fila de alterações, resolução de conflito além do "última escrita vence"
+  atual), indicador claro de estado, atualização do app sem perder dados.
+- **Critérios de aceite:** culto simulado de 2h inteiro offline, com edição
+  de músicas no meio; ao reconectar, tudo sincroniza sem perda nem duplicação;
+  atualizar o app preserva os dados locais.
+
+### Fase 15 — Banco de dados e infraestrutura · planejada
+
+- **Objetivo:** base de dados e hospedagem prontas para crescer sem susto.
+- **Escopo:** ligar a nuvem (Neon + Vercel), migrations disciplinadas,
+  ambientes (produção/preview), limites e custos monitorados, índices e
+  consultas revisados, estratégia de backup do banco (detalhe na Fase 19).
+- **Critérios de aceite:** nuvem ligada e verificada em produção; migration
+  aplicada sem derrubar o app; custo mensal conhecido e dentro do plano.
+
+### Fase 16 — Autenticação e permissões · planejada
+
+- **Objetivo:** contas de igreja com papéis, não só um usuário solto.
+- **Escopo:** confirmação de e-mail, recuperação de senha, igreja/equipe com
+  papéis (administrador, operador, somente leitura), convites, sessões
+  revogáveis, registro de quem fez o quê.
+- **Critérios de aceite:** recuperar senha e confirmar e-mail de ponta a
+  ponta; papel sem permissão não altera dados nem controla projeção; revogar
+  sessão corta o acesso.
+
+### Fase 17 — Segurança e privacidade (OWASP/LGPD) · planejada
+
+- **Objetivo:** produto seguro por padrão e em conformidade com a LGPD.
+- **Escopo:** revisão OWASP (headers, CSP, CSRF, rate limit distribuído,
+  validação), política de privacidade e termos, minimização de dados,
+  exportação/exclusão de dados do usuário, dependências auditadas.
+- **Critérios de aceite:** checklist OWASP aplicável revisado e registrado em
+  `SECURITY.md`; direitos LGPD atendidos (acesso, exportação, exclusão);
+  `npm audit` sem vulnerabilidade alta conhecida sem mitigação registrada.
+
+### Fase 18 — Performance e acessibilidade · planejada
+
+- **Objetivo:** rápido no computador da igreja e usável por todo mundo.
+- **Escopo:** orçamento de performance (carregamento, animação), redução de
+  bundle, acessibilidade do operador (teclado, leitor de tela, contraste,
+  `prefers-reduced-motion`), testes em hardware modesto.
+- **Critérios de aceite:** métricas registradas antes/depois; operação
+  completa só por teclado; animação fluida no computador modesto de teste.
+
+### Fase 19 — Backup e recuperação · planejada
+
+- **Objetivo:** nenhum culto perdido por falha de disco, conta ou atualização.
+- **Escopo:** backup local exportável (biblioteca, cultos, temas,
+  preferências), backup da nuvem, restauração guiada com validação,
+  retenção definida.
+- **Critérios de aceite:** restaurar um backup real em instalação limpa e
+  conferir os dados; backup corrompido é detectado e recusado sem apagar o
+  estado atual.
+
+### Fase 20 — Aplicativo Windows (Tauri) · planejada
+
+- **Objetivo:** entregar na igreja como programa instalável, offline de
+  verdade.
+- **Escopo:** empacotar o mesmo código com Tauri, controle do segundo
+  monitor, áudio da mesa, atualização automática segura, instalador assinado
+  se viável.
+- **Critérios de aceite:** instalar e operar um culto simulado de 2h sem
+  internet num Windows comum; atualizar preserva dados; homologação com
+  projetor/monitor e áudio reais.
+
+### Fase 21 — Testes e qualidade · planejada (CI antecipado, ver ordem)
+
+- **Objetivo:** cada mudança verificada automaticamente antes do merge.
+- **Escopo:** GitHub Actions (test, lint, typecheck, build), testes de
+  integração da API, E2E com Playwright dos fluxos críticos (operar culto,
+  projetar Bíblia, offline, emergência), cobertura das regras de domínio.
+- **Critérios de aceite:** PR sem CI verde não mergeia; E2E cobre os fluxos
+  críticos e roda em tempo aceitável; regressões viram teste antes da
+  correção. Estratégia em `docs/TESTING.md`.
+
+### Fase 22 — Preparação comercial SaaS · planejada
+
+- **Objetivo:** transformar o produto validado em serviço vendável para
+  igrejas.
+- **Escopo:** multi-igreja, planos e limites, cobrança (Pix/cartão), página
+  comercial, suporte, métricas de uso com privacidade, termos comerciais.
+  Só depois do piloto e de demanda validada fora da igreja do David.
+- **Critérios de aceite:** uma igreja externa usa pagando, com dados isolados
+  das demais; cobrança e cancelamento funcionam; custo por igreja conhecido.
+
+## Como este roadmap muda
+
+Mudanças de escopo ou ordem são registradas aqui com a justificativa, e o
+`CHANGELOG.md` registra o que foi entregue. Decisões estruturais vão para
+`docs/DECISIONS.md`. Nada aqui autoriza despesa, produção ou merge sem
+aprovação do David — o fluxo é branch + PR, merge só com o ok dele.

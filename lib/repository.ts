@@ -1,6 +1,19 @@
 import { newId, parseLyrics } from "./lyrics";
+import {
+  clampSettings,
+  DEFAULT_SETTINGS,
+  parseBibleHistory,
+  parseLocalStateMessage,
+  parseSetlist,
+  parseSongs,
+  parseStoredSnapshot,
+  type LocalStateMessage,
+} from "./schemas";
+import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
 import type { Settings, Song } from "./types";
+
+export { DEFAULT_SETTINGS };
 
 /**
  * Camada de persistência local do LouvorPro (localStorage).
@@ -8,22 +21,24 @@ import type { Settings, Song } from "./types";
  * Fase 3: o navegador continua sendo a fonte imediata (o culto não pode
  * depender da internet); logado, o snapshot local sincroniza com a nuvem
  * via /api/state — ver lib/sync.ts e components/AccountPanel.tsx.
+ *
+ * Toda leitura é validada (lib/schemas.ts): dado corrompido é descartado
+ * com fallback seguro. Toda escrita devolve sucesso/falha e avisa os
+ * ouvintes registrados, para a interface mostrar um aviso compreensível
+ * sem travar o culto.
  */
 
-const KEYS = {
+export const STORAGE_KEYS = {
   songs: "louvorpro.songs.v1",
   setlist: "louvorpro.setlist.v1",
   settings: "louvorpro.settings.v1",
   bibleHistory: "louvorpro.bible-history.v1",
+  seeded: "louvorpro.seeded.v1",
+  updatedAt: "louvorpro.updated-at.v1",
+  queue: "louvorpro.offline-queue.v1",
 } as const;
 
-export const DEFAULT_SETTINGS: Settings = {
-  themeIndex: 0,
-  wordMs: 420,
-  bpm: 96,
-  sensitivity: 1,
-  pulseMode: "off",
-};
+const KEYS = STORAGE_KEYS;
 
 /** Música de exemplo com texto original, só para testar o fluxo. */
 const EXAMPLE_LYRICS = `[Verso]
@@ -49,106 +64,346 @@ function exampleSong(): Song {
   };
 }
 
-function read<T>(key: string): T | null {
+// ---- Erros de gravação: retorno + notificação ----
+
+export interface StorageWriteError {
+  key: string;
+  message: string;
+}
+
+type StorageErrorListener = (error: StorageWriteError) => void;
+const storageErrorListeners = new Set<StorageErrorListener>();
+type StorageSuccessListener = (key: string) => void;
+const storageSuccessListeners = new Set<StorageSuccessListener>();
+
+/** Avisa quando uma chave volta a gravar (para limpar o banner de erro). */
+export function onStorageWriteSuccess(
+  listener: StorageSuccessListener,
+): () => void {
+  storageSuccessListeners.add(listener);
+  return () => storageSuccessListeners.delete(listener);
+}
+
+/** Avisa quando salvar localmente falha (armazenamento cheio/bloqueado). */
+export function onStorageWriteError(
+  listener: StorageErrorListener,
+): () => void {
+  storageErrorListeners.add(listener);
+  return () => storageErrorListeners.delete(listener);
+}
+
+function notifyStorageError(key: string): void {
+  const error: StorageWriteError = {
+    key,
+    message:
+      "Não consegui salvar neste navegador (armazenamento cheio ou bloqueado). " +
+      "O culto continua, mas as alterações podem se perder ao fechar — " +
+      "exporte um backup na aba Músicas.",
+  };
+  for (const listener of storageErrorListeners) {
+    try {
+      listener(error);
+    } catch {
+      // Ouvinte quebrado não pode derrubar a gravação.
+    }
+  }
   try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? (JSON.parse(raw) as T) : null;
+    window.dispatchEvent(
+      new CustomEvent("louvorpro:storage-error", { detail: error }),
+    );
+  } catch {
+    // Sem window (SSR/testes): o retorno booleano já sinaliza.
+  }
+}
+
+function readRaw(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
   } catch {
     return null;
   }
 }
 
-function write(key: string, value: unknown): void {
+function readJson(key: string): unknown {
+  const raw = readRaw(key);
+  if (raw === null) return null;
   try {
-    window.localStorage.setItem(key, JSON.stringify(value));
+    return JSON.parse(raw) as unknown;
   } catch {
-    // Armazenamento cheio/indisponível: o culto não pode travar por isso.
+    return null;
   }
 }
 
-export function loadSongs(): Song[] {
-  const songs = read<Song[]>(KEYS.songs);
-  if (songs && songs.length > 0) return songs;
-  const seed = [exampleSong()];
-  write(KEYS.songs, seed);
-  if (!read<string[]>(KEYS.setlist)) {
-    write(KEYS.setlist, [seed[0].id]);
+/** Grava e devolve true/false; em falha, notifica os ouvintes. */
+export function writeLocal(key: string, value: unknown): boolean {
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value));
+    for (const listener of storageSuccessListeners) {
+      try {
+        listener(key);
+      } catch {
+        // Ouvinte quebrado não pode derrubar a gravação.
+      }
+    }
+    return true;
+  } catch {
+    notifyStorageError(key);
+    return false;
   }
+}
+
+function removeLocal(key: string): boolean {
+  try {
+    window.localStorage.removeItem(key);
+    return true;
+  } catch {
+    notifyStorageError(key);
+    return false;
+  }
+}
+
+// ---- Seed da música de exemplo (uma única vez) ----
+
+export interface SeedDecision {
+  /** Criar a música de exemplo agora. */
+  shouldSeed: boolean;
+  /** Gravar a flag de "já semeado" (migração de quem já tinha dados). */
+  markSeeded: boolean;
+}
+
+/**
+ * Lógica pura do seed: o exemplo só nasce na primeiríssima abertura.
+ * Quem já tinha músicas ou setlist (versões antigas, sem flag) é marcado
+ * como semeado sem ganhar o exemplo — e excluir todas as músicas depois
+ * disso nunca recria o exemplo.
+ */
+export function decideSeed(input: {
+  seeded: boolean;
+  songsCount: number;
+  setlistCount: number;
+}): SeedDecision {
+  if (input.seeded) return { shouldSeed: false, markSeeded: false };
+  if (input.songsCount > 0 || input.setlistCount > 0) {
+    return { shouldSeed: false, markSeeded: true };
+  }
+  return { shouldSeed: true, markSeeded: true };
+}
+
+export function isSeeded(): boolean {
+  const raw = readRaw(KEYS.seeded);
+  return raw === "true" || raw === "1";
+}
+
+export function markSeeded(): boolean {
+  return writeLocal(KEYS.seeded, true);
+}
+
+// ---- Leituras validadas a partir do texto bruto (evento storage) ----
+
+export function parseStoredSongs(raw: string | null): Song[] {
+  if (!raw) return [];
+  try {
+    return parseSongs(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+export function parseStoredSetlist(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    return parseSetlist(JSON.parse(raw) as unknown);
+  } catch {
+    return [];
+  }
+}
+
+export function parseStoredSettings(raw: string | null): Settings {
+  if (!raw) return { ...DEFAULT_SETTINGS };
+  try {
+    return clampSettings(JSON.parse(raw) as unknown);
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+// ---- Músicas / setlist / preferências ----
+
+export function loadSongs(): Song[] {
+  const songs = parseSongs(readJson(KEYS.songs));
+  const setlist = parseSetlist(readJson(KEYS.setlist));
+  const decision = decideSeed({
+    seeded: isSeeded(),
+    songsCount: songs.length,
+    setlistCount: setlist.length,
+  });
+
+  if (!decision.shouldSeed) {
+    if (decision.markSeeded) markSeeded();
+    return songs;
+  }
+
+  const seed = [exampleSong()];
+  writeLocal(KEYS.songs, seed);
+  if (setlist.length === 0 && readRaw(KEYS.setlist) === null) {
+    writeLocal(KEYS.setlist, [seed[0].id]);
+  }
+  markSeeded();
   return seed;
 }
 
-export function saveSongs(songs: Song[]): void {
-  write(KEYS.songs, songs);
+export function saveSongs(songs: Song[]): boolean {
+  return writeLocal(KEYS.songs, parseSongs(songs));
 }
 
-export function loadSetlist(): string[] {
-  return read<string[]>(KEYS.setlist) ?? [];
+export function loadSetlist(songs?: Song[]): string[] {
+  const setlist = parseSetlist(readJson(KEYS.setlist));
+  return songs ? pruneSetlist(setlist, songs) : setlist;
 }
 
-export function saveSetlist(setlist: string[]): void {
-  write(KEYS.setlist, setlist);
+export function saveSetlist(setlist: string[]): boolean {
+  return writeLocal(KEYS.setlist, parseSetlist(setlist));
 }
 
 export function loadSettings(): Settings {
-  return { ...DEFAULT_SETTINGS, ...(read<Partial<Settings>>(KEYS.settings) ?? {}) };
+  return clampSettings(readJson(KEYS.settings));
 }
 
-export function saveSettings(settings: Settings): void {
-  write(KEYS.settings, settings);
+export function saveSettings(settings: Settings): boolean {
+  return writeLocal(KEYS.settings, clampSettings(settings));
+}
+
+/** Estado inicial completo, já com o setlist podado. */
+export function loadInitialLocalState(): {
+  songs: Song[];
+  setlist: string[];
+  settings: Settings;
+} {
+  const songs = loadSongs();
+  return {
+    songs,
+    setlist: loadSetlist(songs),
+    settings: loadSettings(),
+  };
 }
 
 /** Referências bíblicas projetadas recentemente, para repetir rápido. */
 export function loadBibleHistory(): string[] {
-  return read<string[]>(KEYS.bibleHistory) ?? [];
+  return parseBibleHistory(readJson(KEYS.bibleHistory));
 }
 
-export function saveBibleHistory(history: string[]): void {
-  write(KEYS.bibleHistory, history.slice(0, 12));
+export function saveBibleHistory(history: string[]): boolean {
+  return writeLocal(KEYS.bibleHistory, parseBibleHistory(history));
 }
 
 // ---- Fase 3: snapshot local, fila offline e marca de sincronização ----
 
-
-const SYNC_KEYS = {
-  updatedAt: "louvorpro.updated-at.v1",
-  queue: "louvorpro.offline-queue.v1",
-} as const;
-
 export function loadLocalUpdatedAt(): string {
-  return read<string>(SYNC_KEYS.updatedAt) ?? new Date(0).toISOString();
+  const value = readJson(KEYS.updatedAt);
+  return typeof value === "string" &&
+    value.length <= 40 &&
+    !Number.isNaN(Date.parse(value))
+    ? value
+    : new Date(0).toISOString();
 }
 
-export function saveLocalUpdatedAt(updatedAt: string): void {
-  write(SYNC_KEYS.updatedAt, updatedAt);
+export function saveLocalUpdatedAt(updatedAt: string): boolean {
+  return writeLocal(KEYS.updatedAt, updatedAt);
 }
 
 export function loadLocalSnapshot(): SyncSnapshot {
+  const { songs, setlist, settings } = loadInitialLocalState();
   return {
-    songs: loadSongs(),
-    setlist: loadSetlist(),
-    settings: loadSettings(),
+    songs,
+    setlist,
+    settings,
     updatedAt: loadLocalUpdatedAt(),
   };
 }
 
-export function saveLocalSnapshot(snapshot: SyncSnapshot): void {
-  saveSongs(snapshot.songs);
-  saveSetlist(snapshot.setlist);
-  saveSettings(snapshot.settings);
-  saveLocalUpdatedAt(snapshot.updatedAt);
+export function saveLocalSnapshot(snapshot: SyncSnapshot): boolean {
+  const songs = parseSongs(snapshot.songs);
+  const results = [
+    saveSongs(songs),
+    saveSetlist(pruneSetlist(parseSetlist(snapshot.setlist), songs)),
+    saveSettings(snapshot.settings),
+    saveLocalUpdatedAt(snapshot.updatedAt),
+    // Snapshot aplicado (nuvem/backup) conta como "já semeado": mesmo
+    // vazio, o exemplo não pode reaparecer na próxima abertura.
+    markSeeded(),
+  ];
+  return results.every(Boolean);
 }
 
 export function loadOfflineQueue(): SyncSnapshot | null {
-  return read<SyncSnapshot>(SYNC_KEYS.queue);
+  const parsed = parseStoredSnapshot(readJson(KEYS.queue));
+  if (!parsed) return null;
+  return { ...parsed, setlist: pruneSetlist(parsed.setlist, parsed.songs) };
 }
 
-export function saveOfflineQueue(snapshot: SyncSnapshot | null): void {
-  if (snapshot) write(SYNC_KEYS.queue, snapshot);
-  else {
-    try {
-      window.localStorage.removeItem(SYNC_KEYS.queue);
-    } catch {
-      // Sem armazenamento: a fila vive só em memória nesta sessão.
-    }
+export function saveOfflineQueue(snapshot: SyncSnapshot | null): boolean {
+  if (!snapshot) return removeLocal(KEYS.queue);
+  const songs = parseSongs(snapshot.songs);
+  return writeLocal(KEYS.queue, {
+    songs,
+    setlist: pruneSetlist(parseSetlist(snapshot.setlist), songs),
+    settings: clampSettings(snapshot.settings),
+    updatedAt: snapshot.updatedAt,
+  });
+}
+
+// ---- Sincronização entre abas do operador ----
+
+const OPERATOR_CHANNEL = "louvorpro-operador";
+
+export interface LocalState {
+  songs: Song[];
+  setlist: string[];
+  settings: Settings;
+}
+
+/**
+ * Publica o estado para outras abas do operador no mesmo navegador.
+ * O `originId` identifica a aba que escreveu, para ela não aplicar o
+ * próprio eco (o evento `storage` cobre navegadores sem BroadcastChannel).
+ */
+export function publishLocalState(state: LocalState, originId: string): void {
+  const songs = parseSongs(state.songs);
+  const message: LocalStateMessage = {
+    type: "local-state",
+    originId,
+    songs,
+    setlist: pruneSetlist(parseSetlist(state.setlist), songs),
+    settings: clampSettings(state.settings),
+    sentAt: Date.now(),
+  };
+  try {
+    const channel = new BroadcastChannel(OPERATOR_CHANNEL);
+    channel.postMessage(message);
+    channel.close();
+  } catch {
+    // Sem BroadcastChannel: o evento storage das gravações ainda sincroniza.
   }
+}
+
+export function subscribeLocalState(
+  ownOriginId: string,
+  onState: (state: LocalState) => void,
+): () => void {
+  let channel: BroadcastChannel | null = null;
+  try {
+    channel = new BroadcastChannel(OPERATOR_CHANNEL);
+    channel.onmessage = (event: MessageEvent<unknown>) => {
+      const message = parseLocalStateMessage(event.data);
+      if (!message || message.originId === ownOriginId) return;
+      onState({
+        songs: message.songs,
+        setlist: pruneSetlist(message.setlist, message.songs),
+        settings: message.settings,
+      });
+    };
+  } catch {
+    channel = null;
+  }
+  return () => channel?.close();
 }

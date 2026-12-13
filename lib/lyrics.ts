@@ -13,6 +13,49 @@ export function newId(prefix = "id"): string {
 
 const SECTION_PATTERN = /^\s*[\[(]\s*([^\])]+?)\s*[\])]\s*:?\s*$/;
 
+/** Linhas mais longas que isto são quebradas em frases menores. */
+export const MAX_PHRASE_CHARS = 100;
+
+/**
+ * Quebra uma linha muito longa em frases menores, preferindo fronteiras
+ * naturais (ponto, vírgula, ponto e vírgula, dois-pontos) e depois
+ * espaços. Uma palavra gigante sem espaços é cortada no limite.
+ */
+export function splitLongLine(
+  text: string,
+  maxChars: number = MAX_PHRASE_CHARS,
+): string[] {
+  const limit = Math.max(20, Math.floor(maxChars));
+  const chunks: string[] = [];
+  let rest = text.trim();
+
+  while (rest.length > limit) {
+    const window = rest.slice(0, limit + 1);
+    const minCut = Math.floor(limit * 0.4);
+    let cut = -1;
+
+    // Fronteira natural mais perto do limite (mantém a pontuação).
+    for (let i = window.length - 1; i >= minCut; i -= 1) {
+      if (".!?;,:\u2026".includes(window[i])) {
+        cut = i + 1;
+        break;
+      }
+    }
+    if (cut < 0) {
+      const space = window.lastIndexOf(" ");
+      if (space >= minCut) cut = space;
+    }
+    if (cut <= 0) cut = limit;
+
+    const chunk = rest.slice(0, cut).trim();
+    if (chunk) chunks.push(chunk);
+    rest = rest.slice(cut).trim();
+  }
+
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
 /**
  * Quebra a letra colada em frases: uma linha por frase.
  * Linhas como [Verso], [Refrão] ou (Ponte) viram o rótulo de seção das
@@ -32,7 +75,9 @@ export function parseLyrics(raw: string): Phrase[] {
       continue;
     }
 
-    phrases.push({ id: newId("frase"), text, section });
+    for (const chunk of splitLongLine(text)) {
+      phrases.push({ id: newId("frase"), text: chunk, section });
+    }
   }
 
   return phrases;
