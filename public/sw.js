@@ -7,8 +7,8 @@
  * - /api/* nunca é cacheado (conta/sincronização sempre rede; offline,
  *   as alterações ficam na fila do app e sobem ao reconectar).
  */
-const CACHE = "louvorpro-v1";
-const SHELL = ["/", "/projecao", "/manifest.webmanifest", "/icons/icon.svg"];
+const CACHE = "louvorpro-v2";
+const SHELL = ["/", "/projecao", "/manifest.webmanifest", "/icons/icon.svg", "/icons/icon-maskable.svg", "/brand/simbolo.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -38,7 +38,8 @@ self.addEventListener("fetch", (event) => {
   const cacheFirst =
     url.pathname.startsWith("/_next/static/") ||
     url.pathname.startsWith("/biblia/") ||
-    url.pathname.startsWith("/icons/");
+    url.pathname.startsWith("/icons/") ||
+    url.pathname.startsWith("/brand/");
 
   if (cacheFirst) {
     event.respondWith(

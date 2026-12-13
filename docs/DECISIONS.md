@@ -148,3 +148,24 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
 - **Consequência:** cada fase seguinte mexe num módulo só; o desktop
   (Tauri, Fase 20) troca adaptadores, não regras; refatoração sem
   mudança de comportamento, provada pela suíte existente.
+
+## D12 — Identidade nasce do telão; design system em código
+
+- **Data:** 2026-12-12 (Fase 3 da evolução).
+- **Contexto:** o telão aprovado já tinha linguagem própria (névoa,
+  feixes, halo, partículas, Archivo pesada, palavra atual dourada), mas
+  o operador era cinza genérico com estilos ad-hoc repetidos por tela —
+  inclusive cópias locais das classes de botão/campo.
+- **Decisão:** a identidade oficial deriva dessa linguagem: símbolo
+  original de três feixes sob um halo (feixe central dourado), paleta
+  dos 5 temas com o dourado como cor de ação, Archivo para títulos e
+  interface (uma família, embutida no build, offline). Tokens em
+  `lib/design-tokens.ts` espelhados no `@theme` do Tailwind;
+  componentes reutilizáveis em `components/ui/`; vitrine viva em
+  `/design-system`; guia em `docs/DESIGN-SYSTEM.md`. Nome LouvorPro
+  segue provisório. Ícones são SVG (manifest referencia SVG); PNG é
+  reforço opcional gerado por script versionado.
+- **Consequência:** telas novas (palco, remoto, transmissão) nascem na
+  mesma língua sem reinventar botão/campo/cartão; contraste AA e foco
+  visível viram propriedade do sistema, não de cada tela. Em troca,
+  mudar token exige tocar os dois espelhos (TS + CSS) no mesmo PR.

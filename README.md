@@ -1,5 +1,7 @@
 # LouvorPro
 
+![LouvorPro](public/brand/logo-escura.svg)
+
 Projeção de letras de louvor para igrejas: letra animada palavra por palavra,
 temas prontos e fundo que pulsa com a batida da banda.
 
@@ -75,6 +77,23 @@ segue sem controles. O visual vale também para a prévia do operador
 (reduzido) e para a tela de versículo. Animações leves
 (transform/opacity/canvas com partículas limitadas) e respeito a
 `prefers-reduced-motion`.
+
+## Identidade visual e design system (Fase 3 da evolução)
+
+A identidade nasce da linguagem do telão: símbolo original de três feixes
+de luz convergindo sob um halo (o feixe central é o dourado da palavra
+atual), paleta derivada dos 5 temas com o dourado como cor de ação e
+tipografia **Archivo** para títulos e interface (embutida no build,
+offline). Logo clara/escura/mono e símbolo em `public/brand/`, favicon em
+`app/icon.svg` e ícones do PWA em SVG. O operador usa o mesmo sistema em
+versão discreta — componentes reutilizáveis em `components/ui/`, tokens em
+`lib/design-tokens.ts`, contraste AA e foco de teclado visível.
+
+- **Vitrine viva:** abra `/design-system` no app rodando — catálogo de
+  identidade, paleta, tipografia, tokens e componentes com variantes e
+  estados.
+- **Guia:** [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) (regras de
+  uso da marca, paleta, componentes e UX da operação).
 
 ## Bíblia na tela (Fase 2)
 
@@ -199,10 +218,14 @@ docs/plano-mvp.md     Plano completo do MVP
   Archivo embutida e pulso musical (seção própria acima). Mergeado junto
   com as Fases 1–3 do MVP via PRs #1–#4 em 12/12/2026.
 - ⏳ **Piloto:** uso num culto real e coleta de feedback (ainda não feito).
-- 🔧 **Evolução — Fase 1 (auditoria e correção):** em andamento. A evolução
-  do produto segue as 22 fases do [`ROADMAP.md`](ROADMAP.md); o estado
-  encontrado e os problemas em correção estão em
+- ✅ **Evolução — Fase 1 (auditoria e correção):** os 15 problemas
+  corrigidos e mergeados (PR #5); registro em
   [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md).
+- ✅ **Evolução — Fase 2 (refatoração):** arquitetura modular sem mudar
+  comportamento, mergeada (PR #6).
+- 🔧 **Evolução — Fase 3 (identidade visual e design system):**
+  implementada, aguardando merge. A evolução do produto segue as 22 fases
+  do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 
@@ -214,6 +237,8 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitetura atual e a
   direção modular da refatoração.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.
+- [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — identidade visual,
+  tokens, componentes e regras de UX (vitrine em `/design-system`).
 - [`docs/TESTING.md`](docs/TESTING.md) — como rodar os testes e a estratégia
   de qualidade.
 - [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md) — auditoria inicial

@@ -81,7 +81,7 @@ SaaS (22).
 
 ## As 22 fases
 
-### Fase 1 — Auditoria e correção · **em andamento**
+### Fase 1 — Auditoria e correção · **concluída (mergeada)**
 
 - **Objetivo:** conhecer o estado real do MVP e corrigir os problemas
   conhecidos antes de construir em cima dele.
@@ -95,10 +95,11 @@ SaaS (22).
   problema classificado por severidade e status verificado; correções com
   testes de regressão quando aplicável; build/lint/typecheck/testes verdes;
   nenhum problema de severidade alta aberto sem justificativa registrada.
-- **Estado:** em andamento (auditoria e documentação entregues; correções de
-  código em frente paralela, pendentes de verificação — ver auditoria).
+- **Estado:** concluída e mergeada na `main` (PR #5, merge `3f06dc8`):
+  auditoria, correção dos 15 problemas e documentação inicial entregues e
+  verificadas item a item em `docs/AUDITORIA-FASE-1.md`.
 
-### Fase 2 — Refatoração da arquitetura · implementada, aguardando merge
+### Fase 2 — Refatoração da arquitetura · **concluída (mergeada)**
 
 - **Objetivo:** sair do componente monolítico atual (`LouvorApp.tsx`, 1308
   linhas) para módulos com fronteiras claras, sem mudar comportamento.
@@ -108,8 +109,7 @@ SaaS (22).
 - **Critérios de aceite:** nenhum arquivo de componente acima de ~400 linhas
   sem justificativa; comportamento idêntico verificado pelos testes existentes
   mais testes novos da lógica extraída; build/testes verdes.
-- **Estado:** implementada em 2026-12-12 (branch
-  `feature/evolucao-fase-2-refatoracao`, PR aguardando merge do David).
+- **Estado:** concluída e mergeada na `main` (PR #6, merge `80c55f1`).
   `LouvorApp.tsx` virou raiz de composição (~410 linhas); operador,
   biblioteca, setlist e Bíblia viraram componentes próprios; estado do
   culto, Bíblia, publicação da projeção, atalhos e controles que esmaecem
@@ -117,7 +117,7 @@ SaaS (22).
   `lib/platform/` (preparação para o desktop/Tauri). Suíte de 42 testes,
   lint, typecheck e build verdes, sem mudança de comportamento.
 
-### Fase 3 — Identidade visual e design system · planejada
+### Fase 3 — Identidade visual e design system · implementada, aguardando merge
 
 - **Objetivo:** uma linguagem visual única para operador, telão, palco e
   remoto, com componentes reutilizáveis.
@@ -127,6 +127,19 @@ SaaS (22).
 - **Critérios de aceite:** telas existentes migradas para os componentes do
   sistema sem regressão visual no telão; contraste mínimo WCAG AA nos textos
   do operador; foco de teclado visível em todos os controles.
+- **Estado:** implementada em 2026-12-12 (branch
+  `feature/evolucao-fase-3-identidade`, PR aguardando merge do David).
+  Identidade original derivada do telão (símbolo de feixes sob o halo,
+  logo clara/escura/mono, favicon e ícones PWA em SVG), tokens em
+  `lib/design-tokens.ts` + `app/globals.css`, componentes em
+  `components/ui/`, telas do operador/biblioteca/setlist/Bíblia/conta
+  migradas sem mudar comportamento e sem tocar o telão, vitrine
+  `/design-system` e guia `docs/DESIGN-SYSTEM.md` (decisão D12). Tema
+  escuro profissional é o padrão de operação; tema claro do operador não
+  fez sentido (cabine escura) — a versão clara da marca é para
+  documentos. Contraste AA medido nas duplas texto/fundo (mínimo
+  5,87:1), foco visível global, 42 testes/lint/typecheck/build verdes.
+  Homologação visual em equipamento real segue pendente do piloto.
 
 ### Fase 4 — Painel profissional do operador · planejada
 

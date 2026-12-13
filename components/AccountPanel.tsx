@@ -1,21 +1,19 @@
 "use client";
 
 import { useState } from "react";
+import {
+  Alert,
+  Button,
+  Card,
+  Input,
+  StatusBadge,
+} from "@/components/ui";
 
 export interface AccountUser {
   id: string;
   name: string | null;
   email: string;
 }
-
-const btn =
-  "rounded-full border border-white/25 bg-white/10 px-5 py-3 text-base font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40";
-const btnPrimary =
-  "rounded-full border border-amber-500 bg-amber-500 px-6 py-3 text-base font-bold text-amber-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-40";
-const btnSmall =
-  "rounded-full border border-white/25 bg-white/10 px-3 py-1.5 text-sm font-semibold text-white transition hover:bg-white/20 disabled:cursor-not-allowed disabled:opacity-40";
-const input =
-  "w-full rounded-xl border border-white/20 bg-black/40 px-4 py-3 text-base text-white placeholder-white/35 outline-none focus:border-amber-400";
 
 /**
  * Conta e sincronização (Fase 3). Deslogado, o app funciona em modo local
@@ -92,16 +90,17 @@ export function AccountPanel({
   };
 
   return (
-    <div className="mb-6 rounded-2xl border border-white/10 bg-white/5 px-5 py-4">
+    <Card className="mb-6 px-5 py-4">
       <div className="flex flex-wrap items-center gap-3">
-        <span
-          aria-hidden
-          className={`inline-block h-3 w-3 rounded-full ${online ? "bg-emerald-400" : "bg-red-400"}`}
+        <StatusBadge
+          tone={online ? "sucesso" : "perigo"}
+          pulsing={online}
+          label={online ? "Online" : "Offline"}
         />
-        <p className="min-w-0 flex-1 text-sm text-white/80">
+        <p className="min-w-0 flex-1 text-sm text-texto-secundario">
           {user ? (
             <>
-              Conta: <strong className="text-white">{user.name || user.email}</strong>
+              Conta: <strong className="text-texto">{user.name || user.email}</strong>
               {" · "}
               {online ? syncStatus : "offline — alterações ficam na fila e sincronizam ao reconectar"}
             </>
@@ -116,97 +115,101 @@ export function AccountPanel({
           )}
         </p>
         {user ? (
-          <button type="button" className={btnSmall} onClick={logout} disabled={busy}>
+          <Button size="sm" onClick={logout} loading={busy}>
             Sair
-          </button>
+          </Button>
         ) : (
-          <button
-            type="button"
-            className={btnSmall}
+          <Button
+            size="sm"
+            aria-expanded={open}
             onClick={() => setOpen((value) => !value)}
           >
             {open ? "Fechar" : "Entrar / criar conta"}
-          </button>
+          </Button>
         )}
       </div>
 
       {user && importOffer && (
-        <div className="mt-4 rounded-xl bg-amber-500/15 p-4">
-          <p className="font-semibold text-amber-200">
-            Sua conta ainda está vazia e este navegador tem músicas salvas.
-          </p>
-          <p className="mt-1 text-sm text-amber-100/80">
-            Quer importar os dados locais para a conta? Depois disso eles ficam
-            disponíveis em qualquer computador.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={btnPrimary} onClick={onImportLocal}>
-              Importar dados locais
-            </button>
-            <button type="button" className={btn} onClick={onDismissImport}>
-              Agora não
-            </button>
-          </div>
-        </div>
+        <Alert
+          tone="alerta"
+          className="mt-4"
+          title="Sua conta ainda está vazia e este navegador tem músicas salvas."
+          actions={
+            <>
+              <Button variant="primary" size="sm" onClick={onImportLocal}>
+                Importar dados locais
+              </Button>
+              <Button size="sm" onClick={onDismissImport}>
+                Agora não
+              </Button>
+            </>
+          }
+        >
+          Quer importar os dados locais para a conta? Depois disso eles ficam
+          disponíveis em qualquer computador.
+        </Alert>
       )}
 
       {!user && open && (
         <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
           {mode === "register" && (
-            <input
-              className={input}
-              placeholder="Nome da igreja / seu nome (opcional)"
+            <Input
+              label="Nome da igreja / seu nome (opcional)"
+              placeholder="Como a conta se chama"
               value={name}
               onChange={(event) => setName(event.target.value)}
               autoComplete="name"
             />
           )}
-          <input
-            className={input}
+          <Input
+            label="E-mail"
             type="email"
             required
-            placeholder="E-mail"
+            placeholder="voce@igreja.org"
             value={email}
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
           />
-          <input
-            className={input}
+          <Input
+            label="Senha"
+            hint="Mínimo de 8 caracteres."
             type="password"
             required
             minLength={8}
-            placeholder="Senha (mínimo 8 caracteres)"
+            placeholder="Sua senha"
             value={password}
             onChange={(event) => setPassword(event.target.value)}
             autoComplete={mode === "register" ? "new-password" : "current-password"}
           />
-          <div className="flex flex-wrap items-center gap-2">
-            <button type="submit" className={btnPrimary} disabled={busy}>
+          <div className="flex flex-wrap items-center gap-2 self-end">
+            <Button type="submit" variant="primary" loading={busy}>
               {busy
                 ? "Aguarde…"
                 : mode === "register"
                   ? "Criar conta"
                   : "Entrar"}
-            </button>
-            <button
-              type="button"
-              className={btn}
+            </Button>
+            <Button
               onClick={() => {
                 setMode(mode === "register" ? "login" : "register");
                 setError(null);
               }}
             >
               {mode === "register" ? "Já tenho conta" : "Criar conta"}
-            </button>
+            </Button>
           </div>
-          {error && <p className="text-red-300 sm:col-span-2">{error}</p>}
-          <p className="text-sm text-white/50 sm:col-span-2">
+          {error && (
+            <Alert tone="perigo" className="sm:col-span-2">
+              {error}
+            </Alert>
+          )}
+          <p className="text-sm leading-relaxed text-texto-suave sm:col-span-2">
             Sem conta, tudo continua salvo neste navegador. Com conta, suas
             músicas, setlist e preferências sincronizam na nuvem — e o culto
             continua funcionando offline depois de carregado.
           </p>
         </form>
       )}
-    </div>
+    </Card>
   );
 }

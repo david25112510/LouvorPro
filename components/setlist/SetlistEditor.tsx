@@ -2,7 +2,7 @@
 
 import { pruneSetlist, reorderSetlist } from "@/lib/setlist";
 import type { Song } from "@/lib/types";
-import { btnPrimary, btnSmall } from "@/components/ui/styles";
+import { Button, Card, CardTitle, EmptyState } from "@/components/ui";
 
 /** Editor do setlist do culto: ordem, adicionar/remover, iniciar apresentação. */
 export function SetlistEditor({
@@ -27,93 +27,94 @@ export function SetlistEditor({
 
   return (
     <section className="grid gap-6 lg:grid-cols-2">
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-        <h2 className="mb-4 text-lg font-bold">Ordem do culto</h2>
+      <Card>
+        <CardTitle className="mb-4">Ordem do culto</CardTitle>
         {items.length === 0 && (
-          <p className="text-white/50">
-            Setlist vazio. Adicione músicas ao lado — sem setlist, o operador usa
-            a biblioteca inteira.
-          </p>
+          <EmptyState
+            title="Setlist vazio"
+            description="Adicione músicas ao lado — sem setlist, o operador usa a biblioteca inteira."
+          />
         )}
         <ol className="space-y-2">
           {items.map((song, index) => (
             <li
               key={song.id}
-              className="flex items-center gap-2 rounded-xl bg-black/30 p-3"
+              className="flex items-center gap-2 rounded-campo border border-linha/70 bg-superficie-fundo p-3 transition duration-200 ease-suave hover:border-linha-forte"
             >
-              <span className="w-8 text-center font-extrabold text-amber-400">
+              <span className="font-display w-8 shrink-0 text-center text-lg font-black text-dourado">
                 {index + 1}
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate font-bold">{song.title}</span>
-                <span className="text-sm text-white/50">
+                <span className="block truncate font-bold text-texto">{song.title}</span>
+                <span className="text-sm text-texto-suave">
                   {song.phrases.length} frases
                 </span>
               </span>
-              <button
-                type="button"
-                className={btnSmall}
+              <Button
+                size="sm"
                 disabled={index === 0}
                 onClick={() => onChange(reorderSetlist(setlist, songs, index, index - 1))}
                 aria-label="Subir no setlist"
               >
                 ↑
-              </button>
-              <button
-                type="button"
-                className={btnSmall}
+              </Button>
+              <Button
+                size="sm"
                 disabled={index === items.length - 1}
                 onClick={() => onChange(reorderSetlist(setlist, songs, index, index + 1))}
                 aria-label="Descer no setlist"
               >
                 ↓
-              </button>
-              <button
-                type="button"
-                className={btnSmall}
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
                 onClick={() => onChange(pruned.filter((id) => id !== song.id))}
               >
                 Remover
-              </button>
+              </Button>
             </li>
           ))}
         </ol>
         {items.length > 0 && (
-          <button
-            type="button"
-            className={`${btnPrimary} mt-4`}
+          <Button
+            variant="primary"
+            size="lg"
+            className="mt-4"
             onClick={() => onStart(items[0].id)}
           >
             Iniciar apresentação
-          </button>
+          </Button>
         )}
-      </div>
+      </Card>
 
-      <div className="rounded-2xl border border-white/10 bg-white/5 p-5">
-        <h2 className="mb-4 text-lg font-bold">Adicionar da biblioteca</h2>
+      <Card>
+        <CardTitle className="mb-4">Adicionar da biblioteca</CardTitle>
         <ul className="space-y-2">
           {available.map((song) => (
             <li
               key={song.id}
-              className="flex items-center justify-between gap-2 rounded-xl bg-black/30 p-3"
+              className="flex items-center justify-between gap-2 rounded-campo border border-linha/70 bg-superficie-fundo p-3 transition duration-200 ease-suave hover:border-linha-forte"
             >
-              <span className="font-semibold">{song.title}</span>
-              <button
-                type="button"
-                className={btnSmall}
+              <span className="font-semibold text-texto">{song.title}</span>
+              <Button
+                size="sm"
                 onClick={() => onChange([...pruned, song.id])}
               >
                 + Adicionar
-              </button>
+              </Button>
             </li>
           ))}
           {available.length === 0 && (
-            <li className="text-white/50">
-              Todas as músicas já estão no setlist.
+            <li>
+              <EmptyState
+                title="Tudo no setlist"
+                description="Todas as músicas da biblioteca já estão na ordem do culto."
+              />
             </li>
           )}
         </ul>
-      </div>
+      </Card>
     </section>
   );
 }
