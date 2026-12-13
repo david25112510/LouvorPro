@@ -130,3 +130,21 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
 - **Consequência:** qualquer pessoa sabe em que fase o projeto está e o que
   falta para a próxima; fase só fecha com critério verificado, não com
   código escrito.
+
+## D11 — Fronteiras modulares e adaptadores de plataforma
+
+- **Data:** 2026-12-12 (Fase 2 da evolução).
+- **Contexto:** `LouvorApp.tsx` concentrava operador, biblioteca, setlist,
+  Bíblia, sincronização e atalhos (1720 linhas); `repository.ts` e
+  `projection.ts` falavam direto com `localStorage`/`BroadcastChannel`,
+  o que travaria a futura versão desktop.
+- **Decisão:** apresentação em `components/` por responsabilidade
+  (`operator`, `library`, `setlist`, `bible`, `ui`), estado e efeitos em
+  `hooks/`, domínio e serviços em `lib/` (puro/testável) e
+  `lib/server/`, e APIs do navegador atrás de interfaces em
+  `lib/platform/` (`KeyValueStorage`, `MessageChannelPort`). Arquivos
+  movidos mantêm reexport de compatibilidade quando o caminho antigo era
+  público (`lib/useBeat.ts` → `hooks/useBeat.ts`).
+- **Consequência:** cada fase seguinte mexe num módulo só; o desktop
+  (Tauri, Fase 20) troca adaptadores, não regras; refatoração sem
+  mudança de comportamento, provada pela suíte existente.

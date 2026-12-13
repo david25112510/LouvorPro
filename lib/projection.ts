@@ -2,6 +2,11 @@ import {
   parseProjectionMessage,
   parseProjectionState,
 } from "./schemas";
+import { browserChannel } from "./platform/channel";
+import {
+  browserStorage,
+  subscribeStorageChanges,
+} from "./platform/storage";
 import type { ProjectionMessage, ProjectionState } from "./types";
 
 /**
@@ -27,18 +32,13 @@ export function publishProjection(message: ProjectionMessage): void {
   if (!valid) return;
   if (valid.type === "state") {
     try {
-      window.localStorage.setItem(STATE_KEY, JSON.stringify(valid.state));
+      browserStorage.set(STATE_KEY, JSON.stringify(valid.state));
     } catch {
       // Sem armazenamento: o BroadcastChannel ainda entrega.
     }
   }
-  try {
-    const channel = new BroadcastChannel(CHANNEL_NAME);
-    channel.postMessage(valid);
-    channel.close();
-  } catch {
-    // Navegador antigo sem BroadcastChannel: fica o localStorage.
-  }
+  // Navegador antigo sem BroadcastChannel: fica o armazenamento.
+  browserChannel(CHANNEL_NAME).publish(valid);
 }
 
 /** Janela de projeção pede o estado atual ao operador. */
@@ -48,7 +48,7 @@ export function requestProjectionState(requestId?: string): void {
 
 export function readProjectionState(): ProjectionState | null {
   try {
-    const raw = window.localStorage.getItem(STATE_KEY);
+    const raw = browserStorage.get(STATE_KEY);
     return raw ? parseProjectionState(JSON.parse(raw) as unknown) : null;
   } catch {
     return null;
@@ -83,33 +83,26 @@ export function shouldAcceptProjectionState(
 export function subscribeProjection(
   onMessage: (message: ProjectionMessage) => void,
 ): () => void {
-  let channel: BroadcastChannel | null = null;
-  try {
-    channel = new BroadcastChannel(CHANNEL_NAME);
-    channel.onmessage = (event: MessageEvent<unknown>) => {
-      const message = parseProjectionMessage(event.data);
-      if (message) onMessage(message);
-    };
-  } catch {
-    channel = null;
-  }
+  const unsubscribeChannel = browserChannel(CHANNEL_NAME).subscribe((data) => {
+    const message = parseProjectionMessage(data);
+    if (message) onMessage(message);
+  });
 
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === STATE_KEY && event.newValue) {
+  const unsubscribeStorage = subscribeStorageChanges((key, newValue) => {
+    if (key === STATE_KEY && newValue) {
       try {
         const state = parseProjectionState(
-          JSON.parse(event.newValue) as unknown,
+          JSON.parse(newValue) as unknown,
         );
         if (state) onMessage({ type: "state", state });
       } catch {
         // Estado inválido: ignora.
       }
     }
-  };
-  window.addEventListener("storage", onStorage);
+  });
 
   return () => {
-    channel?.close();
-    window.removeEventListener("storage", onStorage);
+    unsubscribeChannel();
+    unsubscribeStorage();
   };
 }
