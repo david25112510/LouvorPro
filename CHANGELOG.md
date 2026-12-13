@@ -9,6 +9,27 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado/Alterado (Fase 3 da evolução — identidade visual e design system)
+
+- Identidade original derivada do telão: símbolo de três feixes sob um
+  halo (feixe central dourado), logo clara/escura/mono e símbolo em
+  `public/brand/`, favicon `app/icon.svg`, ícones PWA em SVG
+  (`any` + `maskable`) e script versionado para gerar PNG opcional.
+  Nome LouvorPro provisório, sem renomear.
+- Design system em código: tokens (cores dos temas + dourado,
+  espaçamento, raios, sombras, tipografia Archivo, movimento) em
+  `lib/design-tokens.ts` e `app/globals.css`; componentes reutilizáveis
+  em `components/ui/` (Button, Input, Textarea, Select, Card, Modal,
+  Tabs, Alert/Toast, Tooltip, Badge/StatusBadge, EmptyState,
+  LoadingState, ErrorState). Telas do operador, biblioteca, setlist,
+  Bíblia e conta migradas dos estilos ad-hoc para os componentes, sem
+  mudar comportamento; o telão não foi tocado.
+- UX de operação audiovisual: header com logo, abas acessíveis por
+  teclado, prévia rotulada, indicadores ao vivo, contraste AA nas áreas
+  administrativas, foco visível dourado, labels em todos os campos.
+- Vitrine `/design-system` (catálogo de identidade/tokens/componentes)
+  e guia `docs/DESIGN-SYSTEM.md` (decisão D12).
+
 ### Alterado (Fase 2 da evolução — refatoração da arquitetura)
 
 - `LouvorApp.tsx` (1720 linhas) dividido em raiz de composição (~410),

@@ -1,14 +1,138 @@
 @import "tailwindcss";
 
-body {
-  background: #0a0a12;
-  color: #ffffff;
-  font-family:
-    system-ui,
-    -apple-system,
-    "Segoe UI",
-    Roboto,
+/* ---------- Design system (Fase 3 da evolução) ----------
+   Tokens espelhados de lib/design-tokens.ts (fonte da verdade).
+   Identidade derivada do telão: noite, névoa, feixes e dourado.
+   Guia de uso em docs/DESIGN-SYSTEM.md; vitrine em /design-system. */
+
+@theme {
+  --color-noite: #0a0a12;
+  --color-noite-profunda: #07051c;
+  --color-superficie: #15151f;
+  --color-superficie-alta: #1c1c2a;
+  --color-superficie-fundo: #0e0e18;
+  --color-linha: #2a2a3e;
+  --color-linha-forte: #3d3d57;
+  --color-texto: #f5f3ec;
+  --color-texto-secundario: #c9c7d6;
+  --color-texto-suave: #a3a1b5;
+  --color-placeholder: #8e8ca3;
+  --color-dourado: #f59e0b;
+  --color-dourado-luminoso: #fde68a;
+  --color-dourado-escuro: #b45309;
+  --color-sobre-dourado: #331a02;
+  --color-nevoa: #2dd4bf;
+  --color-violeta-luz: #a78bfa;
+  --color-rosa-luz: #f472b6;
+  --color-laranja-luz: #fb923c;
+  --color-sucesso: #34d399;
+  --color-sucesso-texto: #6ee7b7;
+  --color-alerta: #fbbf24;
+  --color-alerta-texto: #fcd34d;
+  --color-perigo: #f87171;
+  --color-perigo-texto: #fca5a5;
+  --color-info: #38bdf8;
+  --color-info-texto: #7dd3fc;
+
+  --font-sans:
+    var(--font-archivo), system-ui, -apple-system, "Segoe UI", Roboto,
     sans-serif;
+  --font-display:
+    var(--font-archivo), system-ui, -apple-system, "Segoe UI", sans-serif;
+
+  --radius-campo: 0.75rem;
+  --radius-cartao: 1rem;
+  --radius-pilula: 999px;
+
+  --shadow-cartao: 0 18px 40px -18px rgb(0 0 0 / 0.65);
+  --shadow-elevado: 0 24px 60px -20px rgb(0 0 0 / 0.8);
+  --shadow-brilho:
+    0 0 0 1px rgb(245 158 11 / 0.35),
+    0 10px 30px -10px rgb(245 158 11 / 0.45);
+
+  --ease-suave: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-surgir: surgir 0.35s var(--ease-suave) both;
+  --animate-pulsar-ponto: pulsar-ponto 1.6s ease-in-out infinite;
+
+  @keyframes surgir {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes pulsar-ponto {
+    0%,
+    100% {
+      box-shadow: 0 0 0 0 rgb(52 211 153 / 0.45);
+    }
+    50% {
+      box-shadow: 0 0 0 6px rgb(52 211 153 / 0);
+    }
+  }
+}
+
+body {
+  background: var(--color-noite);
+  color: var(--color-texto);
+  font-family: var(--font-sans);
+}
+
+/* Ambiente do operador: a névoa do telão em versão discreta, atrás de
+   tudo. A janela de projeção cobre a tela inteira e não é afetada. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(
+      ellipse 60% 42% at 18% -6%,
+      rgb(45 212 191 / 0.1),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 55% 40% at 86% -8%,
+      rgb(139 92 246 / 0.12),
+      transparent 65%
+    ),
+    radial-gradient(
+      ellipse 70% 34% at 50% 112%,
+      rgb(245 158 11 / 0.08),
+      transparent 65%
+    ),
+    linear-gradient(180deg, var(--color-noite-profunda), var(--color-noite) 34%);
+}
+
+/* Foco de teclado sempre visível, no dourado luminoso da palavra atual. */
+:focus-visible {
+  outline: 2px solid var(--color-dourado-luminoso);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+::selection {
+  background: rgb(245 158 11 / 0.4);
+  color: var(--color-texto);
+}
+
+/* Barra de rolagem discreta nas listas do operador. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-linha-forte) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-surgir,
+  .animate-pulsar-ponto {
+    animation: none;
+  }
 }
 
 /* ---------- Telão (redesign aprovado em 12/12/2026) ----------

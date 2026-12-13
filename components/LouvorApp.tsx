@@ -12,6 +12,7 @@
  * lib/platform. Comportamento idêntico ao pré-refatoração.
  */
 
+import Link from "next/link";
 import { useCallback, useMemo, useState } from "react";
 import { AccountPanel } from "./AccountPanel";
 import { Stage } from "./Stage";
@@ -19,7 +20,8 @@ import { BackupPanel } from "@/components/library/BackupPanel";
 import { Library } from "@/components/library/Library";
 import { OperatorPanel } from "@/components/operator/OperatorPanel";
 import { SetlistEditor } from "@/components/setlist/SetlistEditor";
-import { btn, btnPrimary, btnSmall } from "@/components/ui/styles";
+import { Logo, LogoSymbol } from "@/components/brand/Logo";
+import { Alert, Button, Tabs } from "@/components/ui";
 import { useAppState } from "@/hooks/useAppState";
 import { useAutoHideControls } from "@/hooks/useAutoHideControls";
 import { useBible } from "@/hooks/useBible";
@@ -251,7 +253,7 @@ export function LouvorApp() {
         <Stage state={projectionState} pulse={stagePulse} />
         <button
           type="button"
-          className={`absolute right-4 bottom-4 z-20 rounded-full bg-black/50 px-4 py-2 text-sm font-semibold text-white/80 backdrop-blur transition-opacity duration-500 ${
+          className={`absolute right-4 bottom-4 z-20 rounded-pilula bg-noite/60 px-4 py-2 text-sm font-semibold text-texto backdrop-blur transition-opacity duration-500 ${
             controls.visible ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
           onClick={() => setInPageProjection(false)}
@@ -263,32 +265,21 @@ export function LouvorApp() {
   }
 
   return (
-    <main className="mx-auto min-h-screen w-full max-w-6xl px-4 py-6 text-white">
+    <main className="animate-surgir mx-auto min-h-screen w-full max-w-6xl px-4 py-6 text-texto">
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-extrabold tracking-tight">LouvorPro</h1>
-          <p className="text-white/60">
-            Projeção de louvor — letra animada e fundo que pulsa com a banda.
-          </p>
-        </div>
-        <nav className="flex gap-2" aria-label="Seções">
-          {(
-            [
-              ["operador", "Operador"],
-              ["musicas", "Músicas"],
-              ["setlist", "Setlist do culto"],
-            ] as [Tab, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setTab(value)}
-              className={tab === value ? btnPrimary : btn}
-            >
-              {label}
-            </button>
-          ))}
-        </nav>
+        <h1>
+          <Logo tagline="Projeção de louvor — letra animada e fundo que pulsa com a banda." />
+        </h1>
+        <Tabs
+          label="Seções"
+          value={tab}
+          onChange={setTab}
+          items={[
+            { value: "operador", label: "Operador" },
+            { value: "musicas", label: "Músicas" },
+            { value: "setlist", label: "Setlist do culto" },
+          ]}
+        />
       </header>
 
       <AccountPanel
@@ -303,54 +294,39 @@ export function LouvorApp() {
       />
 
       {app.storageError && (
-        <div
-          role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-400/40 bg-red-500/15 px-5 py-4 text-red-100"
+        <Alert
+          tone="perigo"
+          className="mb-4"
+          onDismiss={() => app.setStorageError(null)}
+          dismissLabel="Entendi"
         >
-          <p>{app.storageError.message}</p>
-          <button
-            type="button"
-            className={btnSmall}
-            onClick={() => app.setStorageError(null)}
-          >
-            Entendi
-          </button>
-        </div>
+          {app.storageError.message}
+        </Alert>
       )}
       {popupError && (
-        <div
-          role="alert"
-          className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-500/15 px-5 py-4 text-amber-100"
-        >
-          <p>{popupError}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              className={btnSmall}
+        <Alert
+          tone="alerta"
+          className="mb-4"
+          actions={
+            <Button
+              size="sm"
               onClick={() => {
                 setPopupError(null);
                 projectInPage();
               }}
             >
               Projetar nesta tela
-            </button>
-            <button
-              type="button"
-              className={btnSmall}
-              onClick={() => setPopupError(null)}
-            >
-              Fechar
-            </button>
-          </div>
-        </div>
+            </Button>
+          }
+          onDismiss={() => setPopupError(null)}
+        >
+          {popupError}
+        </Alert>
       )}
       {app.crossTabNotice && (
-        <div
-          role="status"
-          className="mb-4 rounded-2xl border border-white/15 bg-white/5 px-5 py-3 text-sm text-white/70"
-        >
+        <Alert tone="info" className="mb-4 text-sm">
           {app.crossTabNotice}
-        </div>
+        </Alert>
       )}
 
       {tab === "operador" && (
@@ -407,6 +383,19 @@ export function LouvorApp() {
           }}
         />
       )}
+
+      <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-5 text-sm text-texto-suave">
+        <span className="inline-flex items-center gap-2">
+          <LogoSymbol className="h-6 w-6" />
+          LouvorPro — projeção de louvor para o telão da igreja.
+        </span>
+        <Link
+          href="/design-system"
+          className="font-semibold text-texto-secundario underline-offset-4 transition hover:text-dourado-luminoso hover:underline"
+        >
+          Design system
+        </Link>
+      </footer>
     </main>
   );
 }

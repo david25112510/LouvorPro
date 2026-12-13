@@ -7,7 +7,7 @@ import {
   serializeBackup,
   type BackupData,
 } from "@/lib/backup";
-import { btn } from "@/components/ui/styles";
+import { Alert, Button, Card, CardTitle } from "@/components/ui";
 
 /** Exportação/importação de backup JSON validado (Fase 1 da evolução). */
 export function BackupPanel({
@@ -74,25 +74,19 @@ export function BackupPanel({
   };
 
   return (
-    <section className="mt-6 rounded-2xl border border-white/10 bg-white/5 p-5">
-      <h2 className="mb-1 text-lg font-bold">Backup</h2>
-      <p className="mb-4 text-sm text-white/50">
+    <Card as="section" className="mt-6">
+      <CardTitle>Backup</CardTitle>
+      <p className="mt-1 mb-4 text-sm leading-relaxed text-texto-suave">
         Exporte um arquivo com músicas, setlist e preferências para guardar
         fora do navegador, ou restaure um backup exportado antes. Importar
         substitui os dados atuais — o arquivo é validado antes e você
         confirma a troca.
       </p>
       <div className="flex flex-wrap gap-3">
-        <button type="button" className={btn} onClick={exportBackup}>
-          Exportar backup
-        </button>
-        <button
-          type="button"
-          className={btn}
-          onClick={() => fileInputRef.current?.click()}
-        >
+        <Button onClick={exportBackup}>Exportar backup</Button>
+        <Button onClick={() => fileInputRef.current?.click()}>
           Importar backup
-        </button>
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -107,13 +101,14 @@ export function BackupPanel({
         />
       </div>
       {feedback && (
-        <p
-          role={feedback.kind === "erro" ? "alert" : "status"}
-          className={`mt-3 ${feedback.kind === "erro" ? "text-red-300" : "text-emerald-300"}`}
+        <Alert
+          tone={feedback.kind === "erro" ? "perigo" : "sucesso"}
+          className="mt-4"
+          onDismiss={() => setFeedback(null)}
         >
           {feedback.message}
-        </p>
+        </Alert>
       )}
-    </section>
+    </Card>
   );
 }

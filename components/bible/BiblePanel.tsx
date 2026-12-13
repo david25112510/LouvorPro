@@ -6,7 +6,14 @@ import {
   BIBLE_VERSION_NAME,
   type BiblePassage,
 } from "@/lib/bible";
-import { btn, btnPrimary, btnSmall, input } from "@/components/ui/styles";
+import {
+  Alert,
+  Badge,
+  Button,
+  Card,
+  CardTitle,
+  Input,
+} from "@/components/ui";
 
 /** Painel da Bíblia no operador: busca por referência, prévia e projeção. */
 export function BiblePanel({
@@ -53,100 +60,104 @@ export function BiblePanel({
   };
 
   return (
-    <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-5">
-      <h2 className="mb-1 text-lg font-bold">Bíblia na tela</h2>
-      <p className="mb-4 text-sm text-white/50">
+    <Card className="mt-4">
+      <CardTitle>Bíblia na tela</CardTitle>
+      <p className="mt-1 mb-4 text-sm leading-relaxed text-texto-suave">
         Digite a referência como falar: <em>joao 3 16</em>, <em>sl 23</em>,{" "}
         <em>1co 13 4-7</em>. Atalho <strong>B</strong> ou <strong>Ctrl+K</strong>.
         Texto da {BIBLE_VERSION_NAME}.
       </p>
       <form
-        className="flex gap-2"
+        className="flex items-end gap-2"
         onSubmit={(event) => {
           event.preventDefault();
           search(query);
         }}
       >
-        <input
+        <Input
           ref={inputRef}
-          className={input}
+          label="Referência bíblica"
+          labelHidden
+          wrapperClassName="min-w-0 flex-1"
           placeholder="Ex.: João 3:16"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          aria-label="Referência bíblica"
         />
-        <button type="submit" className={btn} disabled={loading || !query.trim()}>
+        <Button type="submit" loading={loading} disabled={!query.trim()}>
           {loading ? "Buscando…" : "Buscar"}
-        </button>
+        </Button>
       </form>
-      {error && <p className="mt-3 text-red-300">{error}</p>}
+      {error && (
+        <Alert tone="perigo" className="mt-3">
+          {error}
+        </Alert>
+      )}
 
       {passage && (
-        <div className="mt-4 rounded-xl bg-black/30 p-4">
-          <p className="font-bold text-amber-300">
+        <div className="mt-4 rounded-campo border border-linha/70 bg-superficie-fundo p-4">
+          <p className="flex flex-wrap items-center gap-2 font-bold text-dourado-luminoso">
             {passage.label}
-            <span className="ml-2 text-sm font-semibold text-white/50">
-              {BIBLE_VERSION_NAME}
-              {pageCount > 1 ? ` · tela ${page + 1} de ${pageCount}` : ""}
-            </span>
+            <Badge tone="dourado">{BIBLE_VERSION_NAME}</Badge>
+            {pageCount > 1 && (
+              <span className="text-sm font-semibold text-texto-suave">
+                tela {page + 1} de {pageCount}
+              </span>
+            )}
+            {projecting && <Badge tone="sucesso">No telão</Badge>}
           </p>
-          <p className="mt-2 leading-relaxed text-white/90">
+          <p className="mt-2 leading-relaxed text-texto">
             {passage.verses.map((verse) => (
               <span key={verse.number}>
-                <sup className="mr-1 font-bold text-amber-400">{verse.number}</sup>
+                <sup className="mr-1 font-bold text-dourado">{verse.number}</sup>
                 {verse.text}{" "}
               </span>
             ))}
           </p>
           <div className="mt-4 flex flex-wrap gap-2">
             {projecting ? (
-              <button type="button" className={btnPrimary} onClick={onBackToSong}>
+              <Button variant="primary" onClick={onBackToSong}>
                 Voltar ao louvor
-              </button>
+              </Button>
             ) : (
-              <button type="button" className={btnPrimary} onClick={onProject}>
+              <Button variant="primary" onClick={onProject}>
                 Projetar versículo
-              </button>
+              </Button>
             )}
-            <button
-              type="button"
-              className={btnSmall}
+            <Button
+              size="sm"
               disabled={loading}
               onClick={() => void run(() => onShiftVerse(-1))}
             >
               ← Versículo anterior
-            </button>
-            <button
-              type="button"
-              className={btnSmall}
+            </Button>
+            <Button
+              size="sm"
               disabled={loading}
               onClick={() => void run(() => onShiftVerse(1))}
             >
               Próximo versículo →
-            </button>
+            </Button>
             {pageCount > 1 && (
               <>
-                <button
-                  type="button"
-                  className={btnSmall}
+                <Button
+                  size="sm"
                   disabled={page === 0}
                   onClick={() => onPage(page - 1)}
                 >
                   Tela anterior
-                </button>
-                <button
-                  type="button"
-                  className={btnSmall}
+                </Button>
+                <Button
+                  size="sm"
                   disabled={page >= pageCount - 1}
                   onClick={() => onPage(page + 1)}
                 >
                   Próxima tela
-                </button>
+                </Button>
               </>
             )}
           </div>
           {projecting && (
-            <p className="mt-3 text-sm text-white/50">
+            <p className="mt-3 text-sm text-texto-suave">
               No telão agora. Espaço/setas navegam as telas e os versículos;
               “Voltar ao louvor” retoma a música de onde parou.
             </p>
@@ -156,15 +167,14 @@ export function BiblePanel({
 
       {history.length > 0 && (
         <div className="mt-4">
-          <p className="mb-2 text-sm font-semibold text-white/50">
+          <p className="mb-2 text-sm font-semibold text-texto-suave">
             Projetados recentemente
           </p>
           <div className="flex flex-wrap gap-2">
             {history.map((label) => (
-              <button
+              <Button
                 key={label}
-                type="button"
-                className={btnSmall}
+                size="sm"
                 disabled={loading}
                 onClick={() => {
                   setQuery(label);
@@ -172,12 +182,12 @@ export function BiblePanel({
                 }}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
       )}
-      <p className="mt-4 text-xs text-white/35">{BIBLE_CREDIT}</p>
-    </div>
+      <p className="mt-4 text-xs text-texto-suave">{BIBLE_CREDIT}</p>
+    </Card>
   );
 }
