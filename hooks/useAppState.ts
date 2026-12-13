@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { AccountUser } from "@/components/AccountPanel";
 import { newId } from "@/lib/lyrics";
 import {
@@ -10,13 +10,17 @@ import {
   loadOfflineQueue,
   onStorageWriteError,
   onStorageWriteSuccess,
+  parseStoredActiveService,
+  parseStoredServices,
   parseStoredSetlist,
   parseStoredSettings,
   parseStoredSongs,
   publishLocalState,
+  saveActiveServiceId,
   saveLocalSnapshot,
   saveLocalUpdatedAt,
   saveOfflineQueue,
+  saveServices,
   saveSetlist,
   saveSettings,
   saveSongs,
@@ -27,14 +31,19 @@ import {
 import { parseStoredSnapshot } from "@/lib/schemas";
 import { pruneSetlist } from "@/lib/setlist";
 import {
+  activeService as findActiveService,
+  deriveSetlist,
+  ensureServices,
+} from "@/lib/service-plan";
+import {
   resolveSync,
   shouldOfferImport,
   type SyncSnapshot,
 } from "@/lib/sync";
-import type { Settings, Song } from "@/lib/types";
+import type { ServicePlan, Settings, Song } from "@/lib/types";
 
 /**
- * Estado do culto: músicas, setlist e preferências com persistência
+ * Estado do culto: músicas, cultos (plano, Fase 6) e preferências com persistência
  * local imediata, sincronização entre abas do operador e, logado,
  * sincronização com a nuvem (última escrita vence, fila offline).
  * `onRemoteApplied` avisa a tela quando dados da nuvem substituem os
@@ -48,8 +57,16 @@ export function useAppState(onRemoteApplied: () => void) {
 
   const [initialLocal] = useState(loadInitialLocalState);
   const [songs, setSongs] = useState<Song[]>(initialLocal.songs);
-  const [setlist, setSetlist] = useState<string[]>(initialLocal.setlist);
+  const [services, setServices] = useState<ServicePlan[]>(initialLocal.services);
+  const [activeServiceId, setActiveServiceId] = useState<string | null>(
+    initialLocal.activeServiceId,
+  );
   const [settings, setSettings] = useState<Settings>(initialLocal.settings);
+  // Espelho legado do culto ativo (backup/sync/nuvem antigos).
+  const setlist = useMemo(
+    () => deriveSetlist(findActiveService(services, activeServiceId), songs),
+    [services, activeServiceId, songs],
+  );
   // Avisos compreensíveis (salvar local, pop-up, outra aba, backup).
   const [storageError, setStorageError] = useState<{ key: string; message: string } | null>(null);
   const [crossTabNotice, setCrossTabNotice] = useState<string | null>(null);
@@ -66,10 +83,10 @@ export function useAppState(onRemoteApplied: () => void) {
   const hydratedRef = useRef(false);
   const applyingRemoteRef = useRef(false);
   const syncTimerRef = useRef<number | null>(null);
-  const stateRef = useRef({ songs, setlist, settings });
+  const stateRef = useRef({ songs, setlist, settings, services, activeServiceId });
   useEffect(() => {
-    stateRef.current = { songs, setlist, settings };
-  }, [songs, setlist, settings]);
+    stateRef.current = { songs, setlist, settings, services, activeServiceId };
+  }, [songs, setlist, settings, services, activeServiceId]);
 
 
   // Falha ao salvar localmente vira banner, sem travar o culto.
@@ -132,25 +149,42 @@ export function useAppState(onRemoteApplied: () => void) {
     if (applyingRemoteRef.current) return;
     saveSongs(songs);
     saveSetlist(pruneSetlist(setlist, songs));
+    saveServices(services);
+    saveActiveServiceId(activeServiceId);
     saveSettings(settings);
     if (firstSaveRef.current) {
       firstSaveRef.current = false;
       return;
     }
-    publishLocalState({ songs, setlist, settings }, tabId);
+    publishLocalState(
+      { songs, setlist, settings, services, activeServiceId },
+      tabId,
+    );
     saveLocalUpdatedAt(new Date().toISOString());
     if (hydratedRef.current) scheduleSync();
-  }, [songs, setlist, settings, scheduleSync, tabId]);
+  }, [songs, setlist, settings, services, activeServiceId, scheduleSync, tabId]);
 
   const applyRemote = useCallback((snapshot: SyncSnapshot) => {
+    const ensured = ensureServices({
+      services: snapshot.services ?? [],
+      activeServiceId: snapshot.activeServiceId,
+      setlist: snapshot.setlist,
+      songs: snapshot.songs,
+    });
     const pruned: SyncSnapshot = {
       ...snapshot,
-      setlist: pruneSetlist(snapshot.setlist, snapshot.songs),
+      services: ensured.services,
+      activeServiceId: ensured.activeServiceId,
+      setlist: deriveSetlist(
+        findActiveService(ensured.services, ensured.activeServiceId),
+        snapshot.songs,
+      ),
     };
     applyingRemoteRef.current = true;
     saveLocalSnapshot(pruned);
     setSongs(pruned.songs);
-    setSetlist(pruned.setlist);
+    setServices(pruned.services);
+    setActiveServiceId(pruned.activeServiceId);
     setSettings(pruned.settings);
     onRemoteAppliedRef.current();
     window.setTimeout(() => {
@@ -161,15 +195,27 @@ export function useAppState(onRemoteApplied: () => void) {
   /** Estado vindo de outra aba do operador: aplica sem regravar/republicar. */
   const applyFromOtherTab = useCallback((state: LocalState) => {
     const current = stateRef.current;
+    const ensured = ensureServices({
+      services: state.services ?? [],
+      activeServiceId: state.activeServiceId,
+      setlist: state.setlist,
+      songs: state.songs,
+    });
     const next: LocalState = {
       songs: state.songs,
-      setlist: pruneSetlist(state.setlist, state.songs),
+      setlist: deriveSetlist(
+        findActiveService(ensured.services, ensured.activeServiceId),
+        state.songs,
+      ),
       settings: state.settings,
+      services: ensured.services,
+      activeServiceId: ensured.activeServiceId,
     };
     if (JSON.stringify(current) === JSON.stringify(next)) return;
     applyingRemoteRef.current = true;
     setSongs(next.songs);
-    setSetlist(next.setlist);
+    setServices(next.services);
+    setActiveServiceId(next.activeServiceId);
     setSettings(next.settings);
     setCrossTabNotice(
       "Dados atualizados em outra aba do LouvorPro — esta tela já está com a versão mais recente.",
@@ -195,16 +241,28 @@ export function useAppState(onRemoteApplied: () => void) {
       const current = stateRef.current;
       if (event.key === STORAGE_KEYS.songs) {
         const songsFromTab = parseStoredSongs(event.newValue);
-        applyFromOtherTab({
-          songs: songsFromTab,
-          setlist: pruneSetlist(current.setlist, songsFromTab),
-          settings: current.settings,
-        });
-      } else if (event.key === STORAGE_KEYS.setlist) {
+        applyFromOtherTab({ ...current, songs: songsFromTab });
+      } else if (event.key === STORAGE_KEYS.services) {
         applyFromOtherTab({
           ...current,
-          setlist: pruneSetlist(parseStoredSetlist(event.newValue), current.songs),
+          services: parseStoredServices(event.newValue),
         });
+      } else if (event.key === STORAGE_KEYS.activeService) {
+        applyFromOtherTab({
+          ...current,
+          activeServiceId: parseStoredActiveService(event.newValue),
+        });
+      } else if (event.key === STORAGE_KEYS.setlist) {
+        // Espelho legado: só migra se ainda não há cultos nesta aba.
+        if (current.services.length === 0) {
+          applyFromOtherTab({
+            ...current,
+            setlist: pruneSetlist(
+              parseStoredSetlist(event.newValue),
+              current.songs,
+            ),
+          });
+        }
       } else if (event.key === STORAGE_KEYS.settings) {
         applyFromOtherTab({
           ...current,
@@ -228,9 +286,23 @@ export function useAppState(onRemoteApplied: () => void) {
         const data = (await response.json()) as { snapshot?: unknown };
         const parsedRemote = parseStoredSnapshot(data.snapshot);
         if (!parsedRemote) throw new Error("Resposta inválida do servidor.");
+        const ensuredRemote = ensureServices({
+          services: parsedRemote.services,
+          activeServiceId: parsedRemote.activeServiceId,
+          setlist: parsedRemote.setlist,
+          songs: parsedRemote.songs,
+        });
         const remote: SyncSnapshot = {
           ...parsedRemote,
-          setlist: pruneSetlist(parsedRemote.setlist, parsedRemote.songs),
+          services: ensuredRemote.services,
+          activeServiceId: ensuredRemote.activeServiceId,
+          setlist: deriveSetlist(
+            findActiveService(
+              ensuredRemote.services,
+              ensuredRemote.activeServiceId,
+            ),
+            parsedRemote.songs,
+          ),
         };
         const local = loadLocalSnapshot();
         if (shouldOfferImport(local, remote)) {
@@ -315,7 +387,10 @@ export function useAppState(onRemoteApplied: () => void) {
     songs,
     setSongs,
     setlist,
-    setSetlist,
+    services,
+    setServices,
+    activeServiceId,
+    setActiveServiceId,
     settings,
     setSettings,
     storageError,

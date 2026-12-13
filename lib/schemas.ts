@@ -9,8 +9,10 @@ import {
 import type {
   BibleProjection,
   Phrase,
+  PlanItem,
   ProjectionMessage,
   ProjectionState,
+  ServicePlan,
   Settings,
   Song,
 } from "./types";
@@ -198,6 +200,188 @@ export const songsSchema = z.array(songSchema).max(5000);
 
 export const setlistSchema = z.array(z.string().min(1).max(120)).max(2000);
 
+// ---- Fase 6: plano do culto com migração tolerante ----
+//
+// Culto/item com campo errado saneia para o padrão seguro; item sem
+// id/título/tipo válido é descartado sem derrubar o culto, e culto sem
+// id/nome é descartado sem derrubar os demais. Dados antigos (sem
+// `services`) continuam válidos: quem lê migra o setlist para um culto
+// sem data (lib/service-plan.ts).
+
+export const SERVICE_TYPES = [
+  "domingo-manha",
+  "domingo-noite",
+  "quarta",
+  "vigilia",
+  "conferencia",
+  "culto-jovem",
+  "santa-ceia",
+  "batismo",
+  "ensaio",
+  "personalizado",
+] as const;
+
+export const PLAN_ITEM_TYPES = [
+  "song",
+  "bible",
+  "text",
+  "image",
+  "video",
+  "audio",
+  "countdown",
+  "clock",
+  "black",
+  "logo",
+  "custom",
+] as const;
+
+const optionalDate = z
+  .unknown()
+  .optional()
+  .transform((value) =>
+    typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value
+      : undefined,
+  );
+
+const optionalTime = z
+  .unknown()
+  .optional()
+  .transform((value) =>
+    typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+      ? value
+      : undefined,
+  );
+
+const optionalTransition = z
+  .unknown()
+  .optional()
+  .transform((value) => {
+    if (!value || typeof value !== "object") return undefined;
+    const raw = value as Record<string, unknown>;
+    if (
+      raw.type !== "none" &&
+      raw.type !== "fade" &&
+      raw.type !== "slide" &&
+      raw.type !== "zoom"
+    ) {
+      return undefined;
+    }
+    return normalizeTransition({
+      type: raw.type,
+      durationMs:
+        typeof raw.durationMs === "number" ? raw.durationMs : undefined,
+    });
+  });
+
+export const planItemSchema = z.object({
+  id: z.string().min(1).max(120),
+  type: z.enum(PLAN_ITEM_TYPES),
+  title: z.string().trim().min(1).max(500),
+  notes: optionalText(4000),
+  responsible: optionalText(200),
+  durationSec: optionalIntInRange(0, 86400),
+  themeIndex: optionalIntInRange(0, 20),
+  transition: optionalTransition,
+  group: optionalText(120),
+  songId: optionalText(120),
+  bibleReference: optionalText(120),
+  body: optionalText(4000),
+  mediaRef: optionalText(2000),
+  countdownSec: optionalIntInRange(1, 86400),
+});
+
+export const servicePlanSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().trim().min(1).max(300),
+  date: optionalDate,
+  time: optionalTime,
+  type: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      (SERVICE_TYPES as readonly unknown[]).includes(value)
+        ? (value as ServicePlan["type"])
+        : "personalizado",
+    ),
+  leader: optionalText(200),
+  notes: optionalText(4000),
+  isTemplate: booleanOrFalse,
+  completedAt: optionalIsoDate,
+  items: z
+    .unknown()
+    .optional()
+    .transform((value) => parsePlanItems(value)),
+  createdAt: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      typeof value === "string" && value.length <= 40
+        ? value
+        : new Date(0).toISOString(),
+    ),
+  updatedAt: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      typeof value === "string" && value.length <= 40
+        ? value
+        : new Date(0).toISOString(),
+    ),
+});
+
+export const servicesSchema = z.array(servicePlanSchema).max(1000);
+
+/** Itens válidos de uma lista qualquer, sem ids repetidos. */
+export function parsePlanItems(value: unknown): PlanItem[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const items: PlanItem[] = [];
+  for (const item of value) {
+    const parsed = planItemSchema.safeParse(item);
+    if (!parsed.success || seen.has(parsed.data.id)) continue;
+    seen.add(parsed.data.id);
+    items.push(parsed.data as PlanItem);
+    if (items.length >= 500) break;
+  }
+  return items;
+}
+
+/** Cultos válidos de uma lista qualquer, sem ids repetidos. */
+export function parseServices(value: unknown): ServicePlan[] {
+  if (!Array.isArray(value)) return [];
+  const seen = new Set<string>();
+  const services: ServicePlan[] = [];
+  for (const item of value) {
+    const parsed = servicePlanSchema.safeParse(item);
+    if (!parsed.success || seen.has(parsed.data.id)) continue;
+    seen.add(parsed.data.id);
+    services.push(parsed.data as ServicePlan);
+    if (services.length >= 1000) break;
+  }
+  return services;
+}
+
+/**
+ * Culto ativo válido: o informado, se existir e não for modelo; senão o
+ * primeiro culto não-modelo; senão o primeiro; sem cultos, null.
+ */
+export function resolveActiveServiceId(
+  services: readonly ServicePlan[],
+  activeServiceId: unknown,
+): string | null {
+  if (typeof activeServiceId === "string") {
+    const found = services.find((service) => service.id === activeServiceId);
+    if (found && !found.isTemplate) return found.id;
+  }
+  return (
+    services.find((service) => !service.isTemplate)?.id ??
+    services[0]?.id ??
+    null
+  );
+}
+
+
 export const settingsSchema = z.object({
   themeIndex: z
     .number()
@@ -239,6 +423,10 @@ export const snapshotSchema = z.object({
   setlist: setlistSchema,
   settings: settingsSchema,
   updatedAt: z.string().max(40),
+  // Fase 6: opcionais para cliente/backup antigos continuarem válidos;
+  // a leitura migra o setlist quando não há cultos.
+  services: servicesSchema.optional().default([]),
+  activeServiceId: z.string().min(1).max(120).nullish().transform((v) => v ?? null),
 });
 
 export const bibleHistorySchema = z.array(z.string().min(1).max(120)).max(50);
@@ -278,7 +466,7 @@ export const transitionSchema = z.object({
  * lido por código antigo só tem campos a mais, ignorados.
  */
 export const projectionStateSchema = z.object({
-  version: z.union([z.literal(1), z.literal(2)]).optional(),
+  version: z.union([z.literal(1), z.literal(2), z.literal(3)]).optional(),
   phrase: z.string().max(2000),
   nextPhrase: z.string().max(2000),
   songTitle: z.string().max(500),
@@ -299,6 +487,29 @@ export const projectionStateSchema = z.object({
   churchLogoDataUrl: z
     .string()
     .refine(isValidLogoDataUrl, "Logo da igreja inválido.")
+    .optional(),
+  // Fase 6: item do plano. Mídia só aceita referência já validada na
+  // origem (http/https ou caminho); esquema perigoso derruba o campo,
+  // nunca o estado inteiro — ver parseProjectionState.
+  planItemId: z.string().min(1).max(120).optional(),
+  planItem: z
+    .object({
+      itemId: z.string().min(1).max(120),
+      kind: z.enum([
+        "text",
+        "custom",
+        "countdown",
+        "clock",
+        "image",
+        "video",
+        "audio",
+      ]),
+      title: z.string().max(500),
+      body: optionalText(4000),
+      mediaRef: optionalText(2000),
+      countdownEndsAt: z.number().finite().min(0).optional(),
+      countdownSec: z.number().int().min(1).max(86400).optional(),
+    })
     .optional(),
 });
 
@@ -335,6 +546,8 @@ export const localStateMessageSchema = z.object({
   setlist: setlistSchema,
   settings: settingsSchema,
   sentAt: z.number().finite().min(0),
+  services: servicesSchema.optional().default([]),
+  activeServiceId: z.string().min(1).max(120).nullish().transform((v) => v ?? null),
 });
 
 export interface LocalStateMessage {
@@ -344,6 +557,8 @@ export interface LocalStateMessage {
   setlist: string[];
   settings: Settings;
   sentAt: number;
+  services: ServicePlan[];
+  activeServiceId: string | null;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -483,6 +698,8 @@ export interface ParsedSnapshot {
   setlist: string[];
   settings: Settings;
   updatedAt: string;
+  services: ServicePlan[];
+  activeServiceId: string | null;
 }
 
 /**
@@ -494,10 +711,13 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
   if (!value || typeof value !== "object") return null;
   const raw = value as Record<string, unknown>;
   if (!Array.isArray(raw.songs)) return null;
+  const services = parseServices(raw.services);
   return {
     songs: parseSongs(raw.songs),
     setlist: parseSetlist(raw.setlist),
     settings: clampSettings(raw.settings),
+    services,
+    activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
       typeof raw.updatedAt === "string" && raw.updatedAt.length <= 40
         ? raw.updatedAt
@@ -513,12 +733,20 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   // padrões seguros — conteúdo normal, sem congelar/pausar.
   const state: ProjectionState = {
     ...raw,
-    version: 2,
+    version: 3,
     displayMode: raw.displayMode ?? "content",
     frozen: raw.frozen ?? false,
     animationsPaused: raw.animationsPaused ?? false,
     transition: normalizeTransition(raw.transition),
   };
+  // Referência de mídia com esquema perigoso (javascript:, data:…) é
+  // removida na leitura: o telão mostra "mídia não carregada".
+  if (state.planItem?.mediaRef) {
+    const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(state.planItem.mediaRef.trim());
+    if (scheme && scheme[1].toLowerCase() !== "http" && scheme[1].toLowerCase() !== "https") {
+      state.planItem = { ...state.planItem, mediaRef: undefined };
+    }
+  }
   if (state.bible) {
     const bible: BibleProjection = {
       ...state.bible,
@@ -545,6 +773,7 @@ export function parseProjectionMessage(value: unknown): ProjectionMessage | null
 export function parseLocalStateMessage(value: unknown): LocalStateMessage | null {
   const parsed = localStateMessageSchema.safeParse(value);
   if (!parsed.success) return null;
+  const services = parseServices(parsed.data.services);
   return {
     type: "local-state",
     originId: parsed.data.originId,
@@ -552,5 +781,10 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     songs: parseSongs(parsed.data.songs),
     setlist: parseSetlist(parsed.data.setlist),
     settings: clampSettings(parsed.data.settings),
+    services,
+    activeServiceId: resolveActiveServiceId(
+      services,
+      parsed.data.activeServiceId,
+    ),
   };
 }

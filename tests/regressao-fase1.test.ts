@@ -201,10 +201,12 @@ test("backup: exportar e importar preserva dados e poda o setlist", () => {
     songs: [song("a"), song("b")],
     setlist: ["b", "orfao", "a"],
     settings: { ...DEFAULT_SETTINGS, bpm: 110 },
+    services: [],
+    activeServiceId: null,
   };
   const file = createBackup(data, "2026-12-12T22:00:00.000Z");
   assert.equal(file.app, "louvorpro");
-  assert.equal(file.version, 2); // Fase 5: backup v2 (v1 continua importável)
+  assert.equal(file.version, 3); // Fase 6: backup v3 (v1/v2 importáveis)
   assert.deepEqual(file.setlist, ["b", "a"]);
 
   const parsed = parseBackup(serializeBackup(data, "2026-12-12T22:00:00.000Z"));
@@ -250,7 +252,7 @@ test("backup: arquivo inválido é rejeitado com mensagem clara", () => {
 
 test("backup vazio válido importa como biblioteca vazia", () => {
   const parsed = parseBackup(
-    serializeBackup({ songs: [], setlist: [], settings: DEFAULT_SETTINGS }),
+    serializeBackup({ songs: [], setlist: [], settings: DEFAULT_SETTINGS, services: [], activeServiceId: null }),
   );
   assert.equal(parsed.ok, true);
   if (parsed.ok) assert.deepEqual(parsed.data.songs, []);

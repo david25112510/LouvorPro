@@ -358,7 +358,7 @@ export function Library({
                       {song.title}
                       {setlist.includes(song.id) && (
                         <Badge tone="dourado" className="ml-2 align-middle">
-                          No setlist
+                          No culto
                         </Badge>
                       )}
                       {song.archived && !song.deletedAt && (
@@ -443,7 +443,7 @@ export function Library({
                           disabled={setlist.includes(song.id)}
                           onClick={() => onAddToSetlist(song.id)}
                         >
-                          {setlist.includes(song.id) ? "No setlist" : "+ Setlist"}
+                          {setlist.includes(song.id) ? "No culto" : "+ Culto"}
                         </Button>
                       )}
                       <Button

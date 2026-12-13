@@ -19,6 +19,7 @@ model User {
   sessions     Session[]
   songs        Song[]
   setlist      Setlist?
+  services     Service[]
   settings     UserSettings?
   syncState    SyncState?
 }
@@ -126,6 +127,9 @@ model UserSettings {
   transitionType String  @default("slide")
   transitionMs   Int     @default(500)
   shortcuts      Json    @default(dbgenerated("'{}'::jsonb"))
+  // Fase 6 da evolução (plano do culto): culto ativo no operador
+  // (clientId do Service; nulo = nenhum/primeiro culto).
+  activeServiceClientId String?
   updatedAt   DateTime @updatedAt
 }
 
@@ -134,4 +138,56 @@ model SyncState {
   userId    String   @id
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   updatedAt DateTime @default(now()) @updatedAt
+}
+
+/// Culto nomeado do plano (Fase 6): vários cultos, modelos e histórico.
+/// O Setlist antigo continua como espelho legado do culto ativo.
+model Service {
+  id          String        @id @default(cuid())
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Id gerado no navegador, preservado para a sincronização.
+  clientId    String
+  name        String
+  date        String?
+  time        String?
+  type        String        @default("personalizado")
+  leader      String?
+  notes       String?
+  isTemplate  Boolean       @default(false)
+  completedAt DateTime?
+  items       ServiceItem[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@unique([userId, clientId])
+  @@index([userId])
+}
+
+/// Item do plano: música, versículo, aviso, mídia por referência,
+/// contagem, relógio, tela preta, logotipo ou personalizado.
+model ServiceItem {
+  id             String  @id @default(cuid())
+  serviceId      String
+  service        Service @relation(fields: [serviceId], references: [id], onDelete: Cascade)
+  clientId       String
+  type           String
+  title          String
+  notes          String?
+  responsible    String?
+  durationSec    Int?
+  themeIndex     Int?
+  transitionType String?
+  transitionMs   Int?
+  groupName      String?
+  // Música pelo clientId (pode repetir no culto; sem FK para o item
+  // sobreviver no histórico se a música for arquivada/excluída).
+  songClientId   String?
+  bibleReference String?
+  body           String?
+  mediaRef       String?
+  countdownSec   Int?
+  position       Int
+
+  @@index([serviceId, position])
 }

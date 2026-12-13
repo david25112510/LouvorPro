@@ -32,6 +32,8 @@ function snapshot(updatedAt: string, songs = 1): SyncSnapshot {
     })),
     setlist: [],
     settings: DEFAULT_SETTINGS,
+    services: [],
+    activeServiceId: null,
     updatedAt,
   };
 }

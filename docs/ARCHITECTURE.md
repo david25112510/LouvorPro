@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–4
-da evolução mergeadas; Fase 5 da evolução — biblioteca profissional de
-louvores — implementada em 2026-12-12, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–5
+da evolução mergeadas; Fase 6 da evolução — plano do culto profissional
+— implementada em 2026-12-13, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -19,7 +19,7 @@ flowchart LR
     subgraph Navegador["Navegador da igreja (mesmo computador)"]
         OP["Operador<br/>app/page.tsx → LouvorApp"]
         PJ["Projeção /projecao<br/>Stage"]
-        LS[("localStorage<br/>músicas, setlist,<br/>preferências, fila")]
+        LS[("localStorage<br/>músicas, cultos,<br/>preferências, fila")]
         SW["Service worker<br/>PWA offline"]
         MIC["Microfone / mesa<br/>Web Audio API"]
         OP -- "BroadcastChannel<br/>+ localStorage (reserva)" --> PJ
@@ -64,6 +64,7 @@ app/
   layout.tsx            Layout raiz, fonte Archivo, registro do PWA
   page.tsx              Tela principal → LouvorApp
   projecao/page.tsx     Janela do telão
+  plano/imprimir/       Plano do culto imprimível (lê o navegador)
   globals.css           Estilos globais e animações
   api/                  auth, state, songs, setlist, settings (rotas finas)
 components/
@@ -76,14 +77,16 @@ components/
   library/SongEditor.tsx      Editor completo (cadastro, frases, arranjo, histórico)
   library/ImportPanel.tsx     Importar texto/.txt/.json com prévia e duplicadas
   library/BackupPanel.tsx     Exportar/importar backup JSON
-  setlist/SetlistEditor.tsx   Ordem do culto
+  setlist/ServicePlanEditor.tsx  Cultos/modelos/histórico e itens do plano
+  setlist/PrintablePlan.tsx      Plano imprimível
+  setlist/SetlistEditor.tsx      Compatibilidade (reexporta o editor do plano)
   bible/BiblePanel.tsx  Busca por referência e prévia do versículo
   ui/styles.ts          Classes compartilhadas (botões, inputs)
   AccountPanel.tsx      Conta, sincronização, indicador online/offline
   Stage.tsx             A tela que a igreja vê (letra animada + fundo pulsante)
   ServiceWorker.tsx     Registro do service worker
 hooks/
-  useAppState.ts        Músicas/setlist/preferências: local, abas, nuvem, fila
+  useAppState.ts        Músicas/cultos/preferências: local, abas, nuvem, fila
   useBible.ts           Trecho, página, projeção e histórico da Bíblia
   useProjectionPublisher.ts   Estado seq/sessão, reconexão, pulsos, conexão ack/heartbeat
   useLiveProjection.ts        Snapshot ao vivo, comandos, histórico (Fase 4)
@@ -98,7 +101,8 @@ lib/
   lyrics.ts             Quebra da letra em frases/seções normalizadas (puro, testado)
   bible.ts              Livros, parser de referência, paginação (puro, testado)
   sync.ts               Conflito/fila offline/isolamento (puro, testado)
-  setlist.ts            Podar/reordenar setlist (puro, testado)
+  setlist.ts            Podar/reordenar setlist legado (puro, testado)
+  service-plan.ts       Plano do culto: migração, itens, duração, exportação (puro, testado)
   backup.ts             Serializar/validar backup (puro, testado)
   schemas.ts            Validação zod de tudo que vem de fora
   themes.ts             Os 5 temas originais
@@ -119,7 +123,7 @@ public/
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync, regressao-fase1, operator, library (90 testes)
+tests/                  lyrics, bible, sync, regressao-fase1, operator, library, service-plan (112 testes)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -199,7 +203,30 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
-## Biblioteca profissional de louvores (Fase 5, aguardando merge)
+## Plano do culto profissional (Fase 6, aguardando merge)
+
+`ServicePlan`/`PlanItem` (`lib/types.ts`) são a entidade principal:
+cultos nomeados/datados, modelos, histórico de realizados e itens
+(música repetível, versículo, aviso, mídia por referência, contagem,
+relógio, tela preta, logotipo, personalizado) com bloco, responsável,
+duração estimada e tema/transição próprios. Lógica pura em
+`lib/service-plan.ts`; editor em
+`components/setlist/ServicePlanEditor.tsx` (arrastar-e-soltar +
+botões, exportação texto/JSON, impressão em `/plano/imprimir`). O
+setlist antigo migra para culto sem data e segue como espelho legado
+do culto ativo; backup v3 lê v1/v2; snapshot local/nuvem carrega
+`services`/`activeServiceId` com migração na leitura.
+`ProjectionState` v3 retrocompatível carrega `planItemId`/`planItem`
+(contagem pelo instante final — a projeção conta sozinha; mídia só
+por referência validada, “não carregada” gracioso). A navegação do
+operador atravessa frases/telas/itens respeitando prévia × ao vivo;
+música arquivada fica no plano, indisponível e pulada. PostgreSQL:
+`Service`/`ServiceItem` + culto ativo em `UserSettings` (migration
+`20261213020000_fase6_plano_culto`, escrita à mão — nuvem desligada,
+validação do Prisma pendente neste ambiente). Decisão D15; guia em
+`docs/USER_GUIDE.md`.
+
+## Biblioteca profissional de louvores (Fase 5, mergeada no PR #9)
 
 Cadastro completo no próprio `Song` (título alternativo, compositores,
 intérprete/ministério, álbum, ano, idioma, tom, BPM, compasso, duração,
@@ -208,7 +235,7 @@ fonte quando informados, favorito, arquivada, lixeira com restauração,
 última utilização e contagem de uso, ordem de execução de seções
 repetível, histórico de alterações com teto de 100; frase ganha slide
 personalizado). Migração tolerante no schema zod: local, backup v1 e
-nuvem antiga ganham padrões seguros sem perda; backup atual é v2.
+nuvem antiga ganham padrões seguros sem perda; backup da época era v2 (hoje v3, Fase 6).
 Lógica pura em `lib/library.ts` (busca sem acento em título/trecho/
 autor/etiqueta, filtros combináveis, visões todas/favoritas/recentes/
 mais utilizadas/arquivadas/lixeira, ordenação, duplicação) e

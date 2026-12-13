@@ -9,6 +9,34 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 6 da evolução — plano do culto profissional)
+
+- Cultos nomeados e datados (nome, data, horário, tipo, responsável,
+  observações), vários salvos, duplicar culto, modelos reutilizáveis
+  (salvar como modelo / criar culto do modelo) e histórico de
+  realizados. O setlist antigo migra sem perda para um culto sem data
+  e segue como espelho legado do culto ativo.
+- Itens além de música: versículo (Bíblia embutida ou texto
+  informado), texto/aviso, imagem/vídeo/áudio por referência
+  validada (URL http(s) carrega; arquivo local mostra “mídia não
+  carregada” — biblioteca de mídia é fase posterior), contagem
+  regressiva, relógio, tela preta, logotipo e item personalizado —
+  cada um com título, bloco, responsável, duração estimada,
+  tema/transição próprios e observações.
+- Organização com arrastar-e-soltar (botões ↑/↓ como alternativa),
+  duplicar/remover item, blocos do culto, duração total estimada,
+  exportação em texto legível e JSON versionado (importável),
+  copiar texto e página imprimível do plano (`/plano/imprimir`).
+- Execução no painel do operador respeitando prévia × ao vivo: item
+  atual/próximo destacados, espaço atravessa frases, telas do
+  versículo e itens; contagem/relógio/aviso/versículo projetáveis com
+  o visual do telão; modo simplificado do voluntário intacto.
+- Modelo evolutivo: schema zod tolerante, backup v3 lendo v1/v2,
+  `ProjectionState` v3 retrocompatível, tabelas `Service`/
+  `ServiceItem` no PostgreSQL (migration escrita à mão; nuvem
+  desligada) e sync preservando os cultos. Decisão D15, guia em
+  `docs/USER_GUIDE.md`. Suíte de 112 testes (22 novos do plano).
+
 ### Adicionado (Fase 5 da evolução — biblioteca profissional de louvores)
 
 - Cadastro completo da música: título alternativo, compositores,

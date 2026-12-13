@@ -18,6 +18,12 @@
  * Emergência/preta/logo/ocultar/congelar/pausar são comandos imediatos
  * nos dois modos; congelado bloqueia troca de conteúdo até descongelar.
  * Modo simplificado e projeção nesta tela operam sempre em direto.
+ *
+ * Fase 6 (plano do culto): o item atual do culto ativo manda no
+ * conteúdo — música com frases/seções/arranjo, versículo, aviso,
+ * contagem, relógio, mídia, preta/logo — e avançar atravessa os itens
+ * respeitando prévia × ao vivo. Biblioteca/Bíblia avulsas continuam
+ * como escape; sem plano, a fila antiga segue intacta.
  */
 
 import Link from "next/link";
@@ -28,7 +34,7 @@ import { BackupPanel } from "@/components/library/BackupPanel";
 import { Library } from "@/components/library/Library";
 import { OperatorPanel } from "@/components/operator/OperatorPanel";
 import { SimpleMode } from "@/components/operator/SimpleMode";
-import { SetlistEditor } from "@/components/setlist/SetlistEditor";
+import { ServicePlanEditor } from "@/components/setlist/ServicePlanEditor";
 import { Logo, LogoSymbol } from "@/components/brand/Logo";
 import { Alert, Button, Tabs } from "@/components/ui";
 import { useAppState } from "@/hooks/useAppState";
@@ -51,22 +57,46 @@ import {
   isActiveSong,
   registerSongUse,
 } from "@/lib/library";
-import { pruneSetlist } from "@/lib/setlist";
+import {
+  activeService as findActiveService,
+  adjacentPlanIndex,
+  countdownEndsAt,
+  createServicePlan,
+  firstAvailablePlanIndex,
+  planItemTitle,
+  songPlanItem,
+} from "@/lib/service-plan";
 import { THEMES } from "@/lib/themes";
 import type {
+  PlanItem,
+  PlanProjection,
   ProjectionState,
+  ServicePlan,
   ShortcutAction,
   Song,
 } from "@/lib/types";
 import { useBeat } from "@/lib/useBeat";
 
 
-type Tab = "operador" | "musicas" | "setlist";
+type Tab = "operador" | "musicas" | "plano";
+
+/**
+ * Seleção do operador (Fase 6): item do plano, conteúdo avulso da
+ * biblioteca/Bíblia, ou automático (primeiro item executável do culto
+ * ativo — o voluntário abre e já está no plano).
+ */
+type PlanSelection = { mode: "plan"; itemId: string } | { mode: "adhoc" } | null;
 
 export function LouvorApp() {
   const [tab, setTab] = useState<Tab>("operador");
   const [currentSongId, setCurrentSongId] = useState<string | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
+  const [planSelection, setPlanSelection] = useState<PlanSelection>(null);
+  const [countdown, setCountdown] = useState<{
+    itemId: string;
+    endsAt: number;
+  } | null>(null);
+  const [planBibleError, setPlanBibleError] = useState<string | null>(null);
   const [churchLogo, setChurchLogo] = useState<string | null>(() =>
     loadChurchLogo(),
   );
@@ -76,6 +106,8 @@ export function LouvorApp() {
   const resetCurrent = useCallback(() => {
     setCurrentSongId(null);
     setPhraseIndex(0);
+    setPlanSelection(null);
+    setCountdown(null);
   }, []);
 
   const app = useAppState(resetCurrent);
@@ -83,15 +115,18 @@ export function LouvorApp() {
     songs,
     setSongs,
     setlist,
-    setSetlist,
+    services,
+    setServices,
+    activeServiceId,
+    setActiveServiceId,
     settings,
     setSettings,
   } = app;
   const bible = useBible();
   const controls = useAutoHideControls(inPageProjection);
 
-  // Fase 5: arquivada/lixeira não entra no culto; sem setlist, o plano
-  // é a biblioteca ativa inteira.
+  // Fase 5: arquivada/lixeira não entra no culto; sem plano, a fila é
+  // a biblioteca ativa inteira (fluxo avulso do voluntário).
   const queue = useMemo(() => {
     const active = songs.filter(isActiveSong);
     const byId = new Map(active.map((song) => [song.id, song]));
@@ -101,8 +136,39 @@ export function LouvorApp() {
     return fromSetlist.length > 0 ? fromSetlist : active;
   }, [songs, setlist]);
 
-  const currentSong =
-    queue.find((song) => song.id === currentSongId) ?? queue[0] ?? null;
+  // Fase 6: culto ativo e item atual do plano. Seleção automática =
+  // primeiro item executável; item removido/indisponível cai para ele.
+  const planService: ServicePlan | null = findActiveService(
+    services,
+    activeServiceId,
+  );
+  const planItems = useMemo(() => planService?.items ?? [], [planService]);
+  const currentPlanIndex = (() => {
+    if (planSelection?.mode === "adhoc" || planItems.length === 0) return -1;
+    if (planSelection?.mode === "plan") {
+      const index = planItems.findIndex(
+        (item) => item.id === planSelection.itemId,
+      );
+      if (index >= 0) return index;
+    }
+    return firstAvailablePlanIndex(planItems, songs) ?? -1;
+  })();
+  const currentPlanItem: PlanItem | null =
+    currentPlanIndex >= 0 ? planItems[currentPlanIndex] : null;
+  const nextPlanIndex =
+    currentPlanIndex >= 0
+      ? adjacentPlanIndex(planItems, currentPlanIndex, 1, songs)
+      : null;
+  const nextPlanItem: PlanItem | null =
+    nextPlanIndex !== null ? planItems[nextPlanIndex] : null;
+
+  const currentSong = currentPlanItem
+    ? currentPlanItem.type === "song"
+      ? (songs.find(
+          (song) => song.id === currentPlanItem.songId && isActiveSong(song),
+        ) ?? null)
+      : null
+    : (queue.find((song) => song.id === currentSongId) ?? queue[0] ?? null);
   // Frases na ordem de execução (arranjo V1 R V2 R… quando definido).
   const currentPhrases = useMemo(
     () => (currentSong ? executionPhrases(currentSong) : []),
@@ -114,74 +180,182 @@ export function LouvorApp() {
   const currentPhrase = currentPhrases[safePhraseIndex] ?? null;
 
   const nextPhraseText = useMemo(() => {
+    if (currentSong) {
+      const nextInSong = currentPhrases[safePhraseIndex + 1];
+      if (nextInSong) return nextInSong.text;
+    }
+    if (nextPlanItem) return planItemTitle(nextPlanItem, songs);
     if (!currentSong) return "";
-    const nextInSong = currentPhrases[safePhraseIndex + 1];
-    if (nextInSong) return nextInSong.text;
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
     const nextSong = queue[songPos + 1];
     return nextSong ? (executionPhrases(nextSong)[0]?.text ?? "") : "";
-  }, [currentPhrases, currentSong, queue, safePhraseIndex]);
+  }, [currentPhrases, currentSong, nextPlanItem, queue, safePhraseIndex, songs]);
+
+  // Contagem regressiva do plano: começa ao selecionar o item (no modo
+  // direto, é o momento em que entra no telão; botão reinicia). O
+  // relógio é sistema externo: o efeito carimba o instante final.
+  useEffect(() => {
+    if (
+      currentPlanItem?.type === "countdown" &&
+      countdown?.itemId !== currentPlanItem.id
+    ) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- carimbo do relógio ao entrar no item
+      setCountdown({
+        itemId: currentPlanItem.id,
+        endsAt: countdownEndsAt(
+          Date.now(),
+          currentPlanItem.countdownSec ?? 300,
+        ),
+      });
+    }
+  }, [countdown?.itemId, currentPlanItem]);
+
+  // Versículo do plano sem texto próprio: busca na Bíblia embutida e
+  // projeta. Com texto informado, a prévia monta o versículo direto.
+  const bibleSearch = bible.search;
+  const bibleSetProjecting = bible.setProjecting;
+  useEffect(() => {
+    if (
+      currentPlanItem?.type !== "bible" ||
+      currentPlanItem.body ||
+      !currentPlanItem.bibleReference
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void bibleSearch(currentPlanItem.bibleReference).then((error) => {
+      if (cancelled) return;
+      if (error) {
+        setPlanBibleError(
+          `Versículo do plano: ${error} Confira a referência no editor do plano ou informe o texto do versículo.`,
+        );
+      } else {
+        setPlanBibleError(null);
+        bibleSetProjecting(true);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bibleSearch, bibleSetProjecting, currentPlanItem]);
 
   // Prévia: o que o operador está preparando. Emergência/comandos de
   // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
   // continuar preparando o próximo conteúdo com o telão calado.
-  const previewState: ProjectionState = useMemo(
-    () => ({
-      version: 2,
-      phrase: currentPhrase?.text ?? "",
+  // Fase 6: item do plano manda no conteúdo (música, versículo, aviso,
+  // contagem, relógio, mídia, preta/logo) com tema/transição próprios
+  // quando informados; frase/título clássicos viajam como reserva para
+  // projeção antiga.
+  const previewState: ProjectionState = useMemo(() => {
+    const item = currentPlanItem;
+    const manualBible =
+      item?.type === "bible" && item.body
+        ? {
+            label: item.bibleReference || item.title,
+            version: "Texto informado no plano",
+            credit: "",
+            pages: [[{ number: 0, text: item.body }]],
+            pageIndex: 0,
+          }
+        : undefined;
+    const fetchedBible =
+      bible.projecting && bible.passage
+        ? {
+            label: bible.passage.label,
+            version: BIBLE_VERSION_NAME,
+            credit: BIBLE_CREDIT,
+            pages: bible.pages,
+            pageIndex: bible.page,
+          }
+        : undefined;
+    const bibleProjection = manualBible ?? fetchedBible;
+    const planProjection: PlanProjection | undefined =
+      item &&
+      (item.type === "text" ||
+        item.type === "custom" ||
+        item.type === "countdown" ||
+        item.type === "clock" ||
+        item.type === "image" ||
+        item.type === "video" ||
+        item.type === "audio")
+        ? {
+            itemId: item.id,
+            kind: item.type,
+            title: item.title,
+            body: item.body,
+            mediaRef: item.mediaRef,
+            countdownSec: item.countdownSec,
+            countdownEndsAt:
+              item.type === "countdown" && countdown?.itemId === item.id
+                ? countdown.endsAt
+                : undefined,
+          }
+        : undefined;
+    const itemTitle = item ? planItemTitle(item, songs) : "";
+    return {
+      version: 3,
+      phrase:
+        currentPhrase?.text ??
+        (item?.type === "bible"
+          ? (item.body ?? item.bibleReference ?? itemTitle)
+          : item
+            ? (item.body ?? itemTitle)
+            : ""),
       nextPhrase: nextPhraseText,
-      songTitle: currentSong?.title ?? "",
-      songId: bible.projecting ? undefined : currentSong?.id,
+      songTitle: currentSong?.title ?? itemTitle,
+      songId:
+        bibleProjection || (item && item.type !== "song")
+          ? undefined
+          : currentSong?.id,
       section: currentPhrase?.section,
-      themeIndex: settings.themeIndex,
+      themeIndex: item?.themeIndex ?? settings.themeIndex,
       wordMs: settings.wordMs,
       emergency: false,
       phraseKey: buildPhraseKey({
-        songId: currentSong?.id,
+        songId: currentSong?.id ?? item?.id,
         phraseIndex: safePhraseIndex,
-        phraseText: currentPhrase?.text ?? "",
+        phraseText: currentPhrase?.text ?? itemTitle,
         nextPhraseText,
-        bibleKey:
-          bible.projecting && bible.passage
-            ? `${bible.passage.label}-${bible.page}`
-            : undefined,
+        bibleKey: bibleProjection
+          ? `${bibleProjection.label}-${bibleProjection.pageIndex}`
+          : undefined,
       }),
       updatedAt: 0,
-      bible:
-        bible.projecting && bible.passage
-          ? {
-              label: bible.passage.label,
-              version: BIBLE_VERSION_NAME,
-              credit: BIBLE_CREDIT,
-              pages: bible.pages,
-              pageIndex: bible.page,
-            }
-          : undefined,
-      displayMode: "content",
+      bible: bibleProjection,
+      displayMode:
+        item?.type === "black"
+          ? "black"
+          : item?.type === "logo"
+            ? "logo"
+            : "content",
       // Congelar é do telão: a prévia continua navegável/animada.
       frozen: false,
       // Pausar é comando do telão; o painel aplica na prévia para o
       // operador ver o efeito (ver OperatorPanel).
       animationsPaused: false,
-      transition: {
+      transition: item?.transition ?? {
         type: settings.transitionType,
         durationMs: settings.transitionMs,
       },
       churchLogoDataUrl: churchLogo ?? undefined,
-    }),
-    [
-      bible.pages,
-      bible.passage,
-      bible.projecting,
-      bible.page,
-      churchLogo,
-      currentPhrase,
-      currentSong,
-      nextPhraseText,
-      safePhraseIndex,
-      settings,
-    ],
-  );
+      planItemId: item?.id,
+      planItem: planProjection,
+    };
+  }, [
+    bible.pages,
+    bible.passage,
+    bible.projecting,
+    bible.page,
+    churchLogo,
+    countdown,
+    currentPhrase,
+    currentPlanItem,
+    currentSong,
+    nextPhraseText,
+    safePhraseIndex,
+    settings,
+    songs,
+  ]);
 
   // Modo simplificado e projeção nesta tela são sempre diretos (o
   // voluntário avança e vai ao vivo); o modo salvo volta ao sair deles.
@@ -246,8 +420,10 @@ export function LouvorApp() {
     onPulse: handlePulse,
   });
 
+  /** Conteúdo avulso da biblioteca (fora do plano). */
   const goTo = useCallback(
     (songId: string, index: number) => {
+      setPlanSelection({ mode: "adhoc" });
       setCurrentSongId(songId);
       setPhraseIndex(index);
       bible.stopProjecting();
@@ -256,29 +432,145 @@ export function LouvorApp() {
     [bible, clearLiveCommandsIfDirect],
   );
 
+  /** Item do plano do culto (Fase 6), respeitando prévia × ao vivo. */
+  const goToPlanItem = useCallback(
+    (itemId: string, index = 0) => {
+      const item = planItems.find((candidate) => candidate.id === itemId);
+      if (!item) return;
+      setPlanSelection({ mode: "plan", itemId });
+      setPhraseIndex(index);
+      if (item.type === "song" && item.songId) {
+        setCurrentSongId(item.songId);
+      }
+      if (item.type === "countdown") {
+        setCountdown({
+          itemId: item.id,
+          endsAt: countdownEndsAt(Date.now(), item.countdownSec ?? 300),
+        });
+      }
+      if (item.type !== "bible") bible.stopProjecting();
+      clearLiveCommandsIfDirect();
+    },
+    [bible, clearLiveCommandsIfDirect, planItems],
+  );
+
+  const restartCountdown = useCallback(() => {
+    if (currentPlanItem?.type !== "countdown") return;
+    setCountdown({
+      itemId: currentPlanItem.id,
+      endsAt: countdownEndsAt(
+        Date.now(),
+        currentPlanItem.countdownSec ?? 300,
+      ),
+    });
+    clearLiveCommandsIfDirect();
+  }, [clearLiveCommandsIfDirect, currentPlanItem]);
+
+  /**
+   * Avançar (espaço/seta/botão): frase → próxima frase; fim da música →
+   * próximo item do plano; versículo do plano → próxima tela e depois
+   * próximo item; fora do plano, o fluxo antigo (fila de músicas e
+   * Bíblia avulsa) continua igual para o voluntário.
+   */
   const next = useCallback(() => {
-    if (!currentSong) return;
-    if (safePhraseIndex + 1 < currentPhrases.length) {
-      goTo(currentSong.id, safePhraseIndex + 1);
+    clearLiveCommandsIfDirect();
+    if (bible.projecting && bible.passage) {
+      if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
+        if (bible.page + 1 < bible.pages.length) {
+          bible.setPage(bible.page + 1);
+          return;
+        }
+        if (nextPlanItem) goToPlanItem(nextPlanItem.id, 0);
+        return;
+      }
+      if (!currentPlanItem) {
+        bible.next();
+        return;
+      }
+    }
+    if (currentSong && safePhraseIndex + 1 < currentPhrases.length) {
+      setPhraseIndex(safePhraseIndex + 1);
       return;
     }
+    if (currentPlanItem) {
+      if (nextPlanItem) goToPlanItem(nextPlanItem.id, 0);
+      return;
+    }
+    if (!currentSong) return;
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
     const nextSong = queue[songPos + 1];
     if (nextSong) goTo(nextSong.id, 0);
-  }, [currentPhrases.length, currentSong, goTo, queue, safePhraseIndex]);
+  }, [
+    bible,
+    clearLiveCommandsIfDirect,
+    currentPhrases.length,
+    currentPlanItem,
+    currentSong,
+    goTo,
+    goToPlanItem,
+    nextPlanItem,
+    queue,
+    safePhraseIndex,
+  ]);
 
   const prev = useCallback(() => {
-    if (!currentSong) return;
-    if (safePhraseIndex > 0) {
-      goTo(currentSong.id, safePhraseIndex - 1);
+    clearLiveCommandsIfDirect();
+    if (bible.projecting && bible.passage) {
+      if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
+        if (bible.page > 0) {
+          bible.setPage(bible.page - 1);
+          return;
+        }
+      } else if (!currentPlanItem) {
+        bible.prev();
+        return;
+      }
+    }
+    if (currentSong && safePhraseIndex > 0) {
+      setPhraseIndex(safePhraseIndex - 1);
       return;
     }
+    if (currentPlanItem && currentPlanIndex > 0) {
+      const prevIndex = adjacentPlanIndex(
+        planItems,
+        currentPlanIndex,
+        -1,
+        songs,
+      );
+      if (prevIndex !== null) {
+        const prevItem = planItems[prevIndex];
+        const prevSong =
+          prevItem.type === "song"
+            ? songs.find((song) => song.id === prevItem.songId)
+            : undefined;
+        goToPlanItem(
+          prevItem.id,
+          prevSong
+            ? Math.max(0, executionPhrases(prevSong).length - 1)
+            : 0,
+        );
+      }
+      return;
+    }
+    if (!currentSong) return;
     const songPos = queue.findIndex((song) => song.id === currentSong.id);
     const prevSong = queue[songPos - 1];
     if (prevSong) {
       goTo(prevSong.id, Math.max(0, executionPhrases(prevSong).length - 1));
     }
-  }, [currentSong, goTo, queue, safePhraseIndex]);
+  }, [
+    bible,
+    clearLiveCommandsIfDirect,
+    currentPlanIndex,
+    currentPlanItem,
+    currentSong,
+    goTo,
+    goToPlanItem,
+    planItems,
+    queue,
+    safePhraseIndex,
+    songs,
+  ]);
 
   const cycleTheme = useCallback(() => {
     setSettings((prevSettings) => ({
@@ -288,6 +580,7 @@ export function LouvorApp() {
   }, [setSettings]);
 
   const projectBible = useCallback(() => {
+    setPlanSelection({ mode: "adhoc" });
     bible.project();
     clearLiveCommandsIfDirect();
   }, [bible, clearLiveCommandsIfDirect]);
@@ -324,14 +617,10 @@ export function LouvorApp() {
       }
       switch (action) {
         case "next":
-          clearLiveCommandsIfDirect();
-          if (bible.projecting) bible.next();
-          else next();
+          next();
           break;
         case "prev":
-          clearLiveCommandsIfDirect();
-          if (bible.projecting) bible.prev();
-          else prev();
+          prev();
           break;
         case "sendLive":
           if (effectiveMode === "preview") sendLive();
@@ -363,8 +652,6 @@ export function LouvorApp() {
       }
     },
     [
-      bible,
-      clearLiveCommandsIfDirect,
       cycleTheme,
       effectiveMode,
       focusBibleSearch,
@@ -406,10 +693,12 @@ export function LouvorApp() {
     setInPageProjection(true);
   };
 
-  /** Biblioteca alterada (criar/editar/excluir): setlist é podado junto. */
+  /**
+   * Biblioteca alterada: o plano mantém os itens (histórico), mas música
+   * arquivada/lixeira fica indisponível e é pulada na navegação.
+   */
   const handleSongsChange = (nextSongs: Song[]) => {
     setSongs(nextSongs);
-    setSetlist((list) => pruneSetlist(list, nextSongs));
     if (
       currentSongId &&
       !nextSongs.some(
@@ -420,11 +709,66 @@ export function LouvorApp() {
     }
   };
 
-  /** Backup importado e confirmado: substitui tudo (setlist já podado). */
+  /** Cultos alterados no editor; trocar o culto ativo volta ao início. */
+  const handleServicesChange = (
+    nextServices: ServicePlan[],
+    nextActiveId: string | null,
+  ) => {
+    setServices(nextServices);
+    setActiveServiceId(nextActiveId);
+    if (nextActiveId !== activeServiceId) resetCurrent();
+  };
+
+  /** Biblioteca → plano: adiciona ao culto ativo (cria um se não houver). */
+  const addSongToPlan = (songId: string) => {
+    const song = songs.find((candidate) => candidate.id === songId);
+    if (!song || !isActiveSong(song)) return;
+    if (!planService) {
+      const service = createServicePlan({
+        name: "Culto sem data",
+        type: "personalizado",
+        items: [songPlanItem(song)],
+      });
+      setServices([...services, service]);
+      setActiveServiceId(service.id);
+      return;
+    }
+    if (
+      planService.items.some(
+        (item) => item.type === "song" && item.songId === songId,
+      )
+    ) {
+      return;
+    }
+    setServices(
+      services.map((service) =>
+        service.id === planService.id
+          ? {
+              ...service,
+              items: [...service.items, songPlanItem(song)],
+              updatedAt: new Date().toISOString(),
+            }
+          : service,
+      ),
+    );
+  };
+
+  /** Iniciar apresentação a partir do editor do plano. */
+  const startPlan = (serviceId: string, itemId: string | null) => {
+    setActiveServiceId(serviceId);
+    setPhraseIndex(0);
+    setPlanSelection(itemId ? { mode: "plan", itemId } : null);
+    bible.stopProjecting();
+    clearLiveCommandsIfDirect();
+    setTab("operador");
+  };
+
+  /** Backup importado e confirmado: substitui tudo (cultos incluídos). */
   const handleImportBackup = (data: BackupData) => {
     markSeeded();
     setSongs(data.songs);
-    setSetlist(pruneSetlist(data.setlist, data.songs));
+    setServices(data.services);
+    setActiveServiceId(data.activeServiceId);
     setSettings(data.settings);
     resetCurrent();
     resetLive();
@@ -465,7 +809,7 @@ export function LouvorApp() {
           items={[
             { value: "operador", label: "Operador" },
             { value: "musicas", label: "Músicas" },
-            { value: "setlist", label: "Setlist do culto" },
+            { value: "plano", label: "Plano do culto" },
           ]}
         />
       </header>
@@ -511,6 +855,15 @@ export function LouvorApp() {
           {popupError}
         </Alert>
       )}
+      {planBibleError && (
+        <Alert
+          tone="alerta"
+          className="mb-4"
+          onDismiss={() => setPlanBibleError(null)}
+        >
+          {planBibleError}
+        </Alert>
+      )}
       {app.crossTabNotice && (
         <Alert tone="info" className="mb-4 text-sm">
           {app.crossTabNotice}
@@ -521,19 +874,25 @@ export function LouvorApp() {
         (settings.simpleMode ? (
           <SimpleMode
             title={
-              bible.projecting && bible.passage
-                ? bible.passage.label
-                : (currentSong?.title ?? "LouvorPro")
+              currentPlanItem
+                ? planItemTitle(currentPlanItem, songs)
+                : bible.projecting && bible.passage
+                  ? bible.passage.label
+                  : (currentSong?.title ?? "LouvorPro")
             }
             currentText={
               bible.projecting && bible.passage
                 ? (bible.pages[bible.page] ?? [])
                     .map((verse) => verse.text)
                     .join(" ")
-                : (currentPhrase?.text ?? "Nenhuma música selecionada.")
+                : (currentPhrase?.text ??
+                  currentPlanItem?.body ??
+                  (currentPlanItem
+                    ? planItemTitle(currentPlanItem, songs)
+                    : "Nenhum item selecionado."))
             }
             nextText={
-              bible.projecting && bible.passage
+              bible.projecting && bible.passage && !currentPlanItem
                 ? bible.page + 1 < bible.pages.length
                   ? (bible.pages[bible.page + 1] ?? [])
                       .map((verse) => verse.text)
@@ -562,6 +921,9 @@ export function LouvorApp() {
             songs={songs}
             queue={queue}
             hasSetlist={setlist.length > 0}
+            planService={planService}
+            currentPlanItem={currentPlanItem}
+            nextPlanItem={nextPlanItem}
             currentSong={currentSong}
             executionPhrases={currentPhrases}
             safePhraseIndex={safePhraseIndex}
@@ -581,13 +943,16 @@ export function LouvorApp() {
             onProjectInPage={projectInPage}
             onCommand={runCommand}
             onGoTo={goTo}
+            onGoToPlanItem={(itemId) => goToPlanItem(itemId, 0)}
+            onRestartCountdown={restartCountdown}
             onProjectBible={projectBible}
             onBackToSong={() => {
               bible.stopProjecting();
+              setPlanSelection({ mode: "adhoc" });
               clearLiveCommandsIfDirect();
             }}
             onOpenLibrary={() => setTab("musicas")}
-            onOpenSetlist={() => setTab("setlist")}
+            onOpenSetlist={() => setTab("plano")}
             onLogoChange={handleLogoChange}
             onClearHistory={clearHistory}
           />
@@ -598,29 +963,23 @@ export function LouvorApp() {
           <Library
             songs={songs}
             onChange={handleSongsChange}
-            onAddToSetlist={(id) =>
-              setSetlist((list) =>
-                list.includes(id) ? list : pruneSetlist([...list, id], songs),
-              )
-            }
+            onAddToSetlist={addSongToPlan}
             setlist={setlist}
           />
           <BackupPanel
-            data={{ songs, setlist, settings }}
+            data={{ songs, setlist, settings, services, activeServiceId }}
             onImport={handleImportBackup}
           />
         </>
       )}
 
-      {tab === "setlist" && (
-        <SetlistEditor
+      {tab === "plano" && (
+        <ServicePlanEditor
           songs={songs}
-          setlist={setlist}
-          onChange={setSetlist}
-          onStart={(songId) => {
-            goTo(songId, 0);
-            setTab("operador");
-          }}
+          services={services}
+          activeServiceId={activeServiceId}
+          onChange={handleServicesChange}
+          onStart={startPlan}
         />
       )}
 

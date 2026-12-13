@@ -135,7 +135,7 @@ test("backup v1 importa migrando; backup novo é v2 e preserva campos", () => {
 
   const rich = song({ favorite: true, useCount: 7, arrangement: ["Refrão"] });
   const parsed = parseBackup(
-    serializeBackup({ songs: [rich], setlist: [rich.id], settings: DEFAULT_SETTINGS }),
+    serializeBackup({ songs: [rich], setlist: [rich.id], settings: DEFAULT_SETTINGS, services: [], activeServiceId: null }),
   );
   assert.equal(parsed.ok, true);
   if (parsed.ok) {

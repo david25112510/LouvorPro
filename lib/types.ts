@@ -144,6 +144,110 @@ export interface Settings {
   shortcuts: ShortcutMap;
 }
 
+/**
+ * Plano do culto (Fase 6 da evolução).
+ *
+ * Um culto nomeado substitui o setlist simples como entidade principal:
+ * vários cultos salvos, modelos reutilizáveis e histórico de realizados.
+ * O setlist antigo (lista de ids) continua existindo como espelho legado
+ * do culto ativo — backup/sync/nuvem antigos seguem lendo — e, na
+ * migração, vira um culto sem data com os mesmos itens de música, sem
+ * perda (lib/service-plan.ts, decisão D15).
+ */
+export type ServiceType =
+  | "domingo-manha"
+  | "domingo-noite"
+  | "quarta"
+  | "vigilia"
+  | "conferencia"
+  | "culto-jovem"
+  | "santa-ceia"
+  | "batismo"
+  | "ensaio"
+  | "personalizado";
+
+/** Tipos de item do plano além de música. */
+export type PlanItemType =
+  | "song"
+  | "bible"
+  | "text"
+  | "image"
+  | "video"
+  | "audio"
+  | "countdown"
+  | "clock"
+  | "black"
+  | "logo"
+  | "custom";
+
+export interface PlanItem {
+  id: string;
+  type: PlanItemType;
+  title: string;
+  notes?: string;
+  /** Responsável pelo item (ministro, banda, mídia…). */
+  responsible?: string;
+  /** Duração estimada em segundos (música sem duração usa a do cadastro). */
+  durationSec?: number;
+  /** Tema/fundo próprio do item; ausente = tema geral do operador. */
+  themeIndex?: number;
+  /** Transição própria do item; ausente = transição geral. */
+  transition?: TransitionSettings;
+  /** Bloco do culto (abertura, louvor, palavra, ceia, encerramento…). */
+  group?: string;
+  /** type=song: id da música (pode repetir no mesmo culto). */
+  songId?: string;
+  /** type=bible: referência, ex.: "João 3:16" (busca na Bíblia embutida). */
+  bibleReference?: string;
+  /**
+   * Texto do item: aviso (text), versículo informado (bible, quando o
+   * operador prefere o texto próprio), item personalizado (custom) ou
+   * legenda da contagem/relógio/mídia.
+   */
+  body?: string;
+  /**
+   * type=image/video/audio: referência informada pelo usuário — URL
+   * http(s) ou nome/caminho de arquivo local. Nesta fase não há
+   * biblioteca de mídia: referência local ou que falha mostra
+   * "mídia não carregada" no telão, sem quebrar o culto.
+   */
+  mediaRef?: string;
+  /** type=countdown: duração da contagem regressiva em segundos. */
+  countdownSec?: number;
+}
+
+export interface ServicePlan {
+  id: string;
+  name: string;
+  /** Data do culto (AAAA-MM-DD); ausente = sem data (ex.: setlist migrado). */
+  date?: string;
+  /** Horário (HH:MM). */
+  time?: string;
+  type: ServiceType;
+  /** Responsável/ministro do culto. */
+  leader?: string;
+  notes?: string;
+  /** Modelo reutilizável: não é um culto datado, é a base para criar cultos. */
+  isTemplate: boolean;
+  /** ISO de quando foi marcado como realizado (histórico). */
+  completedAt?: string;
+  items: PlanItem[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Conteúdo de item do plano no telão (Fase 6, ProjectionState v3). */
+export interface PlanProjection {
+  itemId: string;
+  kind: "text" | "custom" | "countdown" | "clock" | "image" | "video" | "audio";
+  title: string;
+  body?: string;
+  mediaRef?: string;
+  /** Contagem: instante final (epoch ms); a projeção conta sozinha. */
+  countdownEndsAt?: number;
+  countdownSec?: number;
+}
+
 /** Trecho bíblico projetado (Fase 2), já quebrado em telas navegáveis. */
 export interface BibleProjection {
   /** Referência em destaque, ex.: "João 3:16". */
@@ -161,13 +265,16 @@ export interface BibleProjection {
  * Estado enviado do operador para a janela de projeção.
  *
  * Versão 2 (Fase 4): comandos de exibição (preta/logo/ocultar), congelar,
- * pausar animações, transição e logo da igreja. Todos os campos novos são
- * opcionais no tipo e preenchidos com padrões seguros na leitura
- * (lib/schemas.ts), então estados antigos (v1, sem esses campos) continuam
- * válidos e uma projeção antiga ignora o que não conhece.
+ * pausar animações, transição e logo da igreja. Versão 3 (Fase 6): item
+ * do plano do culto (`planItemId`/`planItem` — aviso, contagem, relógio,
+ * mídia). Todos os campos novos são opcionais no tipo e preenchidos com
+ * padrões seguros na leitura (lib/schemas.ts), então estados antigos
+ * (v1/v2, sem esses campos) continuam válidos e uma projeção antiga
+ * ignora o que não conhece (a frase/título do item viajam nos campos
+ * clássicos como reserva).
  */
 export interface ProjectionState {
-  version?: 1 | 2;
+  version?: 1 | 2 | 3;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -199,6 +306,10 @@ export interface ProjectionState {
    * publicações de letra; a cópia guardada fica no navegador do operador.
    */
   churchLogoDataUrl?: string;
+  /** Fase 6: item do plano ao vivo (qualquer tipo, inclusive música). */
+  planItemId?: string;
+  /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
+  planItem?: PlanProjection;
 }
 
 export type ProjectionMessage =

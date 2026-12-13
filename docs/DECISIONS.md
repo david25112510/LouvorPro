@@ -225,3 +225,38 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   e metadados viajam juntos) e a contagem de uso gera uma escrita por
   música projetada — aceitável na escala de uma igreja, revisto na
   Fase 14 (offline-first) se o piloto pedir.
+
+## D15 — Culto nomeado é a entidade; setlist vira espelho legado
+
+- **Data:** 2026-12-13 (Fase 6 da evolução).
+- **Contexto:** o culto era uma lista simples de ids de música. A
+  igreja precisa planejar o culto inteiro (vários cultos datados,
+  modelos, histórico, versículo/aviso/contagem/relógio/mídia/preta/
+  logo entre as músicas) sem perder o setlist existente, o backup
+  antigo, a nuvem antiga nem o fluxo simples do voluntário.
+- **Decisão:** `ServicePlan`/`PlanItem` (`lib/types.ts`) viram a
+  entidade principal, com lógica pura em `lib/service-plan.ts`
+  (migração, duplicar/modelo/histórico, reordenação, blocos, duração
+  total, navegação pulando música indisponível, contagem, validação
+  de referência de mídia, exportação texto/JSON versionado). O setlist
+  antigo migra para um **culto sem data** sem perda e continua gravado
+  como **espelho legado** do culto ativo (ids das músicas, sem
+  repetir), para backup/sync/cliente antigos seguirem lendo. Backup
+  sobe para **v3 lendo v1/v2**; snapshot/local/nuvem ganham
+  `services`/`activeServiceId` opcionais com a mesma migração na
+  leitura (cliente antigo não apaga cultos). `ProjectionState` vira
+  **v3** retrocompatível (`planItemId`/`planItem`; frase/título
+  clássicos como reserva para projeção antiga); item tela-preta/logo
+  pede `displayMode` no conteúdo e comando imediato do operador manda
+  por cima. Mídia nesta fase é **referência** informada pelo usuário
+  (URL http(s) carrega; arquivo local guarda a referência e o telão
+  mostra “mídia não carregada”) — biblioteca de mídia é fase
+  posterior, e nada é baixado de sites. PostgreSQL ganha `Service`/
+  `ServiceItem` + culto ativo em `UserSettings` (migration escrita à
+  mão; nuvem desligada). Sync continua “última escrita vence” (D6).
+- **Consequência:** um modelo só para local/nuvem/backup/exportação e
+  execução mista sem trocar de tela; em troca, o snapshot cresce
+  (cultos/modelos/histórico viajam juntos) e a contagem começa na
+  seleção do item (no modo prévia, reiniciar ao enviar ao vivo se
+  precisar) — aceitável nesta escala, revisto nas fases de mídia
+  (biblioteca) e offline-first se o piloto pedir.

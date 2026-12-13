@@ -17,7 +17,7 @@ export interface AccountUser {
 
 /**
  * Conta e sincronização (Fase 3). Deslogado, o app funciona em modo local
- * como sempre; logado, músicas/setlist/preferências sincronizam com a nuvem.
+ * como sempre; logado, músicas/cultos/preferências sincronizam com a nuvem.
  */
 export function AccountPanel({
   user,
@@ -205,7 +205,7 @@ export function AccountPanel({
           )}
           <p className="text-sm leading-relaxed text-texto-suave sm:col-span-2">
             Sem conta, tudo continua salvo neste navegador. Com conta, suas
-            músicas, setlist e preferências sincronizam na nuvem — e o culto
+            músicas, cultos e preferências sincronizam na nuvem — e o culto
             continua funcionando offline depois de carregado.
           </p>
         </form>

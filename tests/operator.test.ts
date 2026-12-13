@@ -210,7 +210,7 @@ test("showContent limpa emergência/exibição mas não descongela", () => {
 
 // ---- Schema retrocompatível ----
 
-test("estado antigo v1 ganha padrões seguros da Fase 4", () => {
+test("estado antigo v1 ganha padrões seguros (normaliza para v3)", () => {
   const parsed = parseProjectionState({
     phrase: "Frase",
     nextPhrase: "",
@@ -222,7 +222,7 @@ test("estado antigo v1 ganha padrões seguros da Fase 4", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 2);
+  assert.equal(parsed.version, 3); // Fase 6
   assert.equal(parsed.displayMode, "content");
   assert.equal(parsed.frozen, false);
   assert.equal(parsed.animationsPaused, false);
