@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoSymbol } from "@/components/brand/Logo";
 import { StageMonitor } from "@/components/projection/StageMonitor";
+import { StreamStage } from "@/components/projection/StreamStage";
 import {
   normalizeProjectionAudio,
   resolveReaction,
@@ -72,6 +73,10 @@ interface StageProps {
  * BPM/compasso opcionais, transmissão/celular desligados por padrão.
  * Emergência/pausa/congelar/prefers-reduced-motion calam tudo.
  *
+ * Fase 13: a saída transmissão é a live profissional
+ * (components/projection/StreamStage) — modos próprios, lower-third
+ * configurável e isolamento total (mensagem do palco nunca entra).
+ *
  * Fase 11: a saída palco é o monitor de retorno profissional
  * (components/projection/StageMonitor) — alto contraste, layouts,
  * mensagens exclusivas e cronômetro; o tema do telão não entra nela.
@@ -82,7 +87,22 @@ interface StageProps {
  * o visual aprovado intacto. Transmissão chaveada (transparente/
  * chroma) mantém texto branco e dispensa fundo/efeitos, como na Fase 7.
  */
-export function Stage({
+export function Stage(props: StageProps) {
+  // Fase 13: transmissão tem apresentação própria e leve (sem pulso/
+  // partículas), em componente separado — sem hooks condicionais.
+  if (props.role === "stream") {
+    return (
+      <StreamStage
+        state={props.state}
+        output={props.output}
+        compact={props.compact}
+      />
+    );
+  }
+  return <MainStage {...props} />;
+}
+
+function MainStage({
   state,
   pulse,
   compact = false,
@@ -372,8 +392,8 @@ export function Stage({
   }
 
   // Tela preta é preta de verdade: sem fundo, sem letra, sem pulso.
-  // Na transmissão com fundo transparente/chroma, blackout é "nada"
-  // (a live não ganha um retângulo preto). Emergência manda por cima.
+  // (Na transmissão, blackout chaveado é "nada" — StreamStage.)
+  // Emergência manda por cima.
   if (displayMode === "black" && !state.emergency) {
     return (
       <div
@@ -384,26 +404,12 @@ export function Stage({
       />
     );
   }
-  // Emergência na transmissão limpa o lower-third (nada na live);
-  // nas outras saídas é a tela calma com 🙏, como sempre.
-  const streamEmergency = state.emergency && role === "stream";
-  if (streamEmergency) {
-    return (
-      <div
-        className="stage-font relative h-full w-full overflow-hidden text-white"
-        style={{ background: outerBackground }}
-        role="img"
-        aria-label="Transmissão sem letra (emergência)"
-      />
-    );
-  }
-
+  // Emergência nas saídas do telão/celular é a tela calma com 🙏,
+  // como sempre; na transmissão ela limpa a live (StreamStage).
   const effectiveTransition =
     paused || reducedMotion || transition.type === "none"
       ? "none"
-      : role === "stream" && transition.type !== "fade"
-        ? "fade"
-        : transition.type;
+      : transition.type;
   const transitionClass =
     effectiveTransition === "none"
       ? ""
@@ -635,11 +641,7 @@ export function Stage({
           }}
         >
           <div
-            className={
-              role === "stream"
-                ? "max-w-full rounded-2xl bg-black/55 px-[4cqw] py-[2.5cqh] shadow-elevado backdrop-blur-sm"
-                : "max-w-6xl px-[6cqw]"
-            }
+            className="max-w-6xl px-[6cqw]"
             style={{ textAlign: effectiveAlign }}
           >
         {state.emergency ? (
@@ -763,8 +765,7 @@ export function Stage({
             className={transitionClass}
             style={transitionStyle}
           >
-            {(role === "mobile" || role === "stream") &&
-              state.songTitle && (
+            {role === "mobile" && state.songTitle && (
                 <p
                   className={`font-bold tracking-[0.24em] uppercase ${
                     compact ? "mb-2 text-[10px]" : "mb-[2cqh]"

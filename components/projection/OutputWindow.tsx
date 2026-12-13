@@ -9,6 +9,7 @@ import {
   defaultOutputConfig,
   OUTPUT_LABELS,
 } from "@/lib/outputs";
+import { normalizeStreamProjection, resolveStreamScene } from "@/lib/stream";
 import {
   publishProjectionAck,
   publishProjectionBye,
@@ -28,7 +29,7 @@ import type { OutputRole, ProjectionState, TempoInfo } from "@/lib/types";
  * se algo falhar) — nunca uma tela de erro.
  */
 const WAITING_STATE: ProjectionState = {
-  version: 8,
+  version: 10,
   phrase: "",
   nextPhrase: "",
   songTitle: "",
@@ -56,6 +57,9 @@ const WAITING_STATE: ProjectionState = {
  *   avisa ao fechar (`bye`) para o operador oferecer reabrir;
  * - lembra posição/tamanho neste computador (a próxima abertura volta
  *   para o mesmo monitor/lugar);
+ * - Fase 13: a saída transmissão restaura modo/contagem/créditos pelo
+ *   mesmo handshake (contagem por timestamp) e nunca mostra mensagem
+ *   do palco, histórico ou controles;
  * - Fase 11: a saída palco é o monitor de retorno da banda
  *   (StageMonitor) — reconecta pelo mesmo handshake e restaura frase,
  *   mensagem vigente e cronômetro por timestamp;
@@ -84,10 +88,30 @@ export function OutputWindow({ role }: { role: OutputRole }) {
 
   // Fundo da página acompanha a saída: transparente/chroma de verdade
   // (sem o ambiente do operador vazando atrás do lower-third).
+  // Fase 13: na transmissão o modo manda — tela cheia/versículo/
+  // espera mostram o tema mesmo com a saída chaveada, e tela preta
+  // em tela cheia é preta de verdade.
   const config = state.outputs?.[role] ?? defaultOutputConfig(role);
-  const pageBackground =
-    chromaColor(config.background) ??
-    (config.background === "transparent" ? "transparent" : null);
+  const streamScene =
+    role === "stream"
+      ? resolveStreamScene({
+          mode: normalizeStreamProjection(state.stream).settings.mode,
+          noticeStyle:
+            normalizeStreamProjection(state.stream).settings.noticeStyle,
+          emergency: state.emergency,
+          displayMode: state.displayMode ?? "content",
+          hasBible: Boolean(state.bible),
+          outputBackground: config.background,
+        })
+      : null;
+  const pageBackground = streamScene
+    ? streamScene.pageBackground === "black"
+      ? "#000000"
+      : streamScene.pageBackground === "theme"
+        ? null
+        : (chromaColor(streamScene.pageBackground) ?? "transparent")
+    : (chromaColor(config.background) ??
+      (config.background === "transparent" ? "transparent" : null));
   useEffect(() => {
     if (pageBackground === null) return;
     const { documentElement, body } = document;

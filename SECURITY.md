@@ -61,6 +61,13 @@ corrigida.
   obrigatório; no servidor local sem banco, memória do processo com
   posse do operador por cookie (reiniciar revoga tudo). Sem código e
   sem aprovação, nenhum comando é aceito nem a frase é vista.
+- **Transmissão (Fase 13):** a integração com OBS/vMix é por captura
+  de janela/navegador na máquina da igreja — o LouvorPro **não guarda
+  chave de transmissão** nem credencial de plataforma, e não fala com
+  YouTube/Instagram/TikTok. A saída da live recebe um modelo isolado
+  (mensagem do palco, histórico e resumo do remoto não têm campo para
+  vazar; emergência/tela preta limpam a live), e guias de área segura
+  e fundo de exemplo existem só na prévia do operador.
 
 ## Limites conhecidos (declarados, com fase para resolver)
 

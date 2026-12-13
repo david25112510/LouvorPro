@@ -382,7 +382,7 @@ SaaS (22).
   de 2h seguem para o piloto; CI aguarda permissão de workflows;
   nuvem desligada.
 
-### Fase 12 — Controle remoto · implementada, aguardando publicação/merge
+### Fase 12 — Controle remoto · mergeada (PR #16)
 
 - **Objetivo:** controlar a projeção pelo celular, com segurança.
 - **Escopo:** pareamento por código/QR, permissões por papel (avançar, Bíblia,
@@ -391,8 +391,8 @@ SaaS (22).
 - **Critérios de aceite:** controle não autorizado é impossível (sem
   pareamento, nada responde); revogar corta o acesso na hora; latência de
   avanço imperceptível no culto simulado.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Canal remoto nas rotas do próprio app
+- **Estado:** mergeada em 2026-12-13 (PR #16, merge `05c205c`).
+  Canal remoto nas rotas do próprio app
   (`/api/remoto`) com polling curto — sem serviço pago, na nuvem
   (login na conta) e em servidor local na rede da igreja sem
   internet (memória do processo); sem servidor, o limite é
@@ -416,7 +416,7 @@ SaaS (22).
   QR do código e Bíblia pelo remoto ficam para evolução futura;
   CI aguarda permissão de workflows; nuvem desligada.
 
-### Fase 13 — Transmissões ao vivo · planejada
+### Fase 13 — Transmissão e streaming · implementada, aguardando publicação/merge
 
 - **Objetivo:** letra legível na live sem poluir o telão da igreja.
 - **Escopo:** saída lower-third transparente para OBS (browser source),
@@ -425,6 +425,30 @@ SaaS (22).
 - **Critérios de aceite:** OBS captura a saída e a letra acompanha o operador;
   congregação/palco/transmissão independentes; homologação em transmissão de
   teste real.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Modos próprios da live alternáveis pelo operador
+  sem afetar telão/retorno (lower-third configurável — posição,
+  largura/altura, fundo sólido/transparente/chroma verde/magenta/
+  azul, opacidade, borda/sombra, fonte própria, créditos da música
+  e referência bíblica, animação suave —; letra + fundo do tema em
+  tela cheia; versículo em destaque; aviso/contagem; tela de espera
+  com logo/relógio/contagem), áreas seguras YouTube/Shorts/
+  Instagram/TikTok (16:9 e 9:16, proporções 9:16/1:1/4:5 no motor
+  de saídas) com guias e prévia simulando a live só no operador,
+  guia de captura OBS/vMix no `docs/USER_GUIDE.md` (captura de
+  janela/navegador, chroma, transparente quando aplicável, resolução
+  recomendada, sem cursor/moldura, segunda tela ou mesma máquina) e
+  isolamento por construção (mensagem do palco/histórico/erro/
+  controles fora da live; emergência/tela preta limpam; reconexão
+  restaura por timestamp; leve sem pulso/partículas).
+  `Settings.stream` com migração/clamp, backup v9 (lê v1–v8),
+  sync/nuvem/abas tolerantes, coluna JSON `stream` (migration à mão,
+  nuvem desligada) e `ProjectionState` v10 retrocompatível. Decisão
+  D22. 262 testes/lint/typecheck/build verdes e smoke HTTP das rotas
+  e saídas. Limites declarados: sem teste com OBS/vMix reais nem live
+  de teste (piloto); fundo transparente real depende do método de
+  captura; CI aguarda permissão de workflows; `npm audit` 403 neste
+  ambiente; nuvem desligada.
 
 ### Fase 14 — Offline-first · planejada
 

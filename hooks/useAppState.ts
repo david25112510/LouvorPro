@@ -176,7 +176,10 @@ export function useAppState(onRemoteApplied: () => void) {
       // Fase 10: nuvem/cliente antigo sem dados da Bíblia não apaga
       // favoritos/histórico/listas locais ao aplicar o snapshot.
       settings:
-        snapshot.bibleAbsent || snapshot.stageAbsent || snapshot.remoteAbsent
+        snapshot.bibleAbsent ||
+        snapshot.stageAbsent ||
+        snapshot.remoteAbsent ||
+        snapshot.streamAbsent
           ? {
               ...snapshot.settings,
               ...(snapshot.bibleAbsent
@@ -189,6 +192,10 @@ export function useAppState(onRemoteApplied: () => void) {
               // Fase 12: idem para a preferência do controle remoto.
               ...(snapshot.remoteAbsent
                 ? { remote: stateRef.current.settings.remote }
+                : {}),
+              // Fase 13: idem para a configuração da transmissão.
+              ...(snapshot.streamAbsent
+                ? { stream: stateRef.current.settings.stream }
                 : {}),
             }
           : snapshot.settings,
@@ -233,7 +240,8 @@ export function useAppState(onRemoteApplied: () => void) {
         state.audioAbsent ||
         state.bibleAbsent ||
         state.stageAbsent ||
-        state.remoteAbsent
+        state.remoteAbsent ||
+        state.streamAbsent
           ? {
               ...state.settings,
               ...(state.themesAbsent
@@ -253,6 +261,9 @@ export function useAppState(onRemoteApplied: () => void) {
                 : {}),
               ...(state.remoteAbsent
                 ? { remote: current.settings.remote }
+                : {}),
+              ...(state.streamAbsent
+                ? { stream: current.settings.stream }
                 : {}),
             }
           : state.settings,
@@ -319,6 +330,7 @@ export function useAppState(onRemoteApplied: () => void) {
         let bibleAbsent = true;
         let stageAbsent = true;
         let remoteAbsent = true;
+        let streamAbsent = true;
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
           themesAbsent = !("customThemes" in raw);
@@ -326,12 +338,14 @@ export function useAppState(onRemoteApplied: () => void) {
           bibleAbsent = !("bible" in raw);
           stageAbsent = !("stageMonitor" in raw);
           remoteAbsent = !("remote" in raw);
+          streamAbsent = !("stream" in raw);
         } catch {
           themesAbsent = true;
           audioAbsent = true;
           bibleAbsent = true;
           stageAbsent = true;
           remoteAbsent = true;
+          streamAbsent = true;
         }
         applyFromOtherTab({
           ...current,
@@ -341,6 +355,7 @@ export function useAppState(onRemoteApplied: () => void) {
           bibleAbsent,
           stageAbsent,
           remoteAbsent,
+          streamAbsent,
         });
       }
     };

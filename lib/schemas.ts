@@ -26,6 +26,11 @@ import {
   normalizeRemoteSettings,
 } from "./remote";
 import {
+  defaultStreamSettings,
+  normalizeStreamProjection,
+  normalizeStreamSettings,
+} from "./stream";
+import {
   builtinThemeAt,
   builtinThemeIdAt,
   builtinThemeIndex,
@@ -80,6 +85,8 @@ export const DEFAULT_SETTINGS: Settings = {
   stageMonitor: defaultStageMonitorSettings(),
   // Fase 12: controle remoto nasce desligado (opt-in do operador).
   remote: defaultRemoteSettings(),
+  // Fase 13: transmissão (lower-third como sempre foi, configurável).
+  stream: defaultStreamSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -543,6 +550,16 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeRemoteSettings(value),
     ),
+  // Fase 13 — transmissão (modo/lower-third/aviso/espera/áreas
+  // seguras). Ausente (cliente/backup antigos) fica `undefined` de
+  // propósito: a nuvem preserva a configuração gravada em vez de
+  // apagar, e o clamp local ganha os padrões.
+  stream: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeStreamSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -603,13 +620,14 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v9 (Fase 12), retrocompatível: campos novos são
+ * Estado da projeção v10 (Fase 13), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v9
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v10
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
  * segue como reserva do tema; a mensagem do palco, em `stage`, nunca é
  * renderizada fora da saída palco; o resumo do remoto, em `remote`,
- * nunca é renderizado no telão). O tema resolvido é saneado campo a
+ * nunca é renderizado no telão; a transmissão, em `stream`, só é
+ * lida pela saída transmissão). O tema resolvido é saneado campo a
  * campo; mídia local só entra aqui como data URL validado.
  */
 export const projectionStateSchema = z.object({
@@ -624,6 +642,7 @@ export const projectionStateSchema = z.object({
       z.literal(7),
       z.literal(8),
       z.literal(9),
+      z.literal(10),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -692,6 +711,14 @@ export const projectionStateSchema = z.object({
     .optional()
     .transform((value) =>
       value === undefined ? undefined : normalizeRemoteProjection(value),
+    ),
+  // Fase 13: transmissão (modo/lower-third/contagem/créditos);
+  // saneada campo a campo na leitura (lib/stream.ts).
+  stream: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeStreamProjection(value),
     ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
@@ -812,6 +839,11 @@ export interface LocalStateMessage {
    * remoto — quem recebe preserva ligado/papel padrão atuais.
    */
   remoteAbsent?: boolean;
+  /**
+   * Fase 13: a aba que enviou é antiga e não conhece a transmissão —
+   * quem recebe preserva modo/lower-third atuais em vez de apagar.
+   */
+  streamAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -929,6 +961,9 @@ export function clampSettings(
     // Fase 12: ausente/quebrado ganha padrões (desligado); campo
     // errado saneia sozinho, sem ligar o remoto por acidente.
     remote: normalizeRemoteSettings(raw.remote ?? defaults.remote, defaults.remote),
+    // Fase 13: ausente/quebrado ganha padrões (lower-third clássico);
+    // campo errado saneia sozinho.
+    stream: normalizeStreamSettings(raw.stream ?? defaults.stream, defaults.stream),
   };
 }
 
@@ -993,6 +1028,8 @@ export interface ParsedSnapshot {
   stageAbsent?: boolean;
   /** Fase 12: snapshot antigo sem controle remoto (preservar o local). */
   remoteAbsent?: boolean;
+  /** Fase 13: snapshot antigo sem transmissão (preservar a local). */
+  streamAbsent?: boolean;
 }
 
 /**
@@ -1016,6 +1053,7 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     bibleAbsent: !(rawSettings && "bible" in rawSettings),
     stageAbsent: !(rawSettings && "stageMonitor" in rawSettings),
     remoteAbsent: !(rawSettings && "remote" in rawSettings),
+    streamAbsent: !(rawSettings && "stream" in rawSettings),
     services,
     activeServiceId: resolveActiveServiceId(services, raw.activeServiceId),
     updatedAt:
@@ -1036,7 +1074,10 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 9,
+    version: 10,
+    // Estado anterior à Fase 13 ganha a transmissão padrão
+    // (lower-third clássico, sem contagem/créditos inventados).
+    stream: raw.stream ?? normalizeStreamProjection(undefined),
     // Estado anterior à Fase 12 ganha o resumo zerado do remoto
     // (nenhum dispositivo conectado, nenhum comando aplicado).
     remote: raw.remote ?? normalizeRemoteProjection(undefined),
@@ -1121,12 +1162,18 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "remote" in (rawSettings as Record<string, unknown>)
   );
+  const streamAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "stream" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
     bibleAbsent,
     stageAbsent,
     remoteAbsent,
+    streamAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

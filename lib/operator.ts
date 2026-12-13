@@ -5,6 +5,7 @@ import {
   type StageImmediate,
 } from "./stage-monitor";
 import { normalizeRemoteProjection } from "./remote";
+import { mergeStreamProjection, type StreamImmediate } from "./stream";
 import type {
   DisplayMode,
   OperatorMode,
@@ -399,6 +400,21 @@ export interface ResolveLiveInput {
    * congelado, como saídas/áudio/palco. Nunca renderizado no telão.
    */
   remote?: RemoteProjection;
+  /**
+   * Transmissão (Fase 13): modo/configuração e contagem da live são
+   * comando do operador — valem na hora nos dois modos e mesmo
+   * congelado, sem afetar telão/retorno. Os créditos seguem o
+   * conteúdo ao vivo.
+   */
+  stream?: StreamImmediate;
+}
+
+/** Modo da transmissão que vai valer neste estado (imediato > conteúdo). */
+function nextStreamMode(
+  input: ResolveLiveInput,
+  content: ProjectionState,
+): string {
+  return input.stream?.settings.mode ?? content.stream?.settings.mode ?? "lower-third";
 }
 
 /**
@@ -434,8 +450,11 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // Fase 11: retorno do palco (v8) — mensagem/cronômetro imediatos,
     // contexto do conteúdo ao vivo.
     // Fase 12: resumo do controle remoto (v9) — status imediato.
-    version: 9,
+    // Fase 13: transmissão (v10) — modo/contagem imediatos, créditos
+    // do conteúdo ao vivo.
+    version: 10,
     remote: normalizeRemoteProjection(input.remote ?? content.remote),
+    stream: mergeStreamProjection(content.stream, input.stream),
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     audio: normalizeProjectionAudio(input.audio ?? content.audio),
     stage: mergeStageProjection(content.stage, input.stage),
@@ -445,8 +464,13 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     animationsPaused: commands.animationsPaused,
     // A fonte da verdade é o logo guardado do operador: remover o logo
     // com ele no telão volta para a identidade LouvorPro na hora.
+    // Fase 13: o logo também viaja para a tela de espera/aviso da
+    // transmissão, sem precisar pôr o telão no modo logo.
     churchLogoDataUrl:
-      displayMode === "logo" ? input.churchLogoDataUrl : undefined,
+      displayMode === "logo" ||
+      nextStreamMode(input, content) === "waiting"
+        ? input.churchLogoDataUrl
+        : undefined,
   };
   return next;
 }

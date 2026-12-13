@@ -261,7 +261,7 @@ reabre a janela com um clique:
 | --- | --- | --- |
 | **Telão principal** | Congregação | Visual aprovado: fundo do tema, letra palavra por palavra, pulso da banda |
 | **Retorno do palco** | Banda/ministro | Frase atual grande, **próxima frase em destaque**, título e seção |
-| **Transmissão** | Live (YouTube/OBS) | Letra em faixa na base (lower-third), fundo transparente ou chroma |
+| **Transmissão** | Live (YouTube/OBS/vMix) | Modos próprios: lower-third, tela cheia, versículo, aviso/contagem e tela de espera |
 | **Celular** | Visualização enxuta | Frase e próxima legíveis numa janela estreita |
 
 Detalhes que evitam susto:
@@ -307,16 +307,166 @@ prévia (é exibição, não conteúdo):
 - **Alinhamento** (esquerda/centro/direita) e **posição vertical**
   (topo/centro/base — base é o lower-third da transmissão).
 - **Mostrar próxima frase** e **Espelhar** (teleprompter/espelho).
-- **Fundo da transmissão**: transparente (para capturar por cima do
-  vídeo), chroma verde/magenta (para recortar no OBS) ou o tema do
-  telão.
+- **Fundo da transmissão**: transparente, chroma verde/magenta/azul
+  (para recortar no OBS/vMix) ou o tema do telão. A configuração
+  completa da live fica no painel **Transmissão (live)**, logo abaixo
+  — ver a próxima seção.
 
-Limite honesto desta fase: as saídas vivem **neste navegador/
-computador**. A janela do celular é uma visualização enxuta aqui; ver
-e controlar de outro aparelho é a fase de controle remoto, e a saída
-de transmissão definitiva para o OBS (browser source) é a fase de
-transmissões — esta já serve para captura de janela com fundo
-transparente/chroma.
+As saídas vivem **neste navegador/computador**: a janela da
+transmissão é capturada pelo OBS/vMix na mesma máquina (ou numa
+segunda tela), e o celular como controle é o painel de controle
+remoto.
+
+## Transmissão e streaming (live no OBS/vMix)
+
+A saída **Transmissão** (`/projecao/transmissao`) é a tela da live,
+independente do telão e do retorno do palco. No painel do operador, a
+área **Transmissão (live)** alterna o modo num toque — vale na hora,
+mesmo no modo prévia ou com o telão congelado, e **não mexe nas
+outras saídas**:
+
+| Modo | Quando usar |
+| --- | --- |
+| **Só letra (lower-third)** | Banda/câmera aparecendo; a letra vai numa faixa sobre o vídeo |
+| **Letra + fundo do tema (tela cheia)** | Live sem câmera, ou momento só de letra |
+| **Versículo em destaque** | Leitura bíblica grande em tela cheia (sem versículo ao vivo, cai para a letra em tela cheia) |
+| **Aviso / contagem da live** | Intervalo, retorno, recado para quem assiste, com contagem opcional |
+| **Tela de espera (logo e relógio)** | Antes de começar: logo da igreja, título, relógio e contagem para o início |
+
+Garantias da transmissão:
+
+- **Nunca** mostra mensagem do palco, histórico, erro técnico nem
+  controles. Item de mídia sem referência carregável mostra só o
+  título; áudio do plano não vira player na live.
+- **Emergência, tela preta e ocultar limpam a live** em qualquer
+  modo. Sobre o vídeo (fundo transparente/chroma) é “nada” — a live
+  não ganha um retângulo preto; em tela cheia, tela preta é preta de
+  verdade.
+- **Créditos**: nome da música e compositores/artista/CCLI/direitos
+  aparecem quando cadastrados na biblioteca (interruptores no painel)
+  — o LouvorPro nunca inventa autor. A referência bíblica pode ser
+  ocultada; o **crédito da licença da Bíblia aparece sempre** junto
+  ao versículo.
+- **Leve por padrão**: sem pulso, partículas ou decoração pesada
+  nesta saída — só fundo do tema (nos modos de tela cheia), texto e a
+  animação suave configurada.
+- **Reconexão restaura**: fechar/recarregar a janela da transmissão
+  e reabrir volta ao modo, à frase e à contagem certos (a contagem
+  conta por horário, não por mensagens).
+
+### Lower-third configurável
+
+Em **Faixa do lower-third** e **Texto, fonte e créditos** (dentro do
+painel da transmissão): posição (base/topo × esquerda/centro/direita),
+largura, altura mínima, margens, fundo da faixa (sólido com cor e
+opacidade, transparente ou chroma verde/magenta/azul), borda e
+sombra para legibilidade sobre vídeo, cantos arredondados, fonte e
+tamanho próprios, peso, caixa alta, alinhamento, animação de entrada
+suave (fade/subindo/descendo, com duração) e os interruptores de
+créditos/referência. Tudo fica salvo como preferência (backup e
+nuvem incluídos) e vale na hora.
+
+### Proporção, áreas seguras e prévia da live
+
+- **Proporção da transmissão**: 16:9 (YouTube), **9:16** (Reels/
+  TikTok/Shorts), 1:1, 4:5, 4:3, 21:9, automática ou personalizada.
+  A saída cabe sem corte na janela (barras centradas).
+- **Áreas seguras**: escolha a plataforma (YouTube, Shorts,
+  Instagram, TikTok) e ligue **Mostrar guias na prévia** — as zonas
+  vermelhas são onde a interface da plataforma cobre o vídeo
+  (botões, legenda, barra de progresso). Se a faixa invadir a zona, o
+  painel avisa. **As guias aparecem só na prévia do operador**, nunca
+  na janela capturada.
+- **Prévia simulando a live**: o fundo atrás do lower-third na prévia
+  é um vídeo de exemplo gerado pelo próprio LouvorPro (palco com
+  feixes, claro, escuro ou grade) — sem mídia externa. Use o fundo
+  claro para testar contraste e a grade para enxergar transparência.
+
+### Capturar no OBS Studio (passo a passo)
+
+Pré-requisito: a janela da transmissão aberta pelo painel (botão
+**Abrir transmissão**), de preferência numa segunda tela ou atrás do
+OBS — ela não precisa estar visível para você, só existir.
+
+1. No OBS, na cena da live, clique em **+** em *Fontes* →
+   **Captura de janela** e escolha a janela do navegador com o título
+   da transmissão (`/projecao/transmissao`). Se preferir, **Captura
+   de navegador** com o endereço da página também funciona quando o
+   LouvorPro roda em servidor local/nuvem — mas a captura de janela
+   é o caminho que mantém o sincronismo com o operador nesta máquina.
+2. **Resolução recomendada**: deixe a janela da transmissão em
+   **1920×1080** (16:9) ou **1080×1920** (9:16 vertical) e a fonte do
+   OBS no mesmo tamanho da tela da live. Janela menor que a live
+   deixa a letra borrada ao ampliar.
+3. **Sem cursor nem moldura**: na captura de janela, desligue
+   *Capturar cursor* (se a opção existir na sua versão) e recorte as
+   bordas da janela do navegador com o filtro **Recortar/Preencher**
+   ou arrastando as bordas da fonte com `Alt` — a página da
+   transmissão não tem barras nem botões, só o conteúdo da live.
+4. **Fundo transparente**: a captura de janela comum **não entrega
+   transparência real** — a página transparente aparece sobre preto
+   no OBS. Para a letra flutuar sobre a câmera, use um destes
+   caminhos, nesta ordem de simplicidade:
+   - **Fundo sólido da faixa** (padrão): a faixa escura translúcida
+     já recorta visualmente sobre qualquer vídeo, sem filtro nenhum.
+     Com o fundo da página em **chroma**, o restante da janela some
+     com o filtro abaixo e só a faixa fica.
+   - **Chroma key**: ponha o fundo da página (e/ou da faixa) em
+     **chroma verde** (ou magenta/azul, se a roupa/cenário tiver
+     verde), clique com o botão direito na fonte → *Filtros* → **+**
+     → **Chroma Key**, escolha a cor correspondente e ajuste
+     similaridade/suavidade até a borda da letra ficar limpa. Fundo
+     sólido da faixa + página chroma é a combinação mais estável.
+   - **Transparente de verdade** só quando o método de captura
+     suporta canal alfa (por exemplo, captura de navegador com fundo
+     transparente em algumas versões/configurações do OBS): teste
+     antes do culto e, se aparecer preto, volte para chroma/sólido.
+5. **Ordem das fontes**: câmera embaixo, transmissão por cima. Para
+   os modos de tela cheia (letra com tema, versículo, espera), a
+   mesma fonte cobre a câmera inteira — não precisa trocar de cena,
+   é só alternar o modo no LouvorPro.
+6. **Mesma máquina ou segunda tela**: na mesma máquina, minimize o
+   navegador da transmissão depois de capturar (a captura continua);
+   com segunda tela, arraste a janela para ela — posição e tamanho
+   ficam lembrados. Evite deixar a janela do operador capturada por
+   engano: confira o nome da janela na fonte.
+
+### Capturar no vMix (passo a passo)
+
+1. **Add Input** → **Window Capture** (ou *Desktop Capture* numa
+   segunda tela) e escolha a janela da transmissão. Em servidor
+   local/nuvem, **Web Browser** com o endereço
+   `/projecao/transmissao` também serve.
+2. Ajuste o input para a resolução da live (1920×1080 ou 1080×1920)
+   e recorte as bordas do navegador em *Position/Crop* se aparecer
+   moldura.
+3. Para recortar o fundo: fundo da página em **chroma verde/
+   magenta/azul** no LouvorPro e, no vMix, *Colour Key* do input na
+   mesma cor. Como no OBS, fundo sólido da faixa + página chroma é o
+   caminho mais estável; transparência real depende do método de
+   captura.
+4. Ponha o input da transmissão como **overlay** sobre a câmera (ou
+   em tela cheia nos modos de tema/versículo/espera) e alterne os
+   modos pelo LouvorPro durante o culto.
+
+### Aviso, espera e contagem
+
+- Edite título/texto do aviso e da espera no painel; o aviso pode
+  ser faixa sobre o vídeo ou tela cheia com o tema.
+- **Contagem da live**: defina os minutos e clique em **Iniciar
+  contagem** — ela aparece na tela de espera e no aviso. Parar
+  remove na hora. A contagem é do momento: não entra em backup nem
+  sobe para a nuvem.
+- A tela de espera usa o **logo da igreja** guardado no operador
+  (sem logo, a identidade LouvorPro) e o versículo do dia quando
+  configurado, como a tela de logo do telão.
+
+Limites honestos: a integração é por **captura de janela/navegador**
+— sem plugin proprietário e sem chave de transmissão guardada no
+LouvorPro (a chave fica só no OBS/vMix). Fundo transparente real
+depende do método de captura (acima). A homologação com OBS/vMix
+reais e uma live de teste fazem parte do piloto.
+
 
 ## Estúdio de temas e fundos
 

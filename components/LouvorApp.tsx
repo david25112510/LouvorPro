@@ -35,6 +35,11 @@
  * telão/transmissão/celular) e cronômetro do culto/item por timestamp;
  * configuração em Settings.stageMonitor (D20).
  *
+ * Fase 13 (transmissão): a saída da live tem modos próprios
+ * (lower-third, tela cheia, versículo, aviso/contagem, espera) que o
+ * operador alterna sem afetar telão/retorno; créditos seguem a
+ * música ao vivo e a mensagem do palco nunca entra na live (D22).
+ *
  * Fase 12 (controle remoto): o celular pareado comanda pelo servidor
  * do app (polling); esta aba, como operador principal, aplica os
  * comandos pelos mesmos caminhos do teclado e publica o estado
@@ -71,6 +76,7 @@ import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
 import { useRemoteOperator } from "@/hooks/useRemoteOperator";
 import type { RemoteQueuedCommand } from "@/lib/remote";
+import type { StreamImmediate } from "@/lib/stream";
 import type { BackupData } from "@/lib/backup";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
@@ -198,6 +204,12 @@ export function LouvorApp() {
   );
   const [serviceTimer, setServiceTimer] =
     useState<ServiceTimerState>(IDLE_SERVICE_TIMER);
+  // Fase 13: contagem da live (instante final). É do momento, não
+  // preferência: viaja no estado v10 por timestamp e a janela da
+  // transmissão conta sozinha, mesmo reconectando no meio.
+  const [streamCountdownEndsAt, setStreamCountdownEndsAt] = useState<
+    number | null
+  >(null);
 
   const resetCurrent = useCallback(() => {
     setCurrentSongId(null);
@@ -439,7 +451,7 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 9,
+      version: 10,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -494,6 +506,22 @@ export function LouvorApp() {
       audio: projectionAudioFromSettings(settings.audio),
       // Fase 10: versículo do dia na tela de espera/logo.
       verseOfDay: bible.verseOfDay ?? undefined,
+      // Fase 13: transmissão — configuração salva + créditos da música
+      // da prévia (seguem o conteúdo; modo/contagem imediatos entram
+      // na resolução ao vivo). Só o cadastrado, nada inventado.
+      stream: {
+        settings: settings.stream,
+        credits:
+          bibleProjection || (item && item.type !== "song") || !currentSong
+            ? undefined
+            : {
+                title: currentSong.title,
+                artist: currentSong.artist,
+                composers: currentSong.composers,
+                ccli: currentSong.ccli,
+                copyright: currentSong.copyright,
+              },
+      },
       stage: {
         layout: settings.stageMonitor.layout,
         showClock: settings.stageMonitor.showClock,
@@ -571,6 +599,17 @@ export function LouvorApp() {
     [settings.stageMonitor, stageMessage, serviceTimer],
   );
 
+  // Fase 13: parte imediata da transmissão (modo/configuração salvos
+  // e contagem da live) — alternar a live vale na hora, mesmo em modo
+  // prévia/congelado, sem tocar telão nem retorno.
+  const streamImmediate: StreamImmediate = useMemo(
+    () => ({
+      settings: settings.stream,
+      countdownEndsAt: streamCountdownEndsAt ?? undefined,
+    }),
+    [settings.stream, streamCountdownEndsAt],
+  );
+
   // Fase 12: resumo do remoto (dispositivos/último comando) entra no
   // estado v9 como status imediato; o hook do remoto, mais abaixo,
   // atualiza este espelho quando os dispositivos mudam.
@@ -598,6 +637,7 @@ export function LouvorApp() {
     audio: projectionAudio,
     stage: stageImmediate,
     remote: remoteProjection,
+    stream: streamImmediate,
   });
 
   // Fase 11: aviso do palco expira sozinho também no operador (a
@@ -1342,11 +1382,15 @@ export function LouvorApp() {
     setSongs(data.songs);
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
-    // Backup antigo sem dados da Bíblia/retorno do palco/remoto não
-    // apaga favoritos/listas, layout/mensagens prontas nem a
-    // preferência do controle remoto atuais.
+    // Backup antigo sem dados da Bíblia/retorno do palco/remoto/
+    // transmissão não apaga favoritos/listas, layout/mensagens
+    // prontas, a preferência do controle remoto nem a configuração
+    // da live atuais.
     setSettings(
-      data.bibleAbsent || data.stageAbsent || data.remoteAbsent
+      data.bibleAbsent ||
+        data.stageAbsent ||
+        data.remoteAbsent ||
+        data.streamAbsent
         ? {
             ...data.settings,
             ...(data.bibleAbsent ? { bible: settings.bible } : {}),
@@ -1354,6 +1398,7 @@ export function LouvorApp() {
               ? { stageMonitor: settings.stageMonitor }
               : {}),
             ...(data.remoteAbsent ? { remote: settings.remote } : {}),
+            ...(data.streamAbsent ? { stream: settings.stream } : {}),
           }
         : data.settings,
     );
@@ -1597,6 +1642,8 @@ export function LouvorApp() {
             onTimerCommand={handleTimerCommand}
             onOpenOutput={openOutput}
             onForgetGeometry={forgetOutputGeometry}
+            streamCountdownEndsAt={streamCountdownEndsAt}
+            onStreamCountdown={setStreamCountdownEndsAt}
             themeMedia={themeMedia}
             onThemeMediaChange={reloadThemeMedia}
             remote={remoteOperator}

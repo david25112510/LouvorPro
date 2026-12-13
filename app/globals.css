@@ -349,3 +349,35 @@ body::before {
 body.louvorpro-output-keyed::before {
   display: none;
 }
+
+/* Transmissão (Fase 13): entrada suave do lower-third/conteúdo da
+   live — discreta para não distrair quem assiste. Duração vem da
+   configuração (inline); prefers-reduced-motion desliga. */
+.stream-anim-fade {
+  animation: stream-anim-fade 0.35s ease both;
+}
+@keyframes stream-anim-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.stream-anim-slide-up {
+  animation: stream-anim-slide-up 0.35s ease both;
+}
+@keyframes stream-anim-slide-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.stream-anim-slide-down {
+  animation: stream-anim-slide-down 0.35s ease both;
+}
+@keyframes stream-anim-slide-down {
+  from { opacity: 0; transform: translateY(-14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .stream-anim-fade,
+  .stream-anim-slide-up,
+  .stream-anim-slide-down {
+    animation: none;
+  }
+}

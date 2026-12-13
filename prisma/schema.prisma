@@ -165,6 +165,10 @@ model UserSettings {
   // Dispositivos pareados, códigos e tokens vivem nas tabelas
   // Remote* e nunca sobem por backup/sync de preferências.
   remote         Json   @default(dbgenerated("'{}'::jsonb"))
+  // Fase 13 da evolução (transmissão e streaming): modo, lower-third,
+  // aviso/espera e áreas seguras em JSON, saneados na leitura.
+  // A contagem ao vivo é do culto e não sobe.
+  stream         Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

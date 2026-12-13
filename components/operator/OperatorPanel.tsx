@@ -53,6 +53,7 @@ import { OperatorSettings } from "./OperatorSettings";
 import { OutputsPanel } from "./OutputsPanel";
 import { RemotePanel } from "./RemotePanel";
 import { StageMonitorPanel } from "./StageMonitorPanel";
+import { StreamPanel } from "./StreamPanel";
 
 export interface OperatorPanelProps {
   previewState: ProjectionState;
@@ -122,6 +123,9 @@ export interface OperatorPanelProps {
   onThemeMediaChange: () => void;
   /** Fase 12: controle remoto (pareamento, dispositivos, auditoria). */
   remote: RemoteOperatorState;
+  /** Fase 13: contagem da live (instante final) e seu comando. */
+  streamCountdownEndsAt: number | null;
+  onStreamCountdown: (endsAt: number | null) => void;
 }
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -796,6 +800,17 @@ export function OperatorPanel(props: OperatorPanelProps) {
         settings={settings}
         setSettings={setSettings}
         remote={props.remote}
+      />
+
+      <StreamPanel
+        settings={settings}
+        setSettings={setSettings}
+        liveState={liveState}
+        churchLogo={props.churchLogo}
+        streamConnection={props.outputConnections.stream}
+        onOpenStream={() => props.onOpenOutput("stream")}
+        countdownEndsAt={props.streamCountdownEndsAt}
+        onCountdown={props.onStreamCountdown}
       />
 
       <OutputsPanel

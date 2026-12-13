@@ -44,7 +44,7 @@ export const OUTPUT_DESCRIPTIONS: Record<OutputRole, string> = {
   stage:
     "Monitor da banda (Fase 11): frase atual e próxima em destaque, seção, tom/BPM, relógio, cronômetro e mensagens exclusivas do operador.",
   stream:
-    "Lower-third para a live, com fundo transparente ou chroma quando configurado. Base da transmissão (Fase 13).",
+    "Transmissão profissional (Fase 13): lower-third configurável, tela cheia, versículo, aviso/contagem e tela de espera para OBS/vMix.",
   mobile: "Visualização enxuta e legível numa janela do tamanho do celular.",
 };
 
@@ -176,7 +176,16 @@ function clampNumber(
   return integer ? Math.round(clamped) : clamped;
 }
 
-const ASPECTS: readonly OutputAspect[] = ["auto", "16:9", "4:3", "21:9", "custom"];
+const ASPECTS: readonly OutputAspect[] = [
+  "auto",
+  "16:9",
+  "9:16",
+  "1:1",
+  "4:5",
+  "4:3",
+  "21:9",
+  "custom",
+];
 const ALIGNS: readonly OutputAlign[] = ["left", "center", "right"];
 const VERTICAL_ALIGNS: readonly OutputVerticalAlign[] = ["top", "center", "bottom"];
 const BACKGROUNDS: readonly OutputBackground[] = [
@@ -184,6 +193,7 @@ const BACKGROUNDS: readonly OutputBackground[] = [
   "transparent",
   "chroma-green",
   "chroma-magenta",
+  "chroma-blue",
 ];
 
 function pick<T extends string>(
@@ -293,6 +303,12 @@ export function aspectRatio(config: OutputConfig): number | null {
       return null;
     case "16:9":
       return 16 / 9;
+    case "9:16":
+      return 9 / 16;
+    case "1:1":
+      return 1;
+    case "4:5":
+      return 4 / 5;
     case "4:3":
       return 4 / 3;
     case "21:9":
@@ -411,6 +427,7 @@ export function phraseFontSizePx(input: {
 export function chromaColor(background: OutputBackground): string | null {
   if (background === "chroma-green") return "#00b140";
   if (background === "chroma-magenta") return "#ff00ff";
+  if (background === "chroma-blue") return "#0000ff";
   return null;
 }
 

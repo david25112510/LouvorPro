@@ -9,6 +9,46 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 13 da evolução — transmissão e streaming)
+
+- Saída de transmissão profissional em `/projecao/transmissao`, com
+  modos alternáveis pelo operador num toque, sem afetar telão nem
+  retorno do palco: **só letra (lower-third)** sobre o vídeo,
+  **letra + fundo do tema em tela cheia**, **versículo em destaque**,
+  **aviso/contagem da live** e **tela de espera** com logo da igreja,
+  relógio e contagem para o início.
+- Lower-third configurável: posição (base/topo × esquerda/centro/
+  direita), largura, altura mínima, margens, fundo sólido com cor e
+  opacidade, transparente ou chroma verde/magenta/azul, borda e
+  sombra para legibilidade sobre vídeo, cantos, fonte e tamanho
+  próprios, peso, caixa alta, alinhamento e animação de entrada
+  suave (fade/subindo/descendo). Créditos da música (nome,
+  compositores/artista/CCLI/direitos do cadastro) e referência
+  bíblica com interruptores; o crédito da licença da Bíblia aparece
+  sempre junto ao versículo.
+- Áreas seguras de transmissão: guias de margem para YouTube,
+  YouTube Shorts, Instagram e TikTok (horizontal 16:9 e vertical
+  9:16; proporções 9:16/1:1/4:5 novas no motor de saídas), com
+  aviso quando a faixa invade a zona coberta pela interface da
+  plataforma e prévia no operador simulando a live com fundo de
+  vídeo de exemplo gerado pelo app (sem mídia externa). Guias e fundo
+  de exemplo existem só na prévia.
+- Guia de captura passo a passo no `docs/USER_GUIDE.md` para OBS
+  Studio e vMix (captura de janela/navegador, chroma key, fundo
+  transparente quando aplicável, resolução recomendada, sem cursor/
+  moldura, segunda tela ou mesma máquina). Sem plugin proprietário,
+  sem serviço pago e sem chave de transmissão guardada no LouvorPro.
+- Robustez/isolamento: a transmissão nunca mostra mensagem do
+  palco, histórico, erro técnico nem controles (modelo isolado
+  testado); emergência/tela preta/ocultar limpam a live em qualquer
+  modo; reconexão restaura modo/frase/contagem por timestamp;
+  desempenho leve por padrão (sem pulso/partículas).
+- Modelo evolutivo: `Settings.stream` com schema/clamp/migração
+  tolerante, backup v9 (lê v1–v8; contagem ao vivo fora),
+  sync/nuvem/abas tolerantes, coluna JSON `stream` no PostgreSQL
+  (migration à mão, nuvem desligada) e `ProjectionState` v10
+  retrocompatível (lê v1–v9). Decisão D22.
+
 ### Adicionado (Fase 12 da evolução — controle remoto)
 
 - Celular do voluntário/ministro controla a projeção em `/remoto`

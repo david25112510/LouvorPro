@@ -513,3 +513,49 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   o rate limiting é por processo (como o do login, distribuído é da
   Fase 17) e a homologação em rede/celular reais e o culto simulado
   de 2h seguem para o piloto.
+
+## D22 — Transmissão: modos próprios sobre o mesmo estado, captura de janela e isolamento por construção
+
+- **Data:** 2026-12-13 (Fase 13 da evolução).
+- **Contexto:** a live precisa de letra legível sem poluir o telão:
+  faixa sobre a câmera, tela cheia sem câmera, versículo, aviso e
+  espera — alternáveis pelo operador sem afetar congregação nem
+  banda, capturáveis no OBS/vMix que a igreja já usa, sem custo, sem
+  plugin proprietário e sem guardar chave de transmissão. A mensagem
+  do palco (D20) e o histórico jamais podem vazar para a live, e
+  fundo transparente "de verdade" depende do método de captura —
+  prometer alfa onde a captura entrega preto quebraria a live.
+- **Decisão:** a saída `stream` ganha **modos próprios**
+  (lower-third configurável; letra + fundo do tema; versículo em
+  destaque com queda para letra em tela cheia; aviso/contagem;
+  espera com logo/relógio/contagem) sobre o **mesmo estado ao vivo**,
+  com núcleo puro em `lib/stream.ts` e apresentação leve separada
+  (`StreamStage`, sem pulso/partículas por padrão). Modo,
+  configuração e contagem são **comando imediato** do operador
+  (valem em modo prévia/congelado, como mensagem do palco); créditos
+  da música seguem o conteúdo ao vivo e vêm só do cadastro
+  (compositores/artista/CCLI/direitos — nada inventado); referência
+  bíblica tem interruptor e o **crédito da licença vai sempre**.
+  Emergência/tela preta/ocultar **limpam a live** em qualquer modo.
+  O isolamento é **por construção**: `streamViewModel` extrai só o
+  que a live pode ver — não há campo para mensagem do palco,
+  histórico, remoto ou erro técnico. Áreas seguras por plataforma
+  (YouTube/Shorts/Instagram/TikTok) e fundo de vídeo de exemplo
+  existem **só na prévia do operador**, com aviso quando a faixa
+  invade a zona coberta pela interface da plataforma; proporções
+  9:16/1:1/4:5 e chroma azul entram no motor de saídas. Integração
+  é **captura de janela/navegador** no OBS/vMix (guia passo a passo
+  no USER_GUIDE, resolução recomendada, sem cursor/moldura, segunda
+  tela ou mesma máquina), declarando que transparência real depende
+  do método — o caminho estável recomendado é fundo sólido da faixa
+  + página chroma. Configuração em `Settings.stream` com migração
+  tolerante (`streamAbsent`), backup v9 (contagem ao vivo fora),
+  coluna JSON + migration à mão (nuvem desligada) e
+  `ProjectionState` v10 retrocompatível.
+- **Consequência:** a igreja transmite com apresentação profissional
+  sem pagar nada nem instalar plugin, e o operador alterna a live
+  sem tocar telão/retorno; em troca, a qualidade do recorte depende
+  da captura (chroma bem ajustado ou faixa sólida), a janela da
+  transmissão precisa existir na máquina do OBS/vMix e a homologação
+  com OBS/vMix reais e live de teste segue para o piloto.
+
