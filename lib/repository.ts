@@ -512,6 +512,8 @@ export interface LocalState {
   audioAbsent?: boolean;
   /** Aba antiga sem dados da Bíblia: preservar os atuais (Fase 10). */
   bibleAbsent?: boolean;
+  /** Aba antiga sem retorno do palco: preservar o atual (Fase 11). */
+  stageAbsent?: boolean;
 }
 
 /**
@@ -562,6 +564,7 @@ export function subscribeLocalState(
       themesAbsent: message.themesAbsent,
       audioAbsent: message.audioAbsent,
       bibleAbsent: message.bibleAbsent,
+      stageAbsent: message.stageAbsent,
     });
   });
 }

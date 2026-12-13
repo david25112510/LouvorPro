@@ -9,6 +9,37 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 11 da evolução — monitor de retorno do palco)
+
+- Retorno profissional em `/projecao/palco` para a banda ler de
+  longe no escuro: frase atual grande, próxima frase em destaque,
+  seção atual/próxima, próximo item/música do plano, tom e BPM,
+  referência bíblica atual/próxima, relógio, cronômetro do culto e
+  do item com estimativas do plano, contagem regressiva e tempo
+  musical ao vivo — alto contraste, fonte enorme, sem o tema do
+  telão; proporção/área segura/espelhamento da saída continuam
+  valendo.
+- Mensagens do operador exclusivas do palco: texto livre e mensagens
+  prontas editáveis de um toque (“repete o refrão”, “última vez”,
+  “prepara a ceia”, “sobe o tom”, “encerra suave”…), destaque
+  temporário com expiração configurável (5–300s) e botão de limpar.
+  Isolamento garantido por lógica pura testada: telão, transmissão e
+  celular nunca renderizam o aviso.
+- Quatro layouts salvos da saída palco (letra grande; letra +
+  relógio; só relógio/cronômetro; grade de informações) com toggles
+  de relógio/cronômetro/próximo item/tom-BPM/seção/alerta.
+- Cronômetro do culto iniciar/pausar/zerar pelo operador, tempo do
+  item recomeçando ao trocar o item ao vivo, decorrido × estimado e
+  alerta discreto de estouro só no retorno e no operador.
+- Robustez: reconexão pelo handshake restaura frase, aviso vigente e
+  tempos (tudo por timestamp); emergência mostra instrução calma no
+  retorno; tela preta/logo/ocultar do telão não apagam o retorno.
+- Modelo evolutivo: `Settings.stageMonitor` com schema/clamp/
+  migração tolerante, backup v7 lendo v1–v6, sync/nuvem/abas
+  tolerantes, coluna JSON `stageMonitor` (migration à mão, nuvem
+  desligada) e `ProjectionState` v8 retrocompatível. Decisão D20,
+  guia em `docs/USER_GUIDE.md`.
+
 ### Adicionado (Fase 10 da evolução — Bíblia profissional)
 
 - Busca ampliada: referência com intervalos, capítulos inteiros e em

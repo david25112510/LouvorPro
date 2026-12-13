@@ -284,6 +284,9 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // favoritos/histórico/listas da Bíblia na nuvem. O texto de
     // tradução importada nunca sobe (fica no computador do operador).
     bible: settings.bible,
+    // Fase 11: cliente antigo não envia stageMonitor — undefined
+    // preserva layout/mensagens prontas do retorno na nuvem.
+    stageMonitor: settings.stageMonitor,
   };
   await db.userSettings.upsert({
     where: { userId },

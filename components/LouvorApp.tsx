@@ -30,6 +30,11 @@
  * importação, leitura responsiva, versículo do dia na tela de logo e
  * atual/próximo no retorno — dados em Settings.bible (D19).
  *
+ * Fase 11 (monitor de retorno do palco): a saída palco vira monitor
+ * profissional — layouts, mensagens exclusivas do operador (nunca no
+ * telão/transmissão/celular) e cronômetro do culto/item por timestamp;
+ * configuração em Settings.stageMonitor (D20).
+ *
  * Fase 9 (áudio reativo): fonte (metrônomo/microfone/linha) com
  * detector puro, BPM da música como referência e avanço automático
  * opcional por compassos — desligado por padrão e cancelado por
@@ -94,9 +99,21 @@ import {
   createPlanItem,
   createServicePlan,
   firstAvailablePlanIndex,
+  PLAN_ITEM_TYPE_LABELS,
+  planItemDurationSec,
   planItemTitle,
   songPlanItem,
+  totalDurationSec,
 } from "@/lib/service-plan";
+import {
+  createStageMessage,
+  IDLE_SERVICE_TIMER,
+  pauseServiceTimer,
+  resetServiceTimer,
+  startServiceTimer,
+  syncTimerItem,
+  type StageImmediate,
+} from "@/lib/stage-monitor";
 import {
   allThemes,
   builtinThemeIndex,
@@ -111,8 +128,10 @@ import type {
   PlanProjection,
   ProjectionState,
   ServicePlan,
+  ServiceTimerState,
   ShortcutAction,
   Song,
+  StageMessage,
 } from "@/lib/types";
 import {
   beatsPerBarFromTimeSignature,
@@ -162,6 +181,14 @@ export function LouvorApp() {
     return () => window.removeEventListener("storage", onStorage);
   }, [reloadThemeMedia]);
   const [popupError, setPopupError] = useState<string | null>(null);
+  // Fase 11: aviso exclusivo do palco e cronômetro do culto. São do
+  // momento (não preferência): viajam no estado v8 por timestamp e a
+  // mensagem só é renderizada na saída palco.
+  const [stageMessage, setStageMessage] = useState<StageMessage | null>(
+    null,
+  );
+  const [serviceTimer, setServiceTimer] =
+    useState<ServiceTimerState>(IDLE_SERVICE_TIMER);
 
   const resetCurrent = useCallback(() => {
     setCurrentSongId(null);
@@ -394,8 +421,16 @@ export function LouvorApp() {
           },
         }
       : selection.theme;
+    // Fase 11: contexto do retorno do palco segue o conteúdo (prévia
+    // × ao vivo decide); layout/mensagem/cronômetro entram depois,
+    // imediatos, na resolução ao vivo.
+    const nextQueueSong = (() => {
+      if (!currentSong || item) return null;
+      const pos = queue.findIndex((song) => song.id === currentSong.id);
+      return queue[pos + 1] ?? null;
+    })();
     return {
-      version: 7,
+      version: 8,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -450,6 +485,38 @@ export function LouvorApp() {
       audio: projectionAudioFromSettings(settings.audio),
       // Fase 10: versículo do dia na tela de espera/logo.
       verseOfDay: bible.verseOfDay ?? undefined,
+      stage: {
+        layout: settings.stageMonitor.layout,
+        showClock: settings.stageMonitor.showClock,
+        showTimer: settings.stageMonitor.showTimer,
+        showNextItem: settings.stageMonitor.showNextItem,
+        showKeyBpm: settings.stageMonitor.showKeyBpm,
+        showSection: settings.stageMonitor.showSection,
+        overtimeAlert: settings.stageMonitor.overtimeAlert,
+        nextSection: currentPhrases[safePhraseIndex + 1]?.section,
+        currentItemTitle: itemTitle || currentSong?.title,
+        nextItemTitle: nextPlanItem
+          ? planItemTitle(nextPlanItem, songs)
+          : nextQueueSong?.title,
+        nextItemKind: nextPlanItem
+          ? PLAN_ITEM_TYPE_LABELS[nextPlanItem.type]
+          : nextQueueSong
+            ? "Música"
+            : undefined,
+        musicalKey: bibleProjection ? undefined : currentSong?.musicalKey,
+        bpm: bibleProjection ? undefined : currentSong?.bpm,
+        bibleReference:
+          bibleProjection?.label ?? item?.bibleReference ?? undefined,
+        bibleNextReference:
+          bible.nextPreview?.label ?? nextPlanItem?.bibleReference,
+        countdownEndsAt: planProjection?.countdownEndsAt,
+        estimatedItemSec: item
+          ? planItemDurationSec(item, songs) || undefined
+          : currentSong?.durationSec,
+        estimatedTotalSec: planService
+          ? totalDurationSec(planService, songs) || undefined
+          : undefined,
+      },
     };
   }, [
     bible.nextPreview,
@@ -461,10 +528,13 @@ export function LouvorApp() {
     churchLogo,
     countdown,
     currentPhrase,
+    currentPhrases,
     currentPlanItem,
     currentSong,
     nextPhraseText,
+    nextPlanItem,
     planService,
+    queue,
     safePhraseIndex,
     settings,
     songs,
@@ -480,6 +550,16 @@ export function LouvorApp() {
   const projectionAudio = useMemo(
     () => projectionAudioFromSettings(settings.audio),
     [settings.audio],
+  );
+  // Fase 11: parte imediata do retorno (configuração salva, aviso e
+  // cronômetro) — vale na hora, mesmo em modo prévia/congelado.
+  const stageImmediate: StageImmediate = useMemo(
+    () => ({
+      settings: settings.stageMonitor,
+      message: stageMessage ?? undefined,
+      timer: serviceTimer,
+    }),
+    [settings.stageMonitor, stageMessage, serviceTimer],
   );
 
   const {
@@ -499,7 +579,57 @@ export function LouvorApp() {
     churchLogo,
     outputs: settings.outputs,
     audio: projectionAudio,
+    stage: stageImmediate,
   });
+
+  // Fase 11: aviso do palco expira sozinho também no operador (a
+  // janela do palco esconde pelo timestamp mesmo sem este aviso).
+  useEffect(() => {
+    if (!stageMessage) return;
+    const remaining = Math.max(0, stageMessage.expiresAt - Date.now());
+    const timer = window.setTimeout(() => setStageMessage(null), remaining);
+    return () => window.clearTimeout(timer);
+  }, [stageMessage]);
+
+  // Fase 11: cronômetro do item acompanha o item AO VIVO (não a
+  // prévia): trocou o item no telão, o tempo do item recomeça.
+  // Ajuste durante a renderização (mesmo padrão do useLiveProjection).
+  const livePlanItemId = live.planItemId;
+  const [timerItemId, setTimerItemId] = useState<string | undefined>(
+    undefined,
+  );
+  if (timerItemId !== livePlanItemId) {
+    setTimerItemId(livePlanItemId);
+    setServiceTimer((current) =>
+      syncTimerItem(current, livePlanItemId, Date.now()),
+    );
+  }
+
+  const sendStageMessage = useCallback(
+    (text: string) => {
+      const message = createStageMessage(
+        text,
+        Date.now(),
+        settings.stageMonitor.messageDurationSec,
+      );
+      if (message) setStageMessage(message);
+    },
+    [settings.stageMonitor.messageDurationSec],
+  );
+  const clearStageMessage = useCallback(() => setStageMessage(null), []);
+  const handleTimerCommand = useCallback(
+    (command: "start" | "pause" | "reset") => {
+      setServiceTimer((current) => {
+        const now = Date.now();
+        if (command === "start") {
+          return startServiceTimer(current, now, livePlanItemId);
+        }
+        if (command === "pause") return pauseServiceTimer(current, now);
+        return resetServiceTimer(livePlanItemId);
+      });
+    },
+    [livePlanItemId],
+  );
 
   const {
     publishCurrent,
@@ -1086,10 +1216,17 @@ export function LouvorApp() {
     setSongs(data.songs);
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
-    // Backup antigo sem dados da Bíblia não apaga favoritos/listas.
+    // Backup antigo sem dados da Bíblia/retorno do palco não apaga
+    // favoritos/listas nem layout/mensagens prontas atuais.
     setSettings(
-      data.bibleAbsent
-        ? { ...data.settings, bible: settings.bible }
+      data.bibleAbsent || data.stageAbsent
+        ? {
+            ...data.settings,
+            ...(data.bibleAbsent ? { bible: settings.bible } : {}),
+            ...(data.stageAbsent
+              ? { stageMonitor: settings.stageMonitor }
+              : {}),
+          }
         : data.settings,
     );
     resetCurrent();
@@ -1325,6 +1462,11 @@ export function LouvorApp() {
             onLogoChange={handleLogoChange}
             onClearHistory={clearHistory}
             outputConnections={outputConnections}
+            stageMessage={stageMessage}
+            onSendStageMessage={sendStageMessage}
+            onClearStageMessage={clearStageMessage}
+            serviceTimer={serviceTimer}
+            onTimerCommand={handleTimerCommand}
             onOpenOutput={openOutput}
             onForgetGeometry={forgetOutputGeometry}
             themeMedia={themeMedia}

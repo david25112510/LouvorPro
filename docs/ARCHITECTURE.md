@@ -1,8 +1,9 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–8
-da evolução mergeadas; Fase 9 da evolução — áudio reativo e
-sincronização musical — implementada em 2026-12-13, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–10
+da evolução mergeadas, a Fase 10 no PR #14; Fase 11 da evolução —
+monitor de retorno do palco — implementada em 2026-12-13, aguardando
+publicação/merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -212,7 +213,36 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Bíblia profissional (Fase 10, aguardando merge)
+## Monitor de retorno do palco (Fase 11, implementada, aguardando publicação/merge)
+
+Núcleo puro em `lib/stage-monitor.ts`: layouts do retorno
+(letra/letra+relógio/relógio/grade), configuração e mensagens prontas
+com clamp/migração, mensagem exclusiva do palco com expiração por
+timestamp e **isolamento por papel** (`stageMessageForRole` — a única
+porta de leitura da apresentação; telão/transmissão/celular recebem
+sempre `null`, travado por teste), cronômetro do culto/item por
+timestamp (acumulado + trecho atual, item zera ao trocar o item ao
+vivo, estouro só com estimativa do plano) e saneamento do bloco
+`stage` do estado. Apresentação em
+`components/projection/StageMonitor.tsx` (alto contraste, fonte pela
+caixa da saída — proporção/área segura/espelhamento da Fase 7 valem;
+emergência vira instrução calma; tela preta/logo/ocultar do telão não
+apagam o retorno) e `components/operator/StageMonitorPanel.tsx`
+(avisos prontos/livres, layout salvo, edição das mensagens,
+cronômetro, prévia compacta da saída palco). O `Stage` desvia a saída
+palco para o monitor; as demais saídas seguem no tema do telão.
+Configuração em `Settings.stageMonitor` com migração tolerante (aba/
+cliente/backup antigos preservam via sinal `stageAbsent`), backup v7
+(lê v1–v6), coluna JSON `stageMonitor` no PostgreSQL (migration
+`20261213070000_fase11_retorno_palco` escrita à mão — nuvem desligada)
+e `ProjectionState` v8 retrocompatível (lê v1–v7): layout/mensagem/
+cronômetro são imediatos na resolução ao vivo (valem em modo prévia e
+congelado, como saídas/áudio), o contexto do plano (próxima seção,
+próximo item, tom/BPM, referências, estimativas, contagem) segue o
+conteúdo ao vivo. Mensagem e cronômetro são do momento: nunca sobem
+para backup/nuvem. Decisão D20.
+
+## Bíblia profissional (Fase 10, mergeada no PR #14)
 
 Núcleo puro em `lib/bible.ts` (parser ampliado: capítulos inteiros e
 intervalos, trecho entre capítulos, listas com `;`/vírgula; busca por

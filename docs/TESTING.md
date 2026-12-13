@@ -49,7 +49,13 @@ modo/saída, migração de áudio, backup v5 e projeção v6 — Fase 9;
 `tests/bible-pro.test.ts` (parser ampliado, busca por palavra-chave,
 favoritos/histórico/listas, importação de tradução, migração de
 dados bíblicos, backup v6 e projeção v7 — Fase 10; textos de exemplo
-são fictícios de teste).
+são fictícios de teste) e `tests/stage-monitor.test.ts` (cronômetro
+do culto/item por timestamp — iniciar/pausar/zerar/trocar item/
+estouro —, expiração e saneamento de mensagens, layouts/config
+clamp e migração, **isolamento da mensagem do palco** das saídas
+telão/transmissão/celular, backup v7 e projeção v8 retrocompatível —
+Fase 11; 217 testes no total. Leitura de longe em monitor real não é
+testável aqui e homologa no piloto).
 
 O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
 teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda

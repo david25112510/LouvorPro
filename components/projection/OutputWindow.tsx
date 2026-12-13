@@ -28,7 +28,7 @@ import type { OutputRole, ProjectionState, TempoInfo } from "@/lib/types";
  * se algo falhar) — nunca uma tela de erro.
  */
 const WAITING_STATE: ProjectionState = {
-  version: 6,
+  version: 8,
   phrase: "",
   nextPhrase: "",
   songTitle: "",
@@ -56,6 +56,9 @@ const WAITING_STATE: ProjectionState = {
  *   avisa ao fechar (`bye`) para o operador oferecer reabrir;
  * - lembra posição/tamanho neste computador (a próxima abertura volta
  *   para o mesmo monitor/lugar);
+ * - Fase 11: a saída palco é o monitor de retorno da banda
+ *   (StageMonitor) — reconecta pelo mesmo handshake e restaura frase,
+ *   mensagem vigente e cronômetro por timestamp;
  * - clique entra/sai de tela cheia (Fullscreen API; o navegador pode
  *   exigir o gesto nesta janela — transmissão não captura clique,
  *   para não atrapalhar a captura da live).

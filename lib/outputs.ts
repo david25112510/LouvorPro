@@ -42,7 +42,7 @@ export const OUTPUT_LABELS: Record<OutputRole, string> = {
 export const OUTPUT_DESCRIPTIONS: Record<OutputRole, string> = {
   main: "A tela que a congregação vê, com o visual aprovado do LouvorPro.",
   stage:
-    "Para a banda: frase atual grande e próxima frase em destaque. Base do monitor de retorno (Fase 11).",
+    "Monitor da banda (Fase 11): frase atual e próxima em destaque, seção, tom/BPM, relógio, cronômetro e mensagens exclusivas do operador.",
   stream:
     "Lower-third para a live, com fundo transparente ou chroma quando configurado. Base da transmissão (Fase 13).",
   mobile: "Visualização enxuta e legível numa janela do tamanho do celular.",

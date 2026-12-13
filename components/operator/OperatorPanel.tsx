@@ -42,12 +42,15 @@ import type {
   PlanItem,
   ProjectionState,
   ServicePlan,
+  ServiceTimerState,
   Settings,
   Song,
+  StageMessage,
   TransitionType,
 } from "@/lib/types";
 import { OperatorSettings } from "./OperatorSettings";
 import { OutputsPanel } from "./OutputsPanel";
+import { StageMonitorPanel } from "./StageMonitorPanel";
 
 export interface OperatorPanelProps {
   previewState: ProjectionState;
@@ -104,6 +107,12 @@ export interface OperatorPanelProps {
   onClearHistory: () => void;
   /** Fase 7: status por saída e abertura/reabertura de cada janela. */
   outputConnections: Record<OutputRole, OutputConnection>;
+  /** Fase 11: aviso exclusivo do palco e cronômetro do culto. */
+  stageMessage: StageMessage | null;
+  onSendStageMessage: (text: string) => void;
+  onClearStageMessage: () => void;
+  serviceTimer: ServiceTimerState;
+  onTimerCommand: (command: "start" | "pause" | "reset") => void;
   onOpenOutput: (role: OutputRole, screen?: ScreenInfo) => void;
   onForgetGeometry: (role: OutputRole) => void;
   /** Fase 8: mídia local dos temas e recarga após guardar/remover. */
@@ -765,6 +774,19 @@ export function OperatorPanel(props: OperatorPanelProps) {
           </div>
         </Card>
       </div>
+
+      <StageMonitorPanel
+        settings={settings}
+        setSettings={setSettings}
+        liveState={liveState}
+        stageMessage={props.stageMessage}
+        onSendStageMessage={props.onSendStageMessage}
+        onClearStageMessage={props.onClearStageMessage}
+        serviceTimer={props.serviceTimer}
+        onTimerCommand={props.onTimerCommand}
+        stageConnection={props.outputConnections.stage}
+        onOpenStage={() => props.onOpenOutput("stage")}
+      />
 
       <OutputsPanel
         settings={settings}

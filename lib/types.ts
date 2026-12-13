@@ -225,8 +225,9 @@ export type ShortcutMap = Record<ShortcutAction, string>;
  * Saídas de projeção (Fase 7 da evolução): cada papel é uma janela/rota
  * própria recebendo o mesmo estado ao vivo, com apresentação adequada.
  * - "main": telão principal da congregação (visual aprovado);
- * - "stage": retorno do palco (base da Fase 11 — aqui só a saída, com a
- *   próxima frase em destaque básico);
+ * - "stage": retorno do palco (monitor profissional da Fase 11 —
+ *   frase/próxima, seção, tom/BPM, relógio, cronômetro e mensagens
+ *   exclusivas do operador);
  * - "stream": transmissão (base da Fase 13 — lower-third com fundo
  *   transparente/chroma quando configurado);
  * - "mobile": visualização enxuta e legível no celular.
@@ -506,6 +507,118 @@ export interface BibleSettings {
   importedTranslations: BibleTranslationMeta[];
 }
 
+/**
+ * Monitor de retorno do palco profissional (Fase 11 da evolução,
+ * decisão D20).
+ *
+ * A configuração (layout, mensagens prontas, duração do aviso e o que
+ * mostrar) mora em `Settings.stageMonitor` — viaja em backup/nuvem/
+ * abas com migração tolerante (lib/stage-monitor.ts). A mensagem ao
+ * palco e o cronômetro do culto NÃO são preferência: viajam no estado
+ * da projeção (v8, `ProjectionState.stage`) com base em timestamp,
+ * para todas as janelas contarem igual sem depender de mensagens a
+ * cada segundo. A mensagem é renderizada SOMENTE na saída palco —
+ * nunca no telão, na transmissão ou no celular (isolamento testado).
+ */
+
+/** Layouts do retorno do palco, salvos por saída (só a saída palco). */
+export type StageLayout = "letra" | "letra-relogio" | "relogio" | "grade";
+
+export interface StageMonitorSettings {
+  /** Layout escolhido para a janela /projecao/palco. */
+  layout: StageLayout;
+  /** Quanto tempo o aviso do operador fica em destaque (5–300 s). */
+  messageDurationSec: number;
+  /** Mensagens prontas editáveis do operador (botões de um toque). */
+  quickMessages: string[];
+  /** Mostrar relógio nos layouts que têm relógio. */
+  showClock: boolean;
+  /** Mostrar cronômetro do culto/item. */
+  showTimer: boolean;
+  /** Mostrar próximo item/música do plano. */
+  showNextItem: boolean;
+  /** Mostrar tom e BPM da música atual. */
+  showKeyBpm: boolean;
+  /** Mostrar seção atual/próxima (verso/refrão/ponte). */
+  showSection: boolean;
+  /** Alerta visual discreto ao estourar o tempo estimado. */
+  overtimeAlert: boolean;
+}
+
+/** Aviso exclusivo do palco enviado pelo operador (expira sozinho). */
+export interface StageMessage {
+  id: string;
+  text: string;
+  /** Epoch ms do envio. */
+  sentAt: number;
+  /** Epoch ms em que sai do destaque (a janela esconde sozinha). */
+  expiresAt: number;
+}
+
+/**
+ * Cronômetro do culto com base em timestamp: o tempo decorrido é
+ * `accumulatedMs + (agora - runningSince)` quando rodando, então
+ * operador e retorno mostram o mesmo número mesmo abrindo depois.
+ * O cronômetro do item zera quando o item ao vivo muda (o operador
+ * sincroniza); pausar congela os dois.
+ */
+export interface ServiceTimerState {
+  status: "idle" | "running" | "paused";
+  /** Tempo do culto já acumulado fora do trecho atual, em ms. */
+  accumulatedMs: number;
+  /** Epoch ms em que o trecho atual começou; ausente pausado/parado. */
+  runningSince?: number;
+  /** Item do plano ao vivo a que o cronômetro do item se refere. */
+  itemId?: string;
+  /** Tempo do item já acumulado fora do trecho atual, em ms. */
+  itemAccumulatedMs: number;
+  /** Epoch ms do trecho atual do item; ausente pausado/parado. */
+  itemRunningSince?: number;
+}
+
+/**
+ * O que viaja no estado da projeção para o retorno do palco (v8).
+ * Layout/toggles/mensagem/cronômetro são imediatos (preferência e
+ * comando do operador, valem mesmo em modo prévia/congelado); o
+ * contexto (próxima seção, próximo item, tom/BPM, estimativas) segue
+ * o conteúdo ao vivo, como a frase.
+ */
+export interface StageProjection {
+  layout: StageLayout;
+  showClock: boolean;
+  showTimer: boolean;
+  showNextItem: boolean;
+  showKeyBpm: boolean;
+  showSection: boolean;
+  overtimeAlert: boolean;
+  /** Aviso exclusivo do palco; ausente = nenhum. Só a saída palco lê. */
+  message?: StageMessage;
+  /** Cronômetro do culto/item (timestamp); ausente = parado/zerado. */
+  timer?: ServiceTimerState;
+  /** Seção da próxima frase (ex.: "Refrão"), quando conhecida. */
+  nextSection?: string;
+  /** Título do item/música atual do plano. */
+  currentItemTitle?: string;
+  /** Título do próximo item/música do plano. */
+  nextItemTitle?: string;
+  /** Tipo do próximo item, legível (ex.: "Música", "Santa ceia" não — tipo). */
+  nextItemKind?: string;
+  /** Tom da música atual, quando cadastrado. */
+  musicalKey?: string;
+  /** BPM cadastrado da música atual, quando informado. */
+  bpm?: number;
+  /** Referência bíblica atual (quando não é o conteúdo projetado). */
+  bibleReference?: string;
+  /** Próxima referência bíblica (próxima tela ou próximo item). */
+  bibleNextReference?: string;
+  /** Contagem regressiva ativa: instante final (epoch ms). */
+  countdownEndsAt?: number;
+  /** Duração estimada do item atual, em segundos (0/ausente = sem estimativa). */
+  estimatedItemSec?: number;
+  /** Duração estimada total do plano, em segundos. */
+  estimatedTotalSec?: number;
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -537,6 +650,8 @@ export interface Settings {
   audio: AudioSettings;
   /** Bíblia (Fase 10); ausente em dado antigo ganha padrões/migração. */
   bible: BibleSettings;
+  /** Retorno do palco (Fase 11); ausente em dado antigo ganha padrões. */
+  stageMonitor: StageMonitorSettings;
 }
 
 /**
@@ -707,7 +822,11 @@ export interface VerseOfDayProjection {
  * de cada mensagem de pulso, não no estado. Versão 7 (Fase 10):
  * Bíblia profissional — tradução, leitura responsiva, atual/próximo
  * no retorno (`bible.nextText`) e versículo do dia na tela de logo
- * (`verseOfDay`).
+ * (`verseOfDay`). Versão 8 (Fase 11): monitor de retorno do palco
+ * (`stage` — layout, mensagem exclusiva do palco com expiração,
+ * cronômetro do culto/item por timestamp e contexto do plano);
+ * projeção antiga ignora o campo e a mensagem nunca é renderizada
+ * fora da saída palco.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -715,7 +834,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -763,6 +882,12 @@ export interface ProjectionState {
   audio?: ProjectionAudio;
   /** Fase 10: versículo do dia (mostrado na tela de espera/logo). */
   verseOfDay?: VerseOfDayProjection;
+  /**
+   * Fase 11: retorno do palco (layout, mensagem exclusiva, cronômetro
+   * por timestamp, contexto). Só a saída palco renderiza a mensagem;
+   * telão/transmissão/celular ignoram o campo inteiro.
+   */
+  stage?: StageProjection;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;

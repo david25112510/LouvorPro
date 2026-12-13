@@ -19,6 +19,8 @@ export interface SyncSnapshot {
   activeServiceId: string | null;
   /** Fase 10: snapshot antigo sem dados da Bíblia (preservar locais). */
   bibleAbsent?: boolean;
+  /** Fase 11: snapshot antigo sem retorno do palco (preservar o local). */
+  stageAbsent?: boolean;
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

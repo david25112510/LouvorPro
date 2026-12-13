@@ -416,3 +416,43 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   direito de usar (e reimportar em outro computador), e referências
   cruzadas esperam fonte livre. Se uma tradução livre verificável
   aparecer, ela entra como embutida sem mudar a arquitetura.
+
+## D20 — Retorno do palco: mensagem isolada por papel e tempo por timestamp
+
+- **Contexto:** a Fase 11 pede um monitor de retorno profissional
+  para a banda ler de longe no escuro: frase atual/próxima, seção,
+  próximo item, tom/BPM, referências, relógio, cronômetro do
+  culto/item com estimativas, contagem e avisos do operador que
+  **nunca** podem vazar para telão/transmissão/celular. As saídas da
+  Fase 7 já compartilham o mesmo estado ao vivo, então o aviso viaja
+  no estado — o risco é uma apresentação futura renderizá-lo na tela
+  errada. E relógio/cronômetro/contagem precisam ser iguais em todas
+  as janelas, inclusive uma que abra ou recarregue no meio do culto.
+- **Decisão:** a mensagem do palco mora em `ProjectionState.stage`
+  (v8, retrocompatível lendo v1–v7) com expiração em timestamp
+  absoluto e teto de 5 minutos no saneamento; a apresentação só pode
+  lê-la pela porta única `stageMessageForRole(state, role, now)`, que
+  devolve `null` para qualquer papel que não seja palco — o
+  isolamento é regra de lógica pura com teste, não convenção de tela.
+  Layout/mensagem/cronômetro são imediatos na resolução ao vivo
+  (valem em modo prévia e congelado, como saídas/áudio); o contexto
+  do plano segue o conteúdo ao vivo. Todo tempo é derivado de
+  timestamp (cronômetro = acumulado + trecho atual; contagem =
+  instante final), nunca de mensagens por segundo — reconectar pelo
+  handshake da Fase 7 restaura frase, aviso vigente e tempos exatos.
+  A configuração (layout salvo da saída palco, mensagens prontas
+  editáveis, duração do aviso, o que mostrar) mora em
+  `Settings.stageMonitor` com clamp/migração tolerantes e preservação
+  via sinal `stageAbsent` (aba/cliente/backup antigos não apagam),
+  backup v7 (lê v1–v6) e coluna JSON `stageMonitor` no PostgreSQL
+  (migration à mão, nuvem desligada). Mensagem ao vivo e cronômetro
+  são do momento: não entram em backup nem sobem para a nuvem. O
+  retorno tem apresentação própria de alto contraste (sem o tema do
+  telão): tela preta/logo/ocultar não o apagam, e emergência vira
+  instrução calma para a banda, nunca erro técnico.
+- **Consequência:** o operador conduz a banda sem a congregação ver
+  nada, e o retorno se recupera sozinho; em troca, o aviso existe no
+  estado compartilhado (protegido pela porta de leitura e pelo teste
+  de isolamento — quem criar uma saída nova deve passar por ela) e a
+  legibilidade real de longe continua dependendo de monitor/
+  posicionamento da igreja, a homologar no piloto.

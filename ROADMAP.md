@@ -324,7 +324,7 @@ SaaS (22).
   valida (sem teste de áudio real nesta fase); CI segue aguardando
   permissão de workflows.
 
-### Fase 10 — Módulo Bíblia · implementada, aguardando merge
+### Fase 10 — Módulo Bíblia · mergeada (PR #14)
 
 - **Objetivo:** Bíblia completa e rápida para o pregador pedir qualquer texto.
 - **Escopo:** navegação por livro/capítulo além da referência digitada,
@@ -333,7 +333,8 @@ SaaS (22).
 - **Critérios de aceite:** qualquer referência dos 66 livros projeta em
   segundos, offline; crédito da licença sempre visível; nenhuma tradução
   protegida embutida ou baixada.
-- **Estado:** implementada em 2026-12-13, aguardando merge. Parser
+- **Estado:** implementada em 2026-12-13 e mergeada na `main`
+  (PR #14). Parser
   ampliado (intervalos, capítulos inteiros/em intervalo, trecho entre
   capítulos, listas), busca por palavra-chave tolerante a acentos com
   destaque/contexto/progresso/cancelamento e teclado nos resultados,
@@ -354,7 +355,7 @@ SaaS (22).
   importado fica no computador do operador; homologação visual no
   culto segue para o piloto; CI aguarda permissão de workflows.
 
-### Fase 11 — Monitor de retorno (palco) · planejada
+### Fase 11 — Monitor de retorno (palco) · implementada, aguardando publicação/merge
 
 - **Objetivo:** a banda vê frase atual, próxima e informações do culto.
 - **Escopo:** saída de palco independente (janela/tela própria), relógio,
@@ -362,6 +363,24 @@ SaaS (22).
 - **Critérios de aceite:** palco e congregação independentes (fechar um não
   afeta o outro); homologação com monitor real; culto simulado de 2h com as
   duas saídas ativas.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Retorno profissional em `/projecao/palco` (frase
+  atual/próxima, seção atual/próxima, próximo item, tom/BPM,
+  referência bíblica atual/próxima, relógio, cronômetro do culto/item
+  com estimativas, contagem, tempo musical), mensagens do operador
+  exclusivas do palco (texto livre + prontas editáveis, expiração
+  configurável, limpar; isolamento testado contra
+  telão/transmissão/celular), quatro layouts salvos da saída palco,
+  cronômetro iniciar/pausar/zerar com alerta de estouro só no
+  retorno/operador, emergência calma e reconexão por handshake com
+  tempos por timestamp. `Settings.stageMonitor` com migração/clamp,
+  backup v7 (lê v1–v6), sync/nuvem/abas tolerantes, coluna JSON no
+  PostgreSQL (migration escrita à mão, nuvem desligada),
+  `ProjectionState` v8 retrocompatível. Decisão D20, guia em
+  `docs/USER_GUIDE.md`. 217 testes/lint/typecheck/build verdes.
+  Limites declarados: homologação com monitor real e culto simulado
+  de 2h seguem para o piloto; CI aguarda permissão de workflows;
+  nuvem desligada.
 
 ### Fase 12 — Controle remoto · planejada
 

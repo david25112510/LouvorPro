@@ -151,6 +151,10 @@ model UserSettings {
   // seleção e cadastro de traduções) em JSON, saneados na leitura.
   // O texto de tradução importada fica só no navegador do operador.
   bible          Json   @default(dbgenerated("'{}'::jsonb"))
+  // Fase 11 da evolução (monitor de retorno do palco): layout,
+  // mensagens prontas e duração do aviso em JSON, saneados na leitura.
+  // Mensagem ao vivo e cronômetro são do culto e não sobem.
+  stageMonitor   Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

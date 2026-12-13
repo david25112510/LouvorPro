@@ -1,5 +1,9 @@
 import { normalizeOutputSettings } from "./outputs";
 import { normalizeProjectionAudio } from "./beat-detector";
+import {
+  mergeStageProjection,
+  type StageImmediate,
+} from "./stage-monitor";
 import type {
   DisplayMode,
   OperatorMode,
@@ -380,6 +384,13 @@ export interface ResolveLiveInput {
    * nos dois modos e mesmo congelado — não é conteúdo.
    */
   audio?: ProjectionAudio;
+  /**
+   * Retorno do palco (Fase 11): layout/mensagem/cronômetro são comando
+   * e preferência do operador — valem na hora nos dois modos e mesmo
+   * congelado. O contexto do plano (próximo item, tom/BPM, estimativas)
+   * continua vindo do conteúdo ao vivo.
+   */
+  stage?: StageImmediate;
 }
 
 /**
@@ -412,9 +423,12 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // na prévia só vai ao telão no direto/Enviar, como o conteúdo.
     // Fase 9: reação ao áudio é preferência de exibição (v6).
     // Fase 10: Bíblia profissional/versículo do dia no conteúdo (v7).
-    version: 7,
+    // Fase 11: retorno do palco (v8) — mensagem/cronômetro imediatos,
+    // contexto do conteúdo ao vivo.
+    version: 8,
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     audio: normalizeProjectionAudio(input.audio ?? content.audio),
+    stage: mergeStageProjection(content.stage, input.stage),
     emergency: commands.emergency,
     displayMode,
     frozen: commands.frozen,
