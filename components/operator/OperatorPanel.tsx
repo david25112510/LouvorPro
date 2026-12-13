@@ -96,6 +96,8 @@ export interface OperatorPanelProps {
   onRestartCountdown: () => void;
   onProjectBible: () => void;
   onBackToSong: () => void;
+  /** Fase 10: adiciona referência bíblica ao plano do culto ativo. */
+  onAddBibleToPlan: (referenceLabel: string) => void;
   onOpenLibrary: () => void;
   onOpenSetlist: () => void;
   onLogoChange: (dataUrl: string | null) => boolean;
@@ -145,6 +147,9 @@ export function OperatorPanel(props: OperatorPanelProps) {
   } = props;
   const [libraryQuery, setLibraryQuery] = useState("");
   const previewMode = settings.operatorMode === "preview";
+  // inputRef vai separado: o objeto do painel não carrega ref.
+  const { inputRef: _bibleInputRef, ...biblePanelState } = bible;
+  void _bibleInputRef;
   const bibleLive = Boolean(
     liveState.bible &&
       !liveState.emergency &&
@@ -294,17 +299,11 @@ export function OperatorPanel(props: OperatorPanelProps) {
               Gerenciar biblioteca
             </Button>
             <BiblePanel
+              bible={biblePanelState}
               inputRef={bible.inputRef}
-              passage={bible.passage}
-              page={bible.page}
-              pageCount={bible.pages.length}
-              projecting={bible.projecting}
-              history={bible.history}
-              onSearch={bible.search}
               onProject={props.onProjectBible}
               onBackToSong={props.onBackToSong}
-              onShiftVerse={bible.shiftVerse}
-              onPage={bible.setPage}
+              onAddToPlan={props.onAddBibleToPlan}
               operatorMode={settings.operatorMode}
               bibleLive={bibleLive}
             />

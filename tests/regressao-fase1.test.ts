@@ -206,7 +206,7 @@ test("backup: exportar e importar preserva dados e poda o setlist", () => {
   };
   const file = createBackup(data, "2026-12-12T22:00:00.000Z");
   assert.equal(file.app, "louvorpro");
-  assert.equal(file.version, 5); // Fase 9: backup v5 (v1–v4 importáveis)
+  assert.equal(file.version, 6); // Fase 10: backup v6 (v1–v5 importáveis)
   assert.deepEqual(file.setlist, ["b", "a"]);
 
   const parsed = parseBackup(serializeBackup(data, "2026-12-12T22:00:00.000Z"));

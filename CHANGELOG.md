@@ -9,6 +9,37 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 10 da evolução — Bíblia profissional)
+
+- Busca ampliada: referência com intervalos, capítulos inteiros e em
+  intervalo (`sl 23-24`), trecho atravessando capítulos
+  (`gn 1:31-2:3`) e listas (`Jo 3:16,18-20; Rm 8:28`); busca por
+  palavra-chave tolerante a acentos (frase entre aspas, destaque,
+  contexto opcional, progresso/cancelamento, navegação por teclado
+  nos resultados) e atalho B/Ctrl+K como busca rápida.
+- Leitura/projeção: capítulo navegável no operador, projetar em
+  blocos, versículo a versículo ou leitura responsiva
+  dirigente/congregação, atual/próximo no retorno do palco/celular,
+  referência sempre no telão e fonte adaptativa para textos longos.
+- Organização pessoal: favoritos, histórico de projetadas/lidas,
+  marcadores, anotações por passagem, listas e planos de leitura com
+  progresso — em `Settings.bible` (backup v6 lendo v1–v5, nuvem e
+  abas tolerantes, migração do histórico antigo sem perda).
+- Integração: adicionar passagem ao plano do culto direto da busca/
+  favoritos/listas; versículo do dia configurável (fixo ou giro por
+  lista) na tela de espera/logo. Referências cruzadas aguardam fonte
+  livre estruturada (pendência declarada, sem dado inventado).
+- Traduções: arquitetura multi-tradução com seleção e comparação lado
+  a lado na prévia (telão mostra a escolhida, com crédito). Embutida
+  só a Bíblia Livre (CC BY 3.0 BR, crédito sempre visível); outra
+  tradução só por importação do usuário em formato documentado, com
+  aviso de direitos — o texto importado fica neste navegador.
+- Offline/desempenho: livros sob demanda + cache PWA (primeira busca
+  completa baixa os livros; depois offline), busca progressiva sem
+  travar. `ProjectionState` v7 retrocompatível; coluna JSON `bible`
+  no PostgreSQL (migration à mão, nuvem desligada). Decisão D19,
+  guia em `docs/USER_GUIDE.md`.
+
 ### Adicionado (Fase 9 da evolução — áudio reativo e sincronização musical)
 
 - Detector de bumbo refinado em lógica pura (`lib/beat-detector.ts`),

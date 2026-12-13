@@ -461,3 +461,99 @@ painel de áudio e também por tema, no estúdio de temas (multiplicam;
 retorno do palco nasce discreto, transmissão e celular desligados —
 suba no painel se a igreja quiser. Pausar animações, congelar,
 emergência e "menos movimento" do sistema calam a reação.
+
+## Bíblia profissional
+
+O painel **Bíblia na tela** (atalho **B** ou **Ctrl+K**) projeta
+qualquer trecho dos 66 livros, offline depois que os livros foram
+abertos uma vez.
+
+### Buscar por referência ou palavra-chave
+
+- **Referência** como a pessoa fala, com ou sem acento: `joao 3 16`,
+  `João 3:16`, `sl 23` (capítulo inteiro), `sl 23-24` (capítulos),
+  `1co 13 4-7`, `gn 1:31-2:3` (atravessa capítulos), `jd 5` (livro de
+  um capítulo). Lista de referências: `Jo 3:16,18-20; Rm 8:28` projeta
+  os trechos em sequência, uma tela por segmento.
+- **Palavra-chave** tolerante a acentos: todos os termos precisam
+  aparecer no versículo; frase exata entre aspas (`"não temas"`). A
+  palavra casada aparece destacada, com opção de mostrar os
+  versículos vizinhos (contexto). Teclado nos resultados: ↑/↓ navega,
+  Enter abre na prévia, Shift+Enter projeta. Na primeira busca
+  completa, os livros ainda não abertos são baixados (~4 MB no total,
+  com progresso e botão cancelar); depois a busca funciona offline.
+- **Ler capítulo**: escolha livro e capítulo, leia no operador, clique
+  num versículo para abrir na prévia ou projete direto; capítulo
+  anterior/próximo e projetar o capítulo inteiro estão ali.
+
+### Projetar: blocos, versículo a versículo ou leitura responsiva
+
+Na prévia do trecho, escolha o **modo de projeção**: blocos de
+versículos (padrão), um versículo por tela ou **leitura responsiva**
+(alterna dirigente/congregação, com o rótulo de quem lê no telão e
+quem começa configurável). A referência fica sempre no telão, a fonte
+se adapta ao tamanho do texto e o **retorno do palco/celular mostra
+atual e próximo**. Espaço/setas navegam telas e versículos.
+
+### Favoritos, histórico, marcadores, anotações e listas
+
+- **Favoritar** o trecho aberto; favoritos abrem/projetam num clique.
+- **Histórico** separa projetadas e lidas (com filtro e limpar).
+- **Marcar onde parei** guarda marcadores de leitura.
+- **Anotação** por passagem (só sua, nunca vai ao telão).
+- **Listas** (ex.: textos do culto) e **planos de leitura** (itens com
+  dia sugerido e marca de lido, com progresso). Adicione trechos pela
+  prévia (“Adicionar à lista”) e mande qualquer item para o **plano do
+  culto** com “+ Plano”.
+- Tudo isso viaja no backup e, logado, na nuvem. Backup antigo sem
+  esses dados não apaga os atuais ao importar.
+
+### Traduções: Bíblia Livre e importação
+
+A tradução embutida é a **Bíblia Livre (BLIVRE)**, sob licença
+Creative Commons Atribuição 3.0 Brasil — o crédito aparece sempre
+junto ao texto. Nenhuma tradução protegida é embutida ou baixada pelo
+LouvorPro.
+
+Quem tem direito de uso de outra tradução (licença livre ou
+autorização do detentor) pode **importar o arquivo** em “Traduções”,
+selecioná-la para leitura/telão e escolher uma segunda para
+**comparar lado a lado na prévia** (o telão mostra só a selecionada,
+com o crédito dela). O texto importado fica **só neste navegador**:
+backup e nuvem guardam apenas o cadastro (nome/crédito/licença), e em
+outro computador é preciso importar de novo — até lá, o app mostra a
+Bíblia Livre com aviso, sem travar.
+
+Formato do arquivo de importação (JSON):
+
+```json
+{
+  "formato": "louvorpro-biblia",
+  "versao": 1,
+  "nome": "Nome da tradução",
+  "idioma": "pt-BR",
+  "credito": "Crédito exibido junto ao texto",
+  "licenca": "Licença ou autorização de uso",
+  "livros": {
+    "jo": { "capitulos": [["versículo 1", "versículo 2"], ["..."]] },
+    "sl": [["..."]]
+  }
+}
+```
+
+Os códigos são os dos 66 livros (`gn`, `ex`, …, `jo`, `sl`, `ap`);
+cada livro é a lista de capítulos, e cada capítulo a lista de
+versículos em ordem. Tradução parcial (só alguns livros) também vale.
+**Só importe texto que você tem direito de usar** — a responsabilidade
+pelo uso é de quem importa.
+
+### Versículo do dia
+
+Em “Versículo do dia”, ligue para mostrar na **tela de espera/logo**:
+referência fixa ou giro diário por uma lista (um versículo por dia,
+trocando à meia-noite). A prévia mostra o de hoje, com referência,
+tradução e crédito.
+
+Referências cruzadas automáticas ainda não existem: não há fonte
+livre estruturada embutida para isso — use as anotações por passagem
+enquanto essa fonte não é definida.

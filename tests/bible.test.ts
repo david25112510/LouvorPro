@@ -85,7 +85,8 @@ test("erros amigáveis", () => {
   assert.match(fails("joao"), /Faltou o capítulo/);
   assert.match(fails("joao 99 1"), /tem 21 capítulos/);
   assert.match(fails("joao 3 16-10"), /menor que o inicial/);
-  assert.match(fails("sl 23-24"), /atravessando capítulos/);
+  // Fase 10: "sl 23-24" é intervalo de capítulos inteiros (válido).
+  assert.equal(formatReference(ok("sl 23-24")), "Salmos 23-24");
 });
 
 test("paginateVerses quebra trechos longos sem cortar versículo", () => {

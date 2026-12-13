@@ -378,3 +378,41 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   homologação no culto (piloto) é quem valida, e os padrões
   conservadores (dominância de graves, saídas discretas, automático
   desligado) protegem o culto até lá.
+
+## D19 — Bíblia: só tradução livre embutida; dados pessoais em Settings.bible
+
+- **Contexto:** a Fase 10 pede Bíblia profissional (busca por
+  palavra-chave, favoritos/histórico/listas, comparação de traduções,
+  leitura responsiva, versículo do dia) sem violar direitos autorais:
+  traduções modernas em pt-BR são protegidas e não podem ser
+  embutidas nem baixadas (D3 já tinha escolhido a BLIVRE, CC BY 3.0
+  BR). Também não há, neste ambiente, uma segunda tradução livre em
+  pt-BR com fonte acessível e licença verificável, nem fonte livre
+  estruturada de referências cruzadas.
+- **Decisão:** embutida continua só a Bíblia Livre, com crédito sempre
+  visível onde o texto aparece (prévia, capítulo, telão, retorno,
+  versículo do dia). A arquitetura é multi-tradução: seleção,
+  comparação lado a lado só na prévia (telão mostra a escolhida) e
+  **importação pelo usuário** em formato documentado
+  (`louvorpro-biblia`), com aviso de direitos e crédito/licença
+  informados exibidos junto ao texto. O texto importado fica só no
+  navegador do operador (como a mídia local de tema, D17); o cadastro
+  viaja em `Settings.bible`. Referências cruzadas ficam declaradas
+  como pendência até existir fonte livre estruturada — nada é
+  inventado. Os dados pessoais (favoritos, histórico
+  projetadas/lidas, marcadores, anotações, listas/planos, versículo
+  do dia, seleção) moram em `Settings.bible` com saneamento/migração
+  tolerantes (histórico antigo de rótulos migra sem perda;
+  cliente/aba/backup antigos preservam os dados atuais), backup v6
+  (lê v1–v5), coluna JSON `bible` no PostgreSQL e `ProjectionState`
+  v7 retrocompatível (responsiva, atual/próximo no retorno,
+  versículo do dia no logo). A busca por palavra-chave é progressiva
+  por livro (progresso/cancelamento) sobre os JSONs sob demanda —
+  primeira busca completa baixa os livros, depois offline pelo cache
+  do PWA.
+- **Consequência:** o pregador pede qualquer texto e projeta em
+  segundos, offline, sem risco de licença; em troca, uma segunda
+  tradução depende de o usuário importar um arquivo que ele tem
+  direito de usar (e reimportar em outro computador), e referências
+  cruzadas esperam fonte livre. Se uma tradução livre verificável
+  aparecer, ela entra como embutida sem mudar a arquitetura.

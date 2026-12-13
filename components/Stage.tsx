@@ -7,6 +7,7 @@ import {
   resolveReaction,
   tempoLabel,
 } from "@/lib/beat-detector";
+import { bibleFontScale } from "@/lib/bible";
 import { normalizeTransition } from "@/lib/operator";
 import {
   aspectRatio,
@@ -631,6 +632,52 @@ export function Stage({
                 </span>
               </div>
             )}
+            {state.verseOfDay && (
+              <div
+                className={compact ? "mt-3" : "mt-[4cqh]"}
+                aria-label={`Versículo do dia: ${state.verseOfDay.label}`}
+              >
+                <p
+                  className={`mx-auto max-w-4xl leading-snug font-semibold ${
+                    compact ? "text-sm" : ""
+                  }`}
+                  style={{
+                    fontSize: compact
+                      ? undefined
+                      : `calc(clamp(18px, 2.6cqw, 36px) * ${config.fontScale})`,
+                    textShadow: `0 4px 30px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`,
+                  }}
+                >
+                  {state.verseOfDay.text}
+                </p>
+                <p
+                  className={`font-black tracking-wide uppercase ${
+                    compact ? "mt-1 text-xs" : "mt-2"
+                  }`}
+                  style={{
+                    fontSize: compact
+                      ? undefined
+                      : `calc(clamp(13px, 1.8cqw, 24px) * ${config.fontScale})`,
+                    color: theme.highlightColor,
+                  }}
+                >
+                  {state.verseOfDay.label}
+                  <span className="ml-2 font-semibold text-white/50 normal-case">
+                    {state.verseOfDay.version}
+                  </span>
+                </p>
+                <p
+                  className={`text-white/30 ${compact ? "mt-0.5 text-[8px]" : "mt-1"}`}
+                  style={{
+                    fontSize: compact
+                      ? undefined
+                      : `calc(clamp(9px, 1cqw, 13px) * ${config.fontScale})`,
+                  }}
+                >
+                  {state.verseOfDay.credit}
+                </p>
+              </div>
+            )}
           </div>
         ) : displayMode === "hidden" ? (
           <span className="sr-only">Letras ocultas</span>
@@ -654,7 +701,16 @@ export function Stage({
             className={transitionClass}
             style={transitionStyle}
           >
-            <BibleStage bible={state.bible} compact={compact} theme={theme} fontScale={config.fontScale} />
+            <BibleStage
+              bible={state.bible}
+              compact={compact}
+              theme={theme}
+              fontScale={config.fontScale}
+              showNext={
+                (role === "stage" || role === "mobile") &&
+                config.showNextPhrase
+              }
+            />
           </div>
         ) : (
           <div
@@ -1181,26 +1237,53 @@ function BibleStage({
   compact,
   theme,
   fontScale,
+  showNext = false,
 }: {
   bible: NonNullable<ProjectionState["bible"]>;
   compact: boolean;
   theme: ResolvedTheme;
   fontScale: number;
+  /** Retorno do palco/celular: atual e próximo (Fase 10). */
+  showNext?: boolean;
 }) {
   const highlight = theme.highlightColor;
   const page = bible.pages[bible.pageIndex] ?? [];
   const chars = page.reduce((sum, verse) => sum + verse.text.length, 0);
+  // Fase 10: fonte adaptativa — texto curto cresce, longo encolhe
+  // para caber sem cortar; referência e crédito sempre visíveis.
+  const adaptive = bibleFontScale(chars);
   const fontSizeClass = compact ? (chars > 260 ? "text-base" : "text-xl") : "";
   const fontSize = compact
     ? undefined
-    : chars > 320
-      ? `min(calc(clamp(22px, 3.4cqw, 44px) * ${fontScale * theme.fontScale}), calc(${11 * fontScale * theme.fontScale}cqh))`
-      : chars > 180
-        ? `min(calc(clamp(26px, 4.2cqw, 56px) * ${fontScale * theme.fontScale}), calc(${13 * fontScale * theme.fontScale}cqh))`
-        : `min(calc(clamp(30px, 5cqw, 68px) * ${fontScale * theme.fontScale}), calc(${15 * fontScale * theme.fontScale}cqh))`;
+    : `min(calc(clamp(30px, 5cqw, 68px) * ${fontScale * theme.fontScale * adaptive}), calc(${15 * fontScale * theme.fontScale * adaptive}cqh))`;
+  const role = page[0]?.role;
+  const segmentLabel =
+    page[0]?.referenceLabel && page[0].referenceLabel !== bible.label
+      ? page[0].referenceLabel
+      : null;
 
   return (
     <div key={`${bible.label}-${bible.pageIndex}`} className="bible-fade">
+      {(role || segmentLabel) && (
+        <p
+          className={`font-black tracking-[0.3em] uppercase ${
+            compact ? "mb-2 text-[10px]" : "mb-[2.5cqh]"
+          }`}
+          style={{
+            color: highlight,
+            fontSize: compact
+              ? undefined
+              : `calc(clamp(13px, 1.9cqw, 26px) * ${fontScale})`,
+            textShadow: `0 0 24px ${highlight}`,
+          }}
+        >
+          {role
+            ? role === "dirigente"
+              ? "Dirigente"
+              : "Congregação"
+            : segmentLabel}
+        </p>
+      )}
       <p
         className={`${fontSizeClass} leading-snug font-bold`}
         style={{
@@ -1278,6 +1361,40 @@ function BibleStage({
       >
         {bible.credit}
       </p>
+      {showNext && bible.nextText && (
+        <div
+          className={
+            compact
+              ? "mt-3 rounded-xl border border-white/20 bg-black/35 px-3 py-2"
+              : "mt-[4cqh] rounded-2xl border border-white/25 bg-black/35 px-[3cqw] py-[2.5cqh]"
+          }
+        >
+          <p
+            className={`font-bold tracking-[0.34em] uppercase ${
+              compact ? "text-[10px]" : ""
+            }`}
+            style={{
+              color: highlight,
+              fontSize: compact
+                ? undefined
+                : `calc(clamp(11px, 1.4cqw, 18px) * ${fontScale})`,
+            }}
+          >
+            Próxima{bible.nextLabel ? ` · ${bible.nextLabel}` : ""}
+          </p>
+          <p
+            className={`mt-1 font-semibold ${compact ? "text-xs" : ""}`}
+            style={{
+              color: rgbaString(theme.textColor, 0.9),
+              fontSize: compact
+                ? undefined
+                : `calc(clamp(20px, 3cqw, 42px) * ${fontScale})`,
+            }}
+          >
+            {bible.nextText}
+          </p>
+        </div>
+      )}
     </div>
   );
 }

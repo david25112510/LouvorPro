@@ -411,7 +411,8 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // Fase 8: tema resolvido viaja no conteúdo (v5); trocar de tema
     // na prévia só vai ao telão no direto/Enviar, como o conteúdo.
     // Fase 9: reação ao áudio é preferência de exibição (v6).
-    version: 6,
+    // Fase 10: Bíblia profissional/versículo do dia no conteúdo (v7).
+    version: 7,
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     audio: normalizeProjectionAudio(input.audio ?? content.audio),
     emergency: commands.emergency,
