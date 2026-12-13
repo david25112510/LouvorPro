@@ -304,3 +304,38 @@ body::before {
     animation: none;
   }
 }
+
+/* Transições entre conteúdos (Fase 4): tipo/duração vêm do estado;
+   a duração é aplicada inline pelo Stage. "none" não gera classe. */
+.stage-transition-fade {
+  animation: stage-transition-fade 0.5s ease both;
+}
+@keyframes stage-transition-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.stage-transition-slide {
+  animation: stage-phrase-in 0.5s ease both;
+}
+.stage-transition-zoom {
+  animation: stage-transition-zoom 0.5s ease both;
+}
+@keyframes stage-transition-zoom {
+  from { opacity: 0; transform: scale(0.94); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+/* Animações pausadas (Fase 4): fundo parado, letra inteira visível. */
+.stage-paused .stage-mist,
+.stage-paused .stage-beam,
+.stage-paused .stage-halo {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-transition-fade,
+  .stage-transition-slide,
+  .stage-transition-zoom {
+    animation: none;
+  }
+}

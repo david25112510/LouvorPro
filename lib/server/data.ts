@@ -1,6 +1,7 @@
 import type { Settings, Song } from "../types";
 import type { SyncSnapshot } from "../sync";
 import { DEFAULT_SETTINGS } from "../repository";
+import { clampSettings } from "../schemas";
 import { getDb, type Db } from "./db";
 
 /**
@@ -141,17 +142,11 @@ export async function saveSetlist(userId: string, clientIds: string[]): Promise<
 
 export async function getSettings(userId: string): Promise<Settings> {
   const db = await getDb();
-  const row = (await db.userSettings.findUnique({ where: { userId } })) as
-    | (Settings & { userId: string })
-    | null;
+  const row = await db.userSettings.findUnique({ where: { userId } });
   if (!row) return DEFAULT_SETTINGS;
-  return {
-    themeIndex: row.themeIndex,
-    wordMs: row.wordMs,
-    bpm: row.bpm,
-    sensitivity: row.sensitivity,
-    pulseMode: row.pulseMode,
-  };
+  // Clamp campo a campo: linha antiga/sem os campos da Fase 4, ou com
+  // valor fora da faixa, volta ao padrão seguro daquele campo.
+  return clampSettings(row);
 }
 
 async function replaceSettings(db: Db, userId: string, settings: Settings): Promise<void> {

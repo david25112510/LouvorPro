@@ -95,6 +95,20 @@ versão discreta — componentes reutilizáveis em `components/ui/`, tokens em
 - **Guia:** [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) (regras de
   uso da marca, paleta, componentes e UX da operação).
 
+## Painel profissional do operador (Fase 4 da evolução)
+
+Quatro áreas na aba Operador — biblioteca de conteúdos, plano do culto,
+pré-visualização e projeção ao vivo — com indicadores de conexão da
+projeção (ack/heartbeat), áudio com nível, online/offline e sync. Dois
+modos salvos: **direto** (padrão; espaço avança e vai ao vivo, fluxo do
+voluntário) e **prévia** (prepara sem a igreja ver; o telão muda no
+"Enviar ao vivo"). Comandos imediatos nos dois modos: emergência (**E**),
+tela preta (**P**), logo da igreja (**L**, upload local até 1,5 MB),
+ocultar letras (**O**), congelar (**F**), pausar animações (**A**),
+transições, seleção direta de seções e histórico exibido. Atalhos
+personalizáveis com validação de conflito e modo simplificado do
+voluntário. Guia completo em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
 ## Bíblia na tela (Fase 2)
 
 Na tela do operador, o painel **Bíblia na tela** projeta versículo por
@@ -224,6 +238,8 @@ docs/plano-mvp.md     Plano completo do MVP
 - ✅ **Evolução — Fase 2 (refatoração):** arquitetura modular sem mudar
   comportamento, mergeada (PR #6).
 - 🔧 **Evolução — Fase 3 (identidade visual e design system):**
+  implementada, aguardando merge.
+- 🔧 **Evolução — Fase 4 (painel profissional do operador):**
   implementada, aguardando merge. A evolução do produto segue as 22 fases
   do [`ROADMAP.md`](ROADMAP.md).
 
@@ -234,6 +250,8 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 - [`ROADMAP.md`](ROADMAP.md) — as 22 fases da evolução, critérios de aceite
   e estado de cada uma.
 - [`CHANGELOG.md`](CHANGELOG.md) — histórico de mudanças (Keep a Changelog).
+- [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md) — guia do operador do culto
+  (modos direto/prévia, comandos, atalhos, indicadores).
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — arquitetura atual e a
   direção modular da refatoração.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.

@@ -3,6 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Stage } from "@/components/Stage";
 import {
+  publishProjectionAck,
+  publishProjectionHeartbeat,
   readProjectionState,
   requestProjectionState,
   shouldAcceptProjectionState,
@@ -29,6 +31,10 @@ const WAITING_STATE: ProjectionState = {
  * de hidratação; o estado salvo só é lido em efeito. Ao abrir, ganhar
  * foco ou voltar a ficar visível/online, pede o estado atual ao
  * operador (`request-state`) para se reconectar sozinha.
+ *
+ * Fase 4: confirma cada estado aplicado (`ack`) e avisa que está viva
+ * a cada 2 s (`heartbeat`) — é daí que o operador deriva o indicador
+ * conectada/aguardando/reconectando.
  */
 export default function ProjecaoPage() {
   const [state, setState] = useState<ProjectionState>(WAITING_STATE);
@@ -43,6 +49,7 @@ export default function ProjecaoPage() {
       if (shouldAcceptProjectionState(stateRef.current, next)) {
         stateRef.current = next;
         setState(next);
+        publishProjectionAck(next);
       }
     };
 
@@ -62,7 +69,14 @@ export default function ProjecaoPage() {
       if (message.type === "state") {
         applyState(message.state);
       } else if (message.type === "pulse") {
-        if (!stateRef.current.emergency) {
+        const current = stateRef.current;
+        const calm =
+          current.emergency ||
+          current.animationsPaused ||
+          current.frozen ||
+          (current.displayMode !== undefined &&
+            current.displayMode !== "content");
+        if (!calm) {
           setPulse((prev) => ({
             strength: message.strength,
             seq: prev.seq + 1,
@@ -75,11 +89,18 @@ export default function ProjecaoPage() {
     const onVisibility = () => {
       if (document.visibilityState === "visible") requestState();
     };
+    const heartbeat = window.setInterval(
+      () => publishProjectionHeartbeat(stateRef.current),
+      2000,
+    );
+    publishProjectionHeartbeat(stateRef.current);
+
     window.addEventListener("focus", requestState);
     window.addEventListener("online", requestState);
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      window.clearInterval(heartbeat);
       unsubscribe();
       window.removeEventListener("focus", requestState);
       window.removeEventListener("online", requestState);
