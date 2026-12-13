@@ -34,7 +34,9 @@ import {
   planItemTitle,
   totalDurationSec,
 } from "@/lib/service-plan";
+import type { OutputConnection, ScreenInfo } from "@/lib/outputs";
 import type {
+  OutputRole,
   Phrase,
   PlanItem,
   ProjectionState,
@@ -44,6 +46,7 @@ import type {
   TransitionType,
 } from "@/lib/types";
 import { OperatorSettings } from "./OperatorSettings";
+import { OutputsPanel } from "./OutputsPanel";
 
 export interface OperatorPanelProps {
   previewState: ProjectionState;
@@ -89,6 +92,10 @@ export interface OperatorPanelProps {
   onOpenSetlist: () => void;
   onLogoChange: (dataUrl: string | null) => boolean;
   onClearHistory: () => void;
+  /** Fase 7: status por saída e abertura/reabertura de cada janela. */
+  outputConnections: Record<OutputRole, OutputConnection>;
+  onOpenOutput: (role: OutputRole, screen?: ScreenInfo) => void;
+  onForgetGeometry: (role: OutputRole) => void;
 }
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -437,6 +444,8 @@ export function OperatorPanel(props: OperatorPanelProps) {
               }}
               pulse={stagePulse}
               compact
+              role="main"
+              output={settings.outputs.main}
             />
             <span className="absolute top-3 left-3 z-10 flex gap-2">
               <Badge tone="dourado">Prévia</Badge>
@@ -590,7 +599,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
         >
           <CardTitle className="mb-3">4 · Projeção ao vivo</CardTitle>
           <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
-            <Stage state={liveState} pulse={stagePulse} compact />
+            <Stage state={liveState} pulse={stagePulse} compact role="main" output={settings.outputs.main} />
             <span className="absolute top-3 left-3 z-10 flex flex-wrap gap-2">
               <Badge tone="sucesso">Ao vivo</Badge>
               {commands.emergency ? (
@@ -614,7 +623,9 @@ export function OperatorPanel(props: OperatorPanelProps) {
           </div>
           <p className="mt-2 text-sm text-texto-suave">
             Arraste a janela de projeção para o projetor/TV e clique nela
-            para tela cheia. {CONNECTION_LABELS[connection]}.
+            para tela cheia — a posição fica lembrada.{" "}
+            {CONNECTION_LABELS[connection]}. Retorno do palco, transmissão
+            e celular ficam em “Saídas de projeção”, abaixo.
           </p>
 
           <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -742,6 +753,15 @@ export function OperatorPanel(props: OperatorPanelProps) {
           </div>
         </Card>
       </div>
+
+      <OutputsPanel
+        settings={settings}
+        setSettings={setSettings}
+        outputConnections={props.outputConnections}
+        onOpenOutput={props.onOpenOutput}
+        onProjectInPage={props.onProjectInPage}
+        onForgetGeometry={props.onForgetGeometry}
+      />
 
       <OperatorSettings
         settings={settings}

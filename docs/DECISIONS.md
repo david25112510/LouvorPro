@@ -260,3 +260,41 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   seleção do item (no modo prévia, reiniciar ao enviar ao vivo se
   precisar) — aceitável nesta escala, revisto nas fases de mídia
   (biblioteca) e offline-first se o piloto pedir.
+
+## D16 — Saídas com papéis sobre o mesmo estado, configuração em Settings
+
+- **Data:** 2026-12-13 (Fase 7 da evolução).
+- **Contexto:** a projeção era uma janela só, sem proporção/área segura
+  configuráveis, sem lembrar onde a janela estava e com presença
+  agregada (o operador sabia que "a projeção" caiu, não qual saída).
+  Palco (Fase 11) e transmissão (Fase 13) precisam nascer sobre um
+  motor com saídas independentes.
+- **Decisão:** quatro papéis — telão (`/projecao`), retorno do palco
+  (`/projecao/palco`), transmissão (`/projecao/transmissao`) e celular
+  (`/projecao/celular`) — recebendo o **mesmo** `ProjectionState` ao
+  vivo, cada um com apresentação própria no `Stage` (telão com o
+  visual aprovado e palavra por palavra; palco com próxima frase em
+  destaque; transmissão lower-third com fundo transparente/chroma;
+  celular enxuto). A configuração por saída (proporção
+  automática/16:9/4:3/21:9/personalizada sem corte, área segura,
+  escala de fonte, alinhamento, espelho, próxima frase, fundo) mora
+  em `Settings.outputs`, saneada campo a campo (`lib/outputs.ts`), e
+  viaja no estado (**v4 retrocompatível**, lê v1/v2/v3), no backup e
+  na nuvem (coluna JSON `outputs`, migration escrita à mão) — vale na
+  hora, mesmo congelado/em prévia, porque é exibição, não conteúdo.
+  Posição/tamanho da janela ficam **só neste computador** (layout de
+  monitores, como o logo da igreja). Presença passa a ser por saída:
+  ack/heartbeat/`bye` carregam papel+instância (mensagem antiga sem
+  papel = telão), o operador detecta a saída caída e reabre num
+  clique, e o handshake `request-state` restaura o estado ao
+  fechar/recarregar sem piscar conteúdo errado — espera/falha mostram
+  tela calma com identidade, nunca erro técnico. Detecção de telas
+  usa Window Management (`getScreenDetails`) com permissão e fallback
+  manual; tela cheia é por clique na janela (gesto exigido pelo
+  navegador). Lógica pura em `lib/outputs.ts`, testada.
+- **Consequência:** uma saída não derruba a outra e as Fases 11/13
+  ganham a base pronta; em troca, as saídas continuam no **mesmo
+  navegador/computador** (BroadcastChannel + localStorage) — celular
+  em outro aparelho e browser source do OBS em outro processo são
+  das Fases 12/13, declarados no guia. APIs de tela/tela cheia variam
+  por navegador; homologação em equipamento real segue no piloto.

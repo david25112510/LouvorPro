@@ -6,8 +6,14 @@ import {
   projectionConnectionStatus,
   type ProjectionConnection,
 } from "@/lib/operator";
+import {
+  messageOutputRole,
+  OUTPUT_ROLES,
+  outputConnectionStatus,
+  type OutputConnection,
+} from "@/lib/outputs";
 import { publishProjection, subscribeProjection } from "@/lib/projection";
-import type { ProjectionState } from "@/lib/types";
+import type { OutputRole, ProjectionState } from "@/lib/types";
 
 /**
  * Publicação operador → janela de projeção: estado com `seq` crescente
@@ -19,6 +25,12 @@ import type { ProjectionState } from "@/lib/types";
  * Fase 4: também ouve o ack/heartbeat da projeção e deriva o indicador
  * de conexão (conectada/aguardando/reconectando) da idade do último
  * aviso, reavaliado a cada segundo.
+ *
+ * Fase 7: a presença é por saída (telão/palco/transmissão/celular) —
+ * cada ack/heartbeat/`bye` carrega papel+instância e o operador sabe
+ * qual saída caiu para reabrir num clique, sem uma derrubar a outra.
+ * Mensagem antiga sem papel conta como telão principal. `connection`
+ * continua sendo o status do telão (indicador histórico do painel).
  */
 export function useProjectionPublisher(
   state: ProjectionState,
@@ -42,16 +54,31 @@ export function useProjectionPublisher(
   // batida antiga ainda esteja no estado.
   const stagePulse = suppressPulse ? { strength: 0, seq: pulse.seq } : pulse;
 
-  const [lastAckAt, setLastAckAt] = useState<number | null>(null);
+  const [lastSeenAt, setLastSeenAt] = useState<
+    Partial<Record<OutputRole, number>>
+  >({});
+  const [closedOutputs, setClosedOutputs] = useState<
+    Partial<Record<OutputRole, boolean>>
+  >({});
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
   const connection: ProjectionConnection = projectionConnectionStatus(
-    lastAckAt,
+    lastSeenAt.main ?? null,
     now,
   );
+  const outputConnections = Object.fromEntries(
+    OUTPUT_ROLES.map((role) => [
+      role,
+      outputConnectionStatus({
+        lastSeenAt: lastSeenAt[role] ?? null,
+        now,
+        windowClosed: closedOutputs[role] === true,
+      }),
+    ]),
+  ) as Record<OutputRole, OutputConnection>;
 
   /** Publica com seq crescente + sessão, para a projeção ignorar o velho. */
   const publishCurrent = useCallback(() => {
@@ -71,23 +98,43 @@ export function useProjectionPublisher(
     publishCurrent();
   }, [state, publishCurrent]);
 
-  // Reconexão + presença: a janela de projeção pede o estado ao abrir/
-  // ganhar foco (respondemos com o atual) e confirma presença com
-  // ack/heartbeat. Só contam avisos da nossa sessão (outra aba do
-  // operador projetando não faz esta aqui parecer conectada). Estados/
-  // pulsos recebidos são o eco de outros operadores e são ignorados.
+  // Reconexão + presença por saída: cada janela pede o estado ao abrir/
+  // ganhar foco (respondemos com o atual — o handshake restaura sem
+  // piscar conteúdo errado) e confirma presença com ack/heartbeat.
+  // Só contam avisos da nossa sessão (outra aba do operador projetando
+  // não faz esta aqui parecer conectada). `bye` marca a saída fechada
+  // na hora; um ack/heartbeat posterior (reabriu/recarregou) limpa a
+  // marca. Estados/pulsos recebidos são eco de outros operadores.
   useEffect(
     () =>
       subscribeProjection((message) => {
         if (message.type === "request-state") {
+          const role = messageOutputRole(message.role);
+          setClosedOutputs((current) =>
+            current[role] ? { ...current, [role]: false } : current,
+          );
           publishCurrent();
         } else if (message.type === "ack" || message.type === "heartbeat") {
           if (message.session && message.session !== session) return;
-          setLastAckAt(Date.now());
+          const role = messageOutputRole(message.role);
+          setLastSeenAt((current) => ({ ...current, [role]: Date.now() }));
+          setClosedOutputs((current) =>
+            current[role] ? { ...current, [role]: false } : current,
+          );
+        } else if (message.type === "bye") {
+          const role = messageOutputRole(message.role);
+          setClosedOutputs((current) => ({ ...current, [role]: true }));
         }
       }),
     [publishCurrent, session],
   );
+
+  /** Janela conhecida fechada pelo handle (complementa o aviso `bye`). */
+  const markOutputClosed = useCallback((role: OutputRole, closed: boolean) => {
+    setClosedOutputs((current) =>
+      current[role] === closed ? current : { ...current, [role]: closed },
+    );
+  }, []);
 
   const handlePulse = useCallback((strength: number) => {
     // Telão calado (emergência/preta/logo/ocultar/congelado/pausado):
@@ -99,5 +146,13 @@ export function useProjectionPublisher(
     publishProjection({ type: "pulse", strength });
   }, []);
 
-  return { publishCurrent, handlePulse, stagePulse, beatFlash, connection };
+  return {
+    publishCurrent,
+    handlePulse,
+    stagePulse,
+    beatFlash,
+    connection,
+    outputConnections,
+    markOutputClosed,
+  };
 }

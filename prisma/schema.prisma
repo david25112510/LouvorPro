@@ -130,6 +130,10 @@ model UserSettings {
   // Fase 6 da evolução (plano do culto): culto ativo no operador
   // (clientId do Service; nulo = nenhum/primeiro culto).
   activeServiceClientId String?
+  // Fase 7 da evolução (motor de projeção): configuração por saída
+  // (telão/palco/transmissão/celular) em JSON, saneada na leitura.
+  // Posição/tamanho das janelas ficam só no computador do operador.
+  outputs     Json     @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

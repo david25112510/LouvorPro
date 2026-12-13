@@ -126,6 +126,58 @@ export type ShortcutAction =
  */
 export type ShortcutMap = Record<ShortcutAction, string>;
 
+/**
+ * Saídas de projeção (Fase 7 da evolução): cada papel é uma janela/rota
+ * própria recebendo o mesmo estado ao vivo, com apresentação adequada.
+ * - "main": telão principal da congregação (visual aprovado);
+ * - "stage": retorno do palco (base da Fase 11 — aqui só a saída, com a
+ *   próxima frase em destaque básico);
+ * - "stream": transmissão (base da Fase 13 — lower-third com fundo
+ *   transparente/chroma quando configurado);
+ * - "mobile": visualização enxuta e legível no celular.
+ * Todas vivem no mesmo navegador/computador (BroadcastChannel +
+ * localStorage); sincronizar entre dispositivos é das Fases 12/13.
+ */
+export type OutputRole = "main" | "stage" | "stream" | "mobile";
+
+/** Proporção alvo da saída; "auto" preenche a janela como sempre foi. */
+export type OutputAspect = "auto" | "16:9" | "4:3" | "21:9" | "custom";
+
+export type OutputAlign = "left" | "center" | "right";
+export type OutputVerticalAlign = "top" | "center" | "bottom";
+
+/** Fundo da saída: tema do telão, transparente ou chroma key. */
+export type OutputBackground = "theme" | "transparent" | "chroma-green" | "chroma-magenta";
+
+/**
+ * Configuração de uma saída, salva como preferência (Settings.outputs —
+ * viaja em backup/nuvem). A posição/tamanho da janela NÃO mora aqui:
+ * é do computador (monitor layout), guardada só localmente.
+ * Todos os campos têm padrão seguro por papel e clamp na leitura
+ * (lib/outputs.ts), então preferência antiga/corrompida migra sem perda.
+ */
+export interface OutputConfig {
+  aspect: OutputAspect;
+  /** Proporção personalizada (largura:altura), ex.: 32:9 de LED. */
+  customWidth: number;
+  customHeight: number;
+  /** Área segura: margem horizontal, em % da largura (0–25). */
+  safeMarginXPercent: number;
+  /** Área segura: margem vertical, em % da altura (0–25). */
+  safeMarginYPercent: number;
+  /** Escala da fonte (0,5–2; 1 = tamanho aprovado do telão). */
+  fontScale: number;
+  align: OutputAlign;
+  verticalAlign: OutputVerticalAlign;
+  /** Espelhar horizontalmente (teleprompter/espelho de palco). */
+  mirror: boolean;
+  /** Mostrar a próxima frase nesta saída. */
+  showNextPhrase: boolean;
+  background: OutputBackground;
+}
+
+export type OutputSettings = Record<OutputRole, OutputConfig>;
+
 export interface Settings {
   themeIndex: number;
   /** Milissegundos entre cada palavra da animação. */
@@ -142,6 +194,8 @@ export interface Settings {
   /** Duração da transição no telão, em ms (0–2000). */
   transitionMs: number;
   shortcuts: ShortcutMap;
+  /** Configuração por saída de projeção (Fase 7). */
+  outputs: OutputSettings;
 }
 
 /**
@@ -267,14 +321,15 @@ export interface BibleProjection {
  * Versão 2 (Fase 4): comandos de exibição (preta/logo/ocultar), congelar,
  * pausar animações, transição e logo da igreja. Versão 3 (Fase 6): item
  * do plano do culto (`planItemId`/`planItem` — aviso, contagem, relógio,
- * mídia). Todos os campos novos são opcionais no tipo e preenchidos com
+ * mídia). Versão 4 (Fase 7): configuração das saídas (`outputs`).
+ * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1/v2, sem esses campos) continuam válidos e uma projeção antiga
  * ignora o que não conhece (a frase/título do item viajam nos campos
  * clássicos como reserva).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3;
+  version?: 1 | 2 | 3 | 4;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -307,6 +362,12 @@ export interface ProjectionState {
    */
   churchLogoDataUrl?: string;
   /** Fase 6: item do plano ao vivo (qualquer tipo, inclusive música). */
+  /**
+   * Fase 7: configuração das saídas (telão/palco/transmissão/celular).
+   * Viaja no estado para cada janela aplicar o seu papel mesmo abrindo
+   * depois do operador; projeção antiga ignora o campo.
+   */
+  outputs?: OutputSettings;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;
@@ -315,9 +376,34 @@ export interface ProjectionState {
 export type ProjectionMessage =
   | { type: "state"; state: ProjectionState }
   | { type: "pulse"; strength: number }
-  /** Janela de projeção pede o estado atual ao operador (reconexão). */
-  | { type: "request-state"; requestId?: string }
-  /** Projeção confirma que recebeu/aplicou um estado (handshake). */
-  | { type: "ack"; seq?: number; session?: string; at: number }
-  /** Projeção viva avisa periodicamente (o operador deriva o status). */
-  | { type: "heartbeat"; seq?: number; session?: string; at: number };
+  /**
+   * Janela de saída pede o estado atual ao operador (reconexão).
+   * `role`/`outputId` identificam qual saída (Fase 7); ausentes em
+   * mensagens antigas = telão principal.
+   */
+  | {
+      type: "request-state";
+      requestId?: string;
+      role?: OutputRole;
+      outputId?: string;
+    }
+  /** Saída confirma que recebeu/aplicou um estado (handshake). */
+  | {
+      type: "ack";
+      seq?: number;
+      session?: string;
+      at: number;
+      role?: OutputRole;
+      outputId?: string;
+    }
+  /** Saída viva avisa periodicamente (o operador deriva o status). */
+  | {
+      type: "heartbeat";
+      seq?: number;
+      session?: string;
+      at: number;
+      role?: OutputRole;
+      outputId?: string;
+    }
+  /** Saída fechando/recarregando avisa (Fase 7): operador oferece reabrir. */
+  | { type: "bye"; at: number; role?: OutputRole; outputId?: string };

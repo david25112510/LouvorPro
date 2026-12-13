@@ -53,9 +53,13 @@ npm start       # serve o build de produção
 - **Tela do operador** — prévia ao vivo, frase atual/próxima, lista de frases
   clicável, atalhos (espaço avança, ← volta, **T** tema, **E** emergência),
   velocidade da animação palavra por palavra.
-- **Janela de projeção** (`/projecao`) — sincronizada com o operador em tempo
-  real (BroadcastChannel + localStorage), sem controles, clique para tela
-  cheia. Também dá para projetar na própria tela.
+- **Saídas de projeção** — telão (`/projecao`), retorno do palco
+  (`/projecao/palco`), transmissão (`/projecao/transmissao`, lower-third
+  transparente/chroma) e celular (`/projecao/celular`), sincronizadas com o
+  operador em tempo real (BroadcastChannel + localStorage), sem controles,
+  clique para tela cheia, posição da janela lembrada e configuração por
+  saída (proporção, área segura, escala de fonte). Também dá para projetar
+  na própria tela.
 - **5 temas originais** — verde-azulado, laranja queimado, roxo índigo, rosa
   vinho e dourado, com troca instantânea.
 - **Fundo que pulsa** — batida demo no BPM escolhido ou microfone/entrada da
@@ -128,6 +132,19 @@ texto colado e arquivos `.txt`/`.json` com prévia e duplicadas
 sinalizadas (nunca sobrescreve) e exportação em JSON versionado e
 texto legível — só conteúdo fornecido pela igreja, nada é baixado de
 sites. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
+## Motor de projeção profissional (Fase 7 da evolução)
+
+Quatro saídas com papéis em janelas próprias recebendo o mesmo conteúdo
+ao vivo — telão principal (visual aprovado), retorno do palco com a
+próxima frase em destaque, transmissão em lower-third com fundo
+transparente ou chroma e visualização enxuta de celular. Cada saída tem
+configuração salva (proporção automática/16:9/4:3/21:9/personalizada sem
+corte, área segura, escala de fonte, alinhamento, espelho), posição da
+janela lembrada neste computador, detecção de telas quando o navegador
+permite e presença acompanhada: saída fechada é detectada e reaberta num
+clique, reconectando sozinha ao conteúdo atual. Guia em
+[`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 ## Bíblia na tela (Fase 2)
 
@@ -209,7 +226,7 @@ cache no navegador e a busca não depende de API externa no culto.
 ```
 app/                  Rotas (App Router)
   page.tsx            Tela principal (operador/biblioteca/plano do culto)
-  projecao/page.tsx   Janela do telão
+  projecao/           Saídas: telão, palco, transmissão, celular
   plano/imprimir/     Plano do culto imprimível
   api/                Conta e dados na nuvem (auth, state, songs, setlist, settings)
 components/
@@ -264,9 +281,11 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #8).
 - ✅ **Evolução — Fase 5 (biblioteca profissional de louvores):**
   mergeada (PR #9).
-- 🔧 **Evolução — Fase 6 (plano do culto profissional):** implementada,
-  aguardando merge. A evolução do produto segue as 22 fases do
-  [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 6 (plano do culto profissional):** mergeada
+  (PR #10).
+- 🔧 **Evolução — Fase 7 (motor de projeção profissional):**
+  implementada, aguardando merge. A evolução do produto segue as 22
+  fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

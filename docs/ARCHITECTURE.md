@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–5
-da evolução mergeadas; Fase 6 da evolução — plano do culto profissional
-— implementada em 2026-12-13, aguardando merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–6
+da evolução mergeadas; Fase 7 da evolução — motor de projeção
+profissional — implementada em 2026-12-13, aguardando merge). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -18,7 +18,7 @@ Sem conta ou sem banco configurado, tudo funciona em modo local.
 flowchart LR
     subgraph Navegador["Navegador da igreja (mesmo computador)"]
         OP["Operador<br/>app/page.tsx → LouvorApp"]
-        PJ["Projeção /projecao<br/>Stage"]
+        PJ["Saídas /projecao[/palco|/transmissao|/celular]<br/>Stage por papel"]
         LS[("localStorage<br/>músicas, cultos,<br/>preferências, fila")]
         SW["Service worker<br/>PWA offline"]
         MIC["Microfone / mesa<br/>Web Audio API"]
@@ -63,7 +63,9 @@ não conhece React.
 app/
   layout.tsx            Layout raiz, fonte Archivo, registro do PWA
   page.tsx              Tela principal → LouvorApp
-  projecao/page.tsx     Janela do telão
+  projecao/page.tsx     Janela do telão principal
+  projecao/[saida]/     Retorno do palco, transmissão, celular (Fase 7)
+  projecao/error.tsx    Tela calma de identidade em falha da saída
   plano/imprimir/       Plano do culto imprimível (lê o navegador)
   globals.css           Estilos globais e animações
   api/                  auth, state, songs, setlist, settings (rotas finas)
@@ -73,6 +75,8 @@ components/
   operator/OperatorSettings.tsx  Tema/ritmo, pulso+nível, logo da igreja, atalhos
   operator/ShortcutEditor.tsx    Atalhos personalizáveis com validação
   operator/SimpleMode.tsx        Modo simplificado do voluntário
+  operator/OutputsPanel.tsx      Saídas: status, abrir/reabrir, configuração, telas
+  projection/OutputWindow.tsx    Janela de uma saída (handshake, presença, geometria)
   library/Library.tsx   Biblioteca: busca/filtros/visões, ações, exportação
   library/SongEditor.tsx      Editor completo (cadastro, frases, arranjo, histórico)
   library/ImportPanel.tsx     Importar texto/.txt/.json com prévia e duplicadas
@@ -103,6 +107,7 @@ lib/
   sync.ts               Conflito/fila offline/isolamento (puro, testado)
   setlist.ts            Podar/reordenar setlist legado (puro, testado)
   service-plan.ts       Plano do culto: migração, itens, duração, exportação (puro, testado)
+  outputs.ts            Saídas: papéis, configuração/clamp, proporção/área segura/escala, presença, geometria/telas (puro, testado)
   backup.ts             Serializar/validar backup (puro, testado)
   schemas.ts            Validação zod de tudo que vem de fora
   themes.ts             Os 5 temas originais
@@ -123,7 +128,7 @@ public/
   sw.js                 Service worker
   manifest.webmanifest  Manifest do PWA
 scripts/gerar-biblia.mjs  Gera public/biblia/ dos fontes oficiais da BLIVRE
-tests/                  lyrics, bible, sync, regressao-fase1, operator, library, service-plan (112 testes)
+tests/                  lyrics, bible, sync, regressao-fase1, operator, library, service-plan, outputs (129 testes)
 docs/                   Plano do MVP e documentação da evolução
 ```
 
@@ -136,11 +141,12 @@ O operador monta a **prévia** (seleção atual) e o telão mostra um
 decide a resolução: modo direto (padrão) copia a prévia na hora, modo
 prévia só copia no "Enviar ao vivo", congelado bloqueia conteúdo nos dois
 e emergência/preta/logo/ocultar/pausar são comandos imediatos. O snapshot
-é um `ProjectionState` **versão 2** (frase, próxima frase, título, seção,
-tema, velocidade, emergência, `phraseKey`, bloco `bible` opcional e os
-campos da Fase 4: `displayMode`, `frozen`, `animationsPaused`,
-`transition`, `churchLogoDataUrl` só no modo logo), validado por schema
-com padrões seguros — estado v1 antigo continua aceito. A publicação é
+é um `ProjectionState` **versão 4** (frase, próxima frase, título, seção,
+tema, velocidade, emergência, `phraseKey`, bloco `bible` opcional, os
+campos da Fase 4 — `displayMode`, `frozen`, `animationsPaused`,
+`transition`, `churchLogoDataUrl` só no modo logo —, o item do plano da
+Fase 6 e a configuração das saídas da Fase 7), validado por schema
+com padrões seguros — estados v1/v2/v3 antigos continuam aceitos. A publicação é
 `publishProjection` (`lib/projection.ts`):
 
 1. Grava o estado em `localStorage` (`louvorpro.projection-state.v1`) — a
@@ -154,15 +160,20 @@ Fase 4: a projeção confirma cada estado aplicado (`ack`) e avisa que está
 viva a cada 2 s (`heartbeat`, só pelo canal, sem gravar); o operador deriva
 o indicador conectada/aguardando/reconectando da idade do último aviso
 (`projectionConnectionStatus`, limiar de 6 s) e só aceita avisos da própria
-sessão. Limites conhecidos: cada publicação ainda cria e fecha um canal
-novo e a projeção continua sendo uma saída só — o motor de projeção com
-saídas independentes é a Fase 7.
+sessão. Fase 7: a presença é **por saída** — ack/heartbeat/`bye` carregam
+papel+instância (mensagem antiga sem papel = telão) e cada janela
+(telão/palco/transmissão/celular) é acompanhada, detectada caída e reaberta
+independentemente (`lib/outputs.ts`, decisão D16). Limite conhecido: cada
+publicação ainda cria e fecha um canal novo, e as saídas vivem no mesmo
+navegador (outro aparelho é das Fases 12/13).
 
 ### Persistência local e sincronização com a nuvem
 
 - **Local (sempre):** `lib/repository.ts` guarda músicas, setlist,
-  preferências e histórico da Bíblia em `localStorage` (chaves
-  `louvorpro.*.v1`), mais a marca `updatedAt` do snapshot e a fila offline.
+  preferências (incl. configuração das saídas) e histórico da Bíblia em
+  `localStorage` (chaves `louvorpro.*.v1`), mais a marca `updatedAt` do
+  snapshot, a fila offline, o logo da igreja e a posição/tamanho das
+  janelas de saída (estes dois só neste computador, fora de nuvem/backup).
   Falha de escrita (armazenamento cheio/indisponível) é engolida para o culto
   não travar — o dado vive em memória na sessão.
 - **Nuvem (logado e online):** o `AccountPanel` compara o snapshot local com
@@ -180,7 +191,8 @@ saídas independentes é a Fase 7.
 
 ### PWA / offline
 
-`public/sw.js` (cache `louvorpro-v1`): shell (`/`, `/projecao`, manifest,
+`public/sw.js` (cache `louvorpro-v3`): shell (`/`, `/projecao` e as
+saídas `/projecao/palco|transmissao|celular`, manifest,
 ícone) em cache na instalação; `/_next/static`, `/biblia/*.json` e `/icons`
 cache-first; navegação rede-primeiro com cache de reserva; `/api/*` nunca
 cacheado. Depois do primeiro carregamento, o culto roda sem internet; livros
@@ -203,7 +215,36 @@ sensibilidade ajustável. O pulso vai para o `Stage` (operador e projeção) e
 mexe em brilho, escala, névoa, feixes e partículas. Ainda não homologado com
 equipamento real de igreja (Fase 9).
 
-## Plano do culto profissional (Fase 6, aguardando merge)
+## Motor de projeção profissional (Fase 7, aguardando merge)
+
+Quatro saídas com papéis em janelas/rotas próprias recebendo o mesmo
+estado ao vivo: telão (`/projecao`, visual aprovado, palavra por
+palavra e pulso), retorno do palco (`/projecao/palco`, próxima frase
+em destaque — base da Fase 11), transmissão (`/projecao/transmissao`,
+lower-third com fundo transparente/chroma — base da Fase 13) e
+celular (`/projecao/celular`, enxuto). Lógica pura em
+`lib/outputs.ts` (papéis/rotas, padrão/clamp/migração da
+configuração, proporção sem corte, área segura, escala de fonte com
+teto pela altura, status de conexão por saída, geometria lembrada,
+saneamento da detecção de telas); janela em
+`components/projection/OutputWindow.tsx` (tela calma de identidade
+em espera, handshake `request-state`, ack/heartbeat/`bye` com
+papel+instância, geometria lembrada, tela cheia por clique, fundo
+transparente/chroma na página); painel em
+`components/operator/OutputsPanel.tsx` (status por saída,
+abrir/focar/reabrir, configuração salva, detectar telas via Window
+Management com fallback manual). `Settings.outputs` viaja em
+backup/nuvem (coluna JSON `outputs`, migration
+`20261213030000_fase7_motor_projecao` escrita à mão — nuvem
+desligada) e no `ProjectionState` v4 retrocompatível; vale na hora
+mesmo congelado/em prévia. Desempenho: pulso e palavra por palavra só
+no telão, rAF só durante o decaimento, `prefers-reduced-motion`/
+pausa respeitados, listeners/timers limpos. Decisão D16; guia em
+`docs/USER_GUIDE.md`. Limites: mesmo navegador/computador (outro
+aparelho é Fases 12/13); APIs de tela/tela cheia variam e exigem
+gesto; homologação real pendente do piloto.
+
+## Plano do culto profissional (Fase 6, mergeada no PR #10)
 
 `ServicePlan`/`PlanItem` (`lib/types.ts`) são a entidade principal:
 cultos nomeados/datados, modelos, histórico de realizados e itens
@@ -275,6 +316,6 @@ ficaram atrás de adaptadores em `lib/platform/`, que é a costura para o
 desktop (Tauri, Fase 20) trocar a implementação sem tocar em domínio nem
 telas. Decisão registrada em `docs/DECISIONS.md` (D11).
 
-Próximas fronteiras naturais, nas fases próprias: motor de projeção com
-saídas independentes (Fase 7), persistência estruturada offline
-(Fase 14) e servidor em camadas com permissões (Fases 15–17).
+Próximas fronteiras naturais, nas fases próprias: estúdio de temas
+(Fase 8), persistência estruturada offline (Fase 14) e servidor em
+camadas com permissões (Fases 15–17).

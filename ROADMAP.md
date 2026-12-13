@@ -194,7 +194,7 @@ SaaS (22).
   importados (só formato próprio e texto do usuário); desempenho com
   centenas de músicas e homologação visual seguem para o piloto.
 
-### Fase 6 — Cultos e setlists · implementada, aguardando merge
+### Fase 6 — Cultos e setlists · mergeada (PR #10)
 
 - **Objetivo:** planejar cultos completos, não só a lista de músicas.
 - **Escopo:** múltiplos cultos/setlists nomeados e datados, itens além de
@@ -203,7 +203,8 @@ SaaS (22).
 - **Critérios de aceite:** montar o culto da semana a partir do anterior em
   poucos minutos; executar itens mistos em sequência sem trocar de tela;
   dados preservados entre atualizações.
-- **Estado:** implementada em 2026-12-13, aguardando merge. Cultos
+- **Estado:** implementada em 2026-12-13 e mergeada na `main`
+  (PR #10, merge `50b63dc`). Cultos
   nomeados/datados com tipo/responsável/observações, duplicar, modelos
   reutilizáveis e histórico de realizados; itens de música (repetível),
   versículo (Bíblia embutida ou texto informado), aviso, imagem/vídeo/
@@ -222,7 +223,7 @@ SaaS (22).
   gracioso) fica para fase posterior; homologação visual/equipamento
   real segue para o piloto.
 
-### Fase 7 — Motor avançado de projeção · planejada
+### Fase 7 — Motor avançado de projeção · implementada, aguardando merge
 
 - **Objetivo:** projeção robusta e previsível em qualquer tela e situação.
 - **Escopo:** contrato operador→projeção com confirmação/heartbeat e
@@ -232,6 +233,30 @@ SaaS (22).
 - **Critérios de aceite:** fechar e reabrir a projeção no meio do culto
   simulado volta à frase atual sozinha; sem cortes em 4:3 e 16:9; emergência
   e blackout imediatos; operador sabe se a projeção está viva.
+- **Estado:** implementada em 2026-12-13, aguardando merge. Quatro
+  saídas com papéis em janelas/rotas próprias recebendo o mesmo estado
+  ao vivo — telão principal (`/projecao`, visual aprovado), retorno do
+  palco (`/projecao/palco`, próxima frase em destaque; base da Fase
+  11), transmissão (`/projecao/transmissao`, lower-third com fundo
+  transparente/chroma configurável; base da Fase 13) e celular
+  (`/projecao/celular`, enxuto e legível). Configuração por saída
+  salva em `Settings.outputs` (proporção 16:9/4:3/21:9/personalizada/
+  automática sem corte, área segura, escala de fonte, alinhamento,
+  espelho, próxima frase) com clamp/migração; posição/tamanho da
+  janela lembrados só neste computador; detecção de telas (Window
+  Management) com permissão e fallback manual; tela cheia por clique
+  na janela. Presença por saída (ack/heartbeat/`bye` com papel) —
+  saída caída é detectada, alertada e reaberta num clique, sem
+  derrubar as outras; reconexão por handshake restaura o estado sem
+  piscar conteúdo errado, com tela calma de identidade em espera/
+  falha e projeção nesta tela como fallback. `ProjectionState` v4
+  retrocompatível, backup/nuvem tolerantes, coluna `outputs` no
+  PostgreSQL (migration escrita à mão, nuvem desligada). Decisão
+  D16, guia em `docs/USER_GUIDE.md`. 129 testes/lint/typecheck/build
+  verdes. Limites declarados: saídas vivem no mesmo navegador (outro
+  aparelho é Fases 12/13); APIs de tela/tela cheia variam por
+  navegador e exigem gesto; homologação em equipamento real e culto
+  simulado de 2h seguem para o piloto.
 
 ### Fase 8 — Estúdio de temas · planejada
 

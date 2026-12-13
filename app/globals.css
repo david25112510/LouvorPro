@@ -339,3 +339,9 @@ body::before {
     animation: none;
   }
 }
+
+/* Saída de transmissão com fundo transparente/chroma (Fase 7): o
+   ambiente do operador não pode vazar atrás do lower-third. */
+body.louvorpro-output-keyed::before {
+  display: none;
+}
