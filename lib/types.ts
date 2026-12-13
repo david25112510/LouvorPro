@@ -74,6 +74,13 @@ export interface Song {
    * Vazia = ordem natural das frases.
    */
   arrangement: string[];
+  /**
+   * Tema próprio da música (Fase 8): id de tema embutido ou
+   * personalizado. Ausente = herda do culto/padrão global. A prioridade
+   * de resolução é item do plano > música > culto > padrão global
+   * (lib/theme-studio.ts, decisão D17).
+   */
+  themeId?: string;
   /** Histórico local de alterações (mais recente por último, teto na leitura). */
   history: SongHistoryEntry[];
   phrases: Phrase[];
@@ -178,8 +185,135 @@ export interface OutputConfig {
 
 export type OutputSettings = Record<OutputRole, OutputConfig>;
 
+/**
+ * Estúdio de temas e fundos (Fase 8 da evolução, decisão D17).
+ *
+ * Um tema resolvido é tudo que o telão precisa para desenhar: fundo
+ * (gradiente/cor sólida/imagem/vídeo local ou por URL), cores, névoa,
+ * feixes, partículas, halo, grão, vinheta, tipografia, animação
+ * palavra por palavra, pulso e transição. Os temas embutidos (os 5
+ * originais aprovados + variações de conferência) e os personalizados
+ * da igreja têm exatamente este formato — a lógica pura (clamp,
+ * contraste, prioridade, pacotes) vive em lib/theme-studio.ts e os
+ * embutidos em lib/themes.ts.
+ *
+ * Mídia local (imagem/vídeo enviados) NÃO mora aqui: o arquivo fica só
+ * neste navegador (lib/repository.ts), fora de backup/nuvem/pacote; o
+ * tema guarda só o nome e, na hora de projetar, o operador injeta o
+ * data URL no tema resolvido do estado ao vivo (`mediaDataUrl`).
+ */
+export type ThemeBackgroundKind = "gradient" | "solid" | "image" | "video";
+
+/** Famílias disponíveis no app: Archivo embutida; as demais são do sistema. */
+export type ThemeFontFamily = "archivo" | "sistema" | "serifada" | "mono";
+
+export type ThemeWordAnimation = "subir" | "fade" | "nenhuma";
+
+export interface ThemeBackground {
+  kind: ThemeBackgroundKind;
+  /** Paradas do gradiente (2–3 cores hex). */
+  stops: string[];
+  /** Ângulo do gradiente, em graus (0–360). */
+  angle: number;
+  /** Cor sólida (kind=solid) e reserva quando a mídia não carrega. */
+  color: string;
+  /**
+   * Gradiente complexo já validado (camadas radiais dos temas
+   * embutidos aprovados). Só aceito no formato estrito de
+   * lib/theme-studio.ts; editar as paradas no estúdio limpa este campo.
+   */
+  css?: string;
+  /** Nome do arquivo de mídia local enviado (o arquivo fica neste navegador). */
+  mediaName?: string;
+  /** URL http(s) da mídia, quando informada em vez de envio local. */
+  mediaRef?: string;
+  /**
+   * Data URL da mídia local — só existe no tema resolvido do estado ao
+   * vivo e na prévia do estúdio; nunca é gravado em Settings, backup,
+   * nuvem ou pacote exportado.
+   */
+  mediaDataUrl?: string;
+  /** Escurecimento sobre o fundo para legibilidade (0–0,9). */
+  overlay: number;
+  /** Como a mídia preenche o telão. */
+  fit: "cover" | "contain";
+}
+
+export interface ResolvedTheme {
+  id: string;
+  name: string;
+  /** Embutido do LouvorPro (restaurável, não editável/excluível). */
+  builtin: boolean;
+  background: ThemeBackground;
+  textColor: string;
+  /** Cor da palavra atual (dourado luminoso nos temas aprovados). */
+  highlightColor: string;
+  mistColor: string;
+  /** Intensidade da névoa (0 = desligada, 1 = aprovada). */
+  mistIntensity: number;
+  beamColor: string;
+  beamIntensity: number;
+  haloColor: string;
+  haloIntensity: number;
+  floorColor: string;
+  /** Intensidade do brilho no chão (0–1,5; aprovado = 1). */
+  floorIntensity: number;
+  particleColor: string;
+  /** Teto de partículas (0–120; o telão ainda limita pela área). */
+  particleCount: number;
+  /** Velocidade das partículas (0,2–3×). */
+  particleSpeed: number;
+  /** Brilho das partículas (0–1). */
+  particleGlow: number;
+  /** Opacidade do grão cinematográfico (0–0,2; aprovado = 0,07). */
+  grain: number;
+  /** Força da vinheta (0–1; aprovado = 1). */
+  vignette: number;
+  fontFamily: ThemeFontFamily;
+  /** Peso da fonte (400–900). */
+  fontWeight: number;
+  /** Escala do tamanho da letra sobre o aprovado (0,6–1,6). */
+  fontScale: number;
+  /** Espaçamento entre letras, em em (−0,02–0,3). */
+  letterSpacing: number;
+  lineHeight: number;
+  /** Intensidade da sombra do texto (0–1). */
+  textShadow: number;
+  /** Intensidade do brilho da palavra atual (0–1). */
+  textGlow: number;
+  uppercase: boolean;
+  align: OutputAlign;
+  verticalAlign: OutputVerticalAlign;
+  wordAnimation: ThemeWordAnimation;
+  /** Multiplicador da velocidade palavra por palavra (0,5–2,5×). */
+  wordSpeed: number;
+  /** Intensidade do pulso na batida (0–1,5; aprovado = 1). */
+  pulseIntensity: number;
+  /**
+   * Transição própria do tema; ausente = herda a do operador.
+   * Prioridade: item do plano > tema > operador.
+   */
+  transition?: TransitionSettings;
+}
+
+/** Tema personalizado da igreja, guardado em Settings.customThemes. */
+export interface CustomTheme extends ResolvedTheme {
+  builtin: false;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface Settings {
+  /**
+   * Índice legado do tema embutido (0–20): espelho do tema padrão
+   * quando ele é embutido e reserva para cliente/projeção antigos.
+   * A fonte da verdade desde a Fase 8 é `defaultThemeId`.
+   */
   themeIndex: number;
+  /** Tema padrão global (id embutido ou personalizado) — Fase 8. */
+  defaultThemeId: string;
+  /** Temas personalizados da igreja (sem mídia embutida) — Fase 8. */
+  customThemes: CustomTheme[];
   /** Milissegundos entre cada palavra da animação. */
   wordMs: number;
   bpm: number;
@@ -243,7 +377,12 @@ export interface PlanItem {
   responsible?: string;
   /** Duração estimada em segundos (música sem duração usa a do cadastro). */
   durationSec?: number;
-  /** Tema/fundo próprio do item; ausente = tema geral do operador. */
+  /**
+   * Tema/fundo próprio do item (Fase 8); ausente = herda da
+   * música/culto/padrão. Item manda sobre música, culto e padrão.
+   */
+  themeId?: string;
+  /** Legado (Fase 6): índice do tema embutido; migra para themeId. */
   themeIndex?: number;
   /** Transição própria do item; ausente = transição geral. */
   transition?: TransitionSettings;
@@ -283,6 +422,8 @@ export interface ServicePlan {
   notes?: string;
   /** Modelo reutilizável: não é um culto datado, é a base para criar cultos. */
   isTemplate: boolean;
+  /** Tema padrão deste culto (Fase 8); ausente = padrão global. */
+  themeId?: string;
   /** ISO de quando foi marcado como realizado (histórico). */
   completedAt?: string;
   items: PlanItem[];
@@ -322,21 +463,29 @@ export interface BibleProjection {
  * pausar animações, transição e logo da igreja. Versão 3 (Fase 6): item
  * do plano do culto (`planItemId`/`planItem` — aviso, contagem, relógio,
  * mídia). Versão 4 (Fase 7): configuração das saídas (`outputs`).
+ * Versão 5 (Fase 8): tema resolvido (`theme`/`themeId`) já com a
+ * prioridade item > música > culto > padrão aplicada e a mídia local
+ * injetada — aplicar tema não reinicia a projeção.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
- * (v1/v2, sem esses campos) continuam válidos e uma projeção antiga
+ * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
  * ignora o que não conhece (a frase/título do item viajam nos campos
- * clássicos como reserva).
+ * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4;
+  version?: 1 | 2 | 3 | 4 | 5;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
   /** Id da música ao vivo (Fase 5: registra utilização); ausente em estados antigos/Bíblia. */
   songId?: string;
   section?: string;
+  /** Reserva legada do tema (índice embutido) para projeção antiga. */
   themeIndex: number;
+  /** Fase 8: id do tema resolvido aplicado neste estado. */
+  themeId?: string;
+  /** Fase 8: tema resolvido completo (saneado na leitura). */
+  theme?: ResolvedTheme;
   wordMs: number;
   emergency: boolean;
   /** Muda a cada troca de frase para reiniciar a animação das palavras. */

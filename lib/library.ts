@@ -100,6 +100,7 @@ export function describeSongChanges(before: Song, after: Song): string | null {
   }
   if (listChanged(before.arrangement, after.arrangement))
     parts.push("ordem de execução");
+  if (before.themeId !== after.themeId) parts.push("tema");
   const phrasesChanged =
     before.phrases.length !== after.phrases.length ||
     before.phrases.some((phrase, index) => {

@@ -20,7 +20,8 @@ import {
   phrasesToLyrics,
   SECTION_KINDS,
 } from "@/lib/lyrics";
-import type { Phrase, Song } from "@/lib/types";
+import { ThemePicker } from "@/components/themes/ThemePicker";
+import type { CustomTheme, Phrase, Song } from "@/lib/types";
 import { Alert, Badge, Button, Input, Select, Textarea } from "@/components/ui";
 
 /**
@@ -31,10 +32,12 @@ import { Alert, Badge, Button, Input, Select, Textarea } from "@/components/ui";
  */
 export function SongEditor({
   song,
+  customThemes,
   onSave,
   onCancel,
 }: {
   song: Song;
+  customThemes: readonly CustomTheme[];
   onSave: (song: Song) => void;
   onCancel: () => void;
 }) {
@@ -178,6 +181,14 @@ export function SongEditor({
           1000,
           "Quem forneceu a letra",
         )}
+        <ThemePicker
+          label="Tema da música"
+          value={draft.themeId}
+          customThemes={customThemes}
+          inheritLabel="Herdar do culto/padrão"
+          hint="Vale quando esta música projeta, salvo tema próprio do item do plano."
+          onChange={(themeId) => set({ themeId })}
+        />
       </div>
       <Textarea
         label="Observações"

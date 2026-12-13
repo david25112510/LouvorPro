@@ -146,6 +146,22 @@ permite e presença acompanhada: saída fechada é detectada e reaberta num
 clique, reconectando sozinha ao conteúdo atual. Guia em
 [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
+## Estúdio de temas e fundos (Fase 8 da evolução)
+
+O visual do telão é da igreja: 10 temas embutidos (os 5 originais
+aprovados, intactos e restauráveis, + dourado clássico, azul
+profundo, vinho conferência, verde esmeralda e monocromático) e um
+**estúdio visual** — no operador e na aba Músicas — com prévia de
+verdade para criar temas próprios a partir de qualquer tema: fundo
+gradiente, cor sólida, imagem ou vídeo local em loop (limites
+declarados, só neste navegador) ou URL https, escurecimento para
+legibilidade, cores, névoa, feixes, partículas, halo, grão, vinheta,
+fonte, animação palavra por palavra, pulso e transição, com aviso de
+contraste. Tema por música, por culto e por item do plano, com
+prioridade item > música > culto > padrão global, aplicado sem
+reiniciar a projeção; exportar/importar tema em JSON com prévia e
+duplicado sinalizado. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+
 ## Bíblia na tela (Fase 2)
 
 Na tela do operador, o painel **Bíblia na tela** projeta versículo por
@@ -283,9 +299,11 @@ docs/plano-mvp.md     Plano completo do MVP
   mergeada (PR #9).
 - ✅ **Evolução — Fase 6 (plano do culto profissional):** mergeada
   (PR #10).
-- 🔧 **Evolução — Fase 7 (motor de projeção profissional):**
-  implementada, aguardando merge. A evolução do produto segue as 22
-  fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 7 (motor de projeção profissional):** mergeada
+  (PR #11).
+- 🔧 **Evolução — Fase 8 (estúdio de temas e fundos):** implementada,
+  aguardando merge. A evolução do produto segue as 22 fases do
+  [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoSymbol } from "@/components/brand/Logo";
 import { normalizeTransition } from "@/lib/operator";
 import {
@@ -13,7 +13,16 @@ import {
   PHRASE_MAX_HEIGHT_FRACTION,
 } from "@/lib/outputs";
 import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
-import { themeAt, type Theme } from "@/lib/themes";
+import {
+  backgroundCss,
+  builtinThemeAt,
+  effectiveThemeAlign,
+  effectiveThemeVerticalAlign,
+  hexToRgb,
+  normalizeResolvedTheme,
+  rgbaString,
+  themeFontStack,
+} from "@/lib/theme-studio";
 import {
   countdownRemainingSec,
   formatCountdown,
@@ -24,6 +33,7 @@ import type {
   OutputRole,
   PlanProjection,
   ProjectionState,
+  ResolvedTheme,
 } from "@/lib/types";
 
 interface StageProps {
@@ -48,6 +58,12 @@ interface StageProps {
  * partículas subindo, brilho no chão, grão e vinheta), letra Archivo
  * animada palavra por palavra com a atual em dourado luminoso e o fundo
  * pulsando musicalmente na batida.
+ *
+ * Fase 8: renderiza o tema resolvido do estado (v5) — cores, efeitos,
+ * fonte, fundo gradiente/cor/imagem/vídeo, pulso e transição do tema.
+ * Estado antigo sem tema resolvido cai no embutido do themeIndex, com
+ * o visual aprovado intacto. Transmissão chaveada (transparente/
+ * chroma) mantém texto branco e dispensa fundo/efeitos, como na Fase 7.
  */
 export function Stage({
   state,
@@ -56,7 +72,13 @@ export function Stage({
   role = "main",
   output,
 }: StageProps) {
-  const theme = themeAt(state.themeIndex);
+  // Fase 8: tema resolvido saneado; estado antigo usa o embutido.
+  const theme = useMemo(
+    () =>
+      normalizeResolvedTheme(state.theme, { allowMediaDataUrl: true }) ??
+      builtinThemeAt(state.themeIndex),
+    [state.theme, state.themeIndex],
+  );
   // Fase 7: configuração desta saída (proporção, área segura, escala,
   // alinhamento, espelho, próxima frase, fundo). Saneada sempre.
   const config = normalizeOutputConfig(
@@ -90,7 +112,39 @@ export function Stage({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
-  const animateWords = isMain && !reducedMotion;
+  const animateWords =
+    isMain && !reducedMotion && theme.wordAnimation !== "nenhuma";
+  // Fase 8: fundo de mídia (imagem/vídeo local ou URL). Se não
+  // carregar, cai para o gradiente/cor de reserva sem quebrar o culto;
+  // vídeo é mudo, em loop, e pausa em emergência/pausa/congelar e com
+  // prefers-reduced-motion.
+  const [failedMediaSrc, setFailedMediaSrc] = useState<string | null>(null);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const mediaKind =
+    theme.background.kind === "image" || theme.background.kind === "video"
+      ? theme.background.kind
+      : null;
+  const mediaSrc = mediaKind
+    ? (theme.background.mediaDataUrl ?? theme.background.mediaRef ?? null)
+    : null;
+  const showMedia = Boolean(mediaSrc) && failedMediaSrc !== mediaSrc;
+  const videoShouldPlay =
+    showMedia &&
+    mediaKind === "video" &&
+    !calm &&
+    !paused &&
+    !frozen &&
+    !reducedMotion &&
+    displayMode === "content";
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (videoShouldPlay) {
+      void video.play().catch(() => undefined);
+    } else {
+      video.pause();
+    }
+  }, [videoShouldPlay, mediaSrc]);
   const calmRef = useRef(calm || paused || frozen || !isMain || reducedMotion);
   useEffect(() => {
     emergencyRef.current = state.emergency;
@@ -107,9 +161,12 @@ export function Stage({
       pulseValue.current = 0;
       return;
     }
-    pulseValue.current = Math.min(1, Math.max(pulseValue.current, pulse.strength));
+    pulseValue.current = Math.min(
+      1.5,
+      Math.max(pulseValue.current, pulse.strength * theme.pulseIntensity),
+    );
     pulseKickRef.current?.();
-  }, [pulse]);
+  }, [pulse, theme.pulseIntensity]);
 
   // Decaimento suave direto no DOM (variável --pulse + escala/brilho do
   // fundo), sem re-renderizar a cada frame. Fase 7 (desempenho): o
@@ -217,9 +274,10 @@ export function Stage({
         "text-[clamp(24px,3.8vw,48px)] leading-[1.2] font-black tracking-wide uppercase",
         "text-[clamp(20px,3.2vw,40px)] leading-[1.22] font-black tracking-wide uppercase",
       ][tier];
+  // Fase 8: escala do tema multiplica a da saída (1 = aprovado).
   const phraseFontSize = compact
-    ? `${[1.5, 1.25, 1.125, 1, 0.875][tier] * config.fontScale}rem`
-    : `min(calc(clamp(${tierSize.min}px, ${tierSize.widthPercent}cqw, ${tierSize.max}px) * ${config.fontScale}), calc(${PHRASE_MAX_HEIGHT_FRACTION * 100 * config.fontScale}cqh))`;
+    ? `${[1.5, 1.25, 1.125, 1, 0.875][tier] * config.fontScale * theme.fontScale}rem`
+    : `min(calc(clamp(${tierSize.min}px, ${tierSize.widthPercent}cqw, ${tierSize.max}px) * ${config.fontScale * theme.fontScale}), calc(${PHRASE_MAX_HEIGHT_FRACTION * 100 * config.fontScale * theme.fontScale}cqh))`;
 
   // Fundo fora da caixa (letterbox): preto no tema, transparente ou
   // chroma na transmissão — a barra nunca vaza cor errada para a live.
@@ -276,16 +334,20 @@ export function Stage({
     containerType: "size",
     background: outerBackground,
   };
+  // Fase 8: tema define alinhamento/posição; saída ajustada pelo
+  // operador (fora do padrão do papel) manda naquela tela.
+  const effectiveAlign = effectiveThemeAlign(theme, config, role);
+  const effectiveVertical = effectiveThemeVerticalAlign(theme, config, role);
   const alignItems =
-    config.align === "left"
+    effectiveAlign === "left"
       ? "flex-start"
-      : config.align === "right"
+      : effectiveAlign === "right"
         ? "flex-end"
         : "center";
   const justifyContent =
-    config.verticalAlign === "top"
+    effectiveVertical === "top"
       ? "flex-start"
-      : config.verticalAlign === "bottom"
+      : effectiveVertical === "bottom"
         ? "flex-end"
         : "center";
   const showDecor = isMain && !keyed;
@@ -297,8 +359,14 @@ export function Stage({
       className={`stage-font relative h-full w-full overflow-hidden text-white ${
         calm ? "stage-emergency" : ""
       } ${paused || frozen ? "stage-paused" : ""}`}
-      style={{ background: outerBackground, containerType: "size" }}
+      style={{
+        background: outerBackground,
+        containerType: "size",
+        fontFamily: themeFontStack(theme.fontFamily),
+        color: keyed ? "#ffffff" : theme.textColor,
+      }}
       data-output-role={role}
+      data-theme-id={theme.id}
     >
       <div
         className="absolute top-1/2 left-1/2 overflow-hidden"
@@ -309,86 +377,153 @@ export function Stage({
             ref={bgRef}
             className="absolute -inset-[10%] will-change-transform"
             style={{
-              background: theme.background,
               filter: calm ? "brightness(.45) saturate(.6)" : undefined,
             }}
+          >
+            {/* Fundo do tema: gradiente/cor de reserva sempre atrás —
+                se a mídia não carregar, o telão nunca fica vazio. */}
+            <div
+              className="absolute inset-0"
+              style={{ background: backgroundCss(theme) }}
+            />
+            {showMedia && mediaKind === "image" && mediaSrc && (
+              // eslint-disable-next-line @next/next/no-img-element -- mídia local/URL do tema, sem otimização do Next
+              <img
+                src={mediaSrc}
+                alt=""
+                aria-hidden
+                onError={() => setFailedMediaSrc(mediaSrc)}
+                className="absolute inset-0 h-full w-full"
+                style={{ objectFit: theme.background.fit }}
+              />
+            )}
+            {showMedia && mediaKind === "video" && mediaSrc && (
+              <video
+                key={mediaSrc}
+                ref={videoRef}
+                src={mediaSrc}
+                autoPlay
+                muted
+                loop
+                playsInline
+                preload="auto"
+                aria-hidden
+                onError={() => setFailedMediaSrc(mediaSrc)}
+                className="absolute inset-0 h-full w-full"
+                style={{ objectFit: theme.background.fit }}
+              />
+            )}
+          </div>
+        )}
+        {/* Escurecimento manual do fundo para legibilidade (Fase 8) */}
+        {showThemeBackground && theme.background.overlay > 0 && (
+          <div
+            className="pointer-events-none absolute inset-0 bg-black"
+            style={{ opacity: theme.background.overlay }}
           />
         )}
         {showDecor && (
           <>
             {/* Névoa luminosa derivando (duas camadas) */}
-            <div
-              className="stage-mist stage-mist-a"
-              style={{
-                background: `radial-gradient(ellipse at 30% 35%, ${theme.mist} 0%, transparent 55%), radial-gradient(ellipse at 75% 65%, ${theme.mist} 0%, transparent 50%)`,
-                filter: "blur(30px)",
-              }}
-            />
-            <div
-              className="stage-mist stage-mist-b"
-              style={{
-                background: `radial-gradient(ellipse at 65% 25%, ${theme.mist} 0%, transparent 52%), radial-gradient(ellipse at 20% 80%, ${theme.mist} 0%, transparent 48%)`,
-                filter: "blur(44px)",
-              }}
-            />
+            {theme.mistIntensity > 0 && (
+              <>
+                <div
+                  className="stage-mist stage-mist-a"
+                  style={{
+                    background: `radial-gradient(ellipse at 30% 35%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 55%), radial-gradient(ellipse at 75% 65%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 50%)`,
+                    filter: "blur(30px)",
+                    opacity: `calc(${theme.mistIntensity} * (0.75 + var(--pulse, 0) * 0.45))`,
+                  }}
+                />
+                <div
+                  className="stage-mist stage-mist-b"
+                  style={{
+                    background: `radial-gradient(ellipse at 65% 25%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 52%), radial-gradient(ellipse at 20% 80%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 48%)`,
+                    filter: "blur(44px)",
+                    opacity: `calc(${theme.mistIntensity} * (0.75 + var(--pulse, 0) * 0.45))`,
+                  }}
+                />
+              </>
+            )}
             {/* Feixes de luz balançando do topo */}
-            {[1, 2, 3].map((beam) => (
+            {theme.beamIntensity > 0 &&
+              [1, 2, 3].map((beam) => (
+                <div
+                  key={beam}
+                  className={`stage-beam stage-beam-${beam}`}
+                  style={{
+                    background: `linear-gradient(to bottom, ${rgbaString(theme.beamColor, 0.16)}, transparent 78%)`,
+                    filter: "blur(6px)",
+                    opacity: `calc(${theme.beamIntensity} * (0.55 + var(--pulse, 0) * 0.7))`,
+                  }}
+                />
+              ))}
+            {/* Anéis de halo atrás da letra */}
+            {theme.haloIntensity > 0 && (
+              <>
+                <div
+                  className="stage-halo"
+                  style={{
+                    width: "72cqmin",
+                    height: "72cqmin",
+                    border: `1px solid ${rgbaString(theme.haloColor, 0.35)}`,
+                    boxShadow: `0 0 90px ${rgbaString(theme.haloColor, 0.35)} inset, 0 0 70px ${rgbaString(theme.haloColor, 0.35)}`,
+                    opacity: `calc(${theme.haloIntensity} * (0.5 + var(--pulse, 0) * 0.6))`,
+                  }}
+                />
+                <div
+                  className="stage-halo"
+                  style={{
+                    width: "52cqmin",
+                    height: "52cqmin",
+                    border: `1px solid ${rgbaString(theme.haloColor, 0.35)}`,
+                    animationDelay: "-4.5s",
+                    opacity: `calc(${theme.haloIntensity} * (0.5 + var(--pulse, 0) * 0.6))`,
+                  }}
+                />
+              </>
+            )}
+            {/* Brilho no chão */}
+            {theme.floorIntensity > 0 && (
               <div
-                key={beam}
-                className={`stage-beam stage-beam-${beam}`}
+                className="stage-floor"
                 style={{
-                  background: `linear-gradient(to bottom, ${theme.beam}, transparent 78%)`,
-                  filter: "blur(6px)",
+                  background: `radial-gradient(ellipse at 50% 115%, ${rgbaString(theme.floorColor, 0.3)} 0%, transparent 65%)`,
+                  opacity: `calc(${theme.floorIntensity} * (0.7 + var(--pulse, 0) * 0.5))`,
                 }}
               />
-            ))}
-            {/* Anéis de halo atrás da letra */}
-            <div
-              className="stage-halo"
-              style={{
-                width: "72cqmin",
-                height: "72cqmin",
-                border: `1px solid ${theme.halo}`,
-                boxShadow: `0 0 90px ${theme.halo} inset, 0 0 70px ${theme.halo}`,
-              }}
-            />
-            <div
-              className="stage-halo"
-              style={{
-                width: "52cqmin",
-                height: "52cqmin",
-                border: `1px solid ${theme.halo}`,
-                animationDelay: "-4.5s",
-              }}
-            />
-            {/* Brilho no chão */}
-            <div
-              className="stage-floor"
-              style={{
-                background: `radial-gradient(ellipse at 50% 115%, ${theme.floor} 0%, transparent 65%)`,
-              }}
-            />
-            {/* Poeira luminosa subindo */}
-            {!calm && !paused && !frozen && !reducedMotion && (
-              <Particles theme={theme} pulseValue={pulseValue} compact={compact} />
             )}
+            {/* Poeira luminosa subindo */}
+            {!calm &&
+              !paused &&
+              !frozen &&
+              !reducedMotion &&
+              theme.particleCount > 0 && (
+                <Particles
+                  theme={theme}
+                  pulseValue={pulseValue}
+                  compact={compact}
+                />
+              )}
             {/* Grão cinematográfico */}
-            <div
-              className="stage-grain"
-              style={{
-                backgroundImage:
-                  "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")",
-              }}
-            />
+            {theme.grain > 0 && (
+              <div
+                className="stage-grain"
+                style={{
+                  opacity: theme.grain,
+                  backgroundImage:
+                    "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E\")",
+                }}
+              />
+            )}
           </>
         )}
         {/* Vinheta (só com fundo do tema; nunca sobre chroma/transparente) */}
-        {showThemeBackground && (
+        {showThemeBackground && theme.vignette > 0 && (
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              background:
-                "radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,.62) 100%)",
+              background: `radial-gradient(ellipse at center, transparent 42%, rgba(0,0,0,${(0.62 * theme.vignette).toFixed(3)}) 100%)`,
             }}
           />
         )}
@@ -402,7 +537,7 @@ export function Stage({
             right: `${config.safeMarginXPercent}%`,
             alignItems,
             justifyContent,
-            textAlign: config.align,
+            textAlign: effectiveAlign,
           }}
         >
           <div
@@ -411,7 +546,7 @@ export function Stage({
                 ? "max-w-full rounded-2xl bg-black/55 px-[4cqw] py-[2.5cqh] shadow-elevado backdrop-blur-sm"
                 : "max-w-6xl px-[6cqw]"
             }
-            style={{ textAlign: config.align }}
+            style={{ textAlign: effectiveAlign }}
           >
         {state.emergency ? (
           <div className={compact ? "text-4xl" : "text-7xl"} aria-label="Tela de emergência">
@@ -447,7 +582,7 @@ export function Stage({
                     compact ? "text-xl" : "text-6xl"
                   }`}
                 >
-                  Louvor<span style={{ color: theme.highlight }}>Pro</span>
+                  Louvor<span style={{ color: theme.highlightColor }}>Pro</span>
                 </span>
               </div>
             )}
@@ -463,7 +598,7 @@ export function Stage({
             <PlanStage
               plan={state.planItem}
               compact={compact}
-              highlight={theme.highlight}
+              theme={theme}
               paused={paused || frozen}
               fontScale={config.fontScale}
             />
@@ -474,7 +609,7 @@ export function Stage({
             className={transitionClass}
             style={transitionStyle}
           >
-            <BibleStage bible={state.bible} compact={compact} highlight={theme.highlight} fontScale={config.fontScale} />
+            <BibleStage bible={state.bible} compact={compact} theme={theme} fontScale={config.fontScale} />
           </div>
         ) : (
           <div
@@ -489,7 +624,7 @@ export function Stage({
                     compact ? "mb-2 text-[10px]" : "mb-[2cqh]"
                   }`}
                   style={{
-                    color: theme.highlight,
+                    color: theme.highlightColor,
                     fontSize: compact
                       ? undefined
                       : `calc(clamp(12px, 1.6cqw, 22px) * ${config.fontScale})`,
@@ -503,9 +638,18 @@ export function Stage({
               className={`${phraseClass} [overflow-wrap:anywhere]`}
               style={{
                 fontSize: phraseFontSize,
+                fontFamily: themeFontStack(theme.fontFamily),
+                fontWeight: theme.fontWeight,
+                letterSpacing: `${theme.letterSpacing}em`,
+                // 1,16 é o padrão aprovado por faixa de tamanho; só
+                // sobrescreve quando o tema pede outra altura de linha.
+                lineHeight:
+                  theme.lineHeight !== 1.16 ? theme.lineHeight : undefined,
+                textTransform: theme.uppercase ? "uppercase" : "none",
+                color: keyed ? "#ffffff" : theme.textColor,
                 textShadow: keyed
                   ? "0 2px 18px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)"
-                  : "0 4px 34px rgba(0,0,0,.65)",
+                  : `0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`,
                 perspective: "600px",
               }}
             >
@@ -518,13 +662,25 @@ export function Stage({
                     className="mx-[0.14em] inline-block transition-all duration-300 ease-out"
                     style={{
                       opacity: on ? 1 : 0.13,
-                      transform: on
-                        ? "translateY(0) scale(1) rotateX(0deg)"
-                        : "translateY(16px) scale(.96) rotateX(38deg)",
-                      filter: on ? "blur(0)" : "blur(3px)",
-                      color: now ? theme.highlight : "#ffffff",
+                      transform:
+                        theme.wordAnimation === "fade"
+                          ? undefined
+                          : on
+                            ? "translateY(0) scale(1) rotateX(0deg)"
+                            : "translateY(16px) scale(.96) rotateX(38deg)",
+                      filter:
+                        theme.wordAnimation === "fade"
+                          ? undefined
+                          : on
+                            ? "blur(0)"
+                            : "blur(3px)",
+                      color: now
+                        ? theme.highlightColor
+                        : keyed
+                          ? "#ffffff"
+                          : theme.textColor,
                       textShadow: now
-                        ? `0 0 26px ${theme.highlight}, 0 4px 34px rgba(0,0,0,.65)`
+                        ? `0 0 ${Math.round(26 * theme.textGlow)}px ${theme.highlightColor}, 0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`
                         : undefined,
                     }}
                   >
@@ -547,9 +703,9 @@ export function Stage({
                   className="mb-2 flex items-center gap-3"
                   style={{
                     justifyContent:
-                      config.align === "left"
+                      effectiveAlign === "left"
                         ? "flex-start"
-                        : config.align === "right"
+                        : effectiveAlign === "right"
                           ? "flex-end"
                           : "center",
                   }}
@@ -558,7 +714,7 @@ export function Stage({
                   <span
                     className="h-px w-10 sm:w-16"
                     style={{
-                      background: `linear-gradient(to right, transparent, ${theme.highlight})`,
+                      background: `linear-gradient(to right, transparent, ${theme.highlightColor})`,
                     }}
                   />
                   <span
@@ -566,7 +722,7 @@ export function Stage({
                       compact ? "text-[10px]" : ""
                     }`}
                     style={{
-                      color: theme.highlight,
+                      color: theme.highlightColor,
                       fontSize: compact
                         ? undefined
                         : `calc(clamp(11px, 1.4cqw, 18px) * ${config.fontScale})`,
@@ -577,15 +733,19 @@ export function Stage({
                   <span
                     className="h-px w-10 sm:w-16"
                     style={{
-                      background: `linear-gradient(to left, transparent, ${theme.highlight})`,
+                      background: `linear-gradient(to left, transparent, ${theme.highlightColor})`,
                     }}
                   />
                 </div>
                 <span
                   className={`font-semibold tracking-[0.14em] uppercase [overflow-wrap:anywhere] ${
-                    role === "stage" ? "text-white/90" : "text-white/50"
-                  } ${compact ? "text-xs" : ""}`}
+                    compact ? "text-xs" : ""
+                  }`}
                   style={{
+                    color: rgbaString(
+                      keyed ? "#ffffff" : theme.textColor,
+                      role === "stage" ? 0.9 : 0.5,
+                    ),
                     fontSize: compact
                       ? undefined
                       : role === "stage"
@@ -617,16 +777,17 @@ export function Stage({
 function PlanStage({
   plan,
   compact,
-  highlight,
+  theme,
   paused,
   fontScale,
 }: {
   plan: PlanProjection;
   compact: boolean;
-  highlight: string;
+  theme: ResolvedTheme;
   paused: boolean;
   fontScale: number;
 }) {
+  const highlight = theme.highlightColor;
   const [now, setNow] = useState(() => Date.now());
   const [mediaFailed, setMediaFailed] = useState(false);
   const ticking = plan.kind === "countdown" || plan.kind === "clock";
@@ -651,7 +812,7 @@ function PlanStage({
     : "leading-none font-black tabular-nums";
   const bigFontSize = compact
     ? undefined
-    : `min(calc(clamp(64px, 13cqw, 190px) * ${fontScale}), calc(${32 * fontScale}cqh))`;
+    : `min(calc(clamp(64px, 13cqw, 190px) * ${fontScale * theme.fontScale}), calc(${32 * fontScale * theme.fontScale}cqh))`;
 
   if (plan.kind === "countdown") {
     const remaining = plan.countdownEndsAt
@@ -823,17 +984,18 @@ interface Particle {
 }
 
 /**
- * Poeira luminosa subindo em canvas leve: quantidade limitada pela área
- * (menos na prévia do operador), algumas partículas douradas, brilho e
- * velocidade acompanhando o pulso da batida. Respeita
- * prefers-reduced-motion (não desenha nada).
+ * Poeira luminosa subindo em canvas leve: quantidade do tema com teto
+ * pela área (menos na prévia do operador), algumas partículas na cor
+ * de destaque, brilho/velocidade do tema acompanhando o pulso da
+ * batida. Respeita prefers-reduced-motion (não desenha nada) e limpa
+ * rAF/observer ao desmontar — sem vazar listeners.
  */
 function Particles({
   theme,
   pulseValue,
   compact,
 }: {
-  theme: Theme;
+  theme: ResolvedTheme;
   pulseValue: React.RefObject<number>;
   compact: boolean;
 }) {
@@ -858,9 +1020,10 @@ function Particles({
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       const area = rect.width * rect.height;
-      const count = compact
+      const areaCap = compact
         ? Math.min(36, Math.floor(area / 26000))
         : Math.min(90, Math.floor(area / 22000));
+      const count = Math.min(themeRef.current.particleCount, areaCap);
       particles = Array.from({ length: count }, () => spawn(canvas, true));
     };
     const spawn = (target: HTMLCanvasElement, anywhere = false): Particle => ({
@@ -883,17 +1046,28 @@ function Particles({
       context.clearRect(0, 0, canvas.width, canvas.height);
       for (let i = 0; i < particles.length; i += 1) {
         const particle = particles[i];
-        particle.y -= particle.speed * (1 + pulse * 1.6);
+        particle.y -=
+          particle.speed *
+          themeRef.current.particleSpeed *
+          (1 + pulse * 1.6);
         if (particle.y < -8) particles[i] = spawn(canvas);
         const x =
           particle.x + Math.sin(time / 1600 + particle.phase) * particle.sway * 0.14;
         const twinkle = 0.75 + 0.25 * Math.sin(time / 700 + particle.phase * 3);
-        const alpha = particle.alpha * twinkle * (0.65 + pulse * 0.7);
+        // Brilho do tema: 0,8 (aprovado) reproduz o alfa de sempre.
+        const alpha =
+          particle.alpha *
+          twinkle *
+          (0.65 + pulse * 0.7) *
+          (0.2 + themeRef.current.particleGlow);
+        const rgb = hexToRgb(
+          particle.gold
+            ? themeRef.current.highlightColor
+            : themeRef.current.particleColor,
+        ) ?? { r: 255, g: 255, b: 255 };
         context.beginPath();
         context.arc(x, particle.y, particle.radius * (1 + pulse * 0.35), 0, Math.PI * 2);
-        context.fillStyle = particle.gold
-          ? `rgba(253,224,171,${alpha.toFixed(3)})`
-          : `rgba(${themeRef.current.particle},${alpha.toFixed(3)})`;
+        context.fillStyle = `rgba(${rgb.r},${rgb.g},${rgb.b},${Math.min(1, alpha).toFixed(3)})`;
         context.fill();
       }
       frame = window.requestAnimationFrame(tick);
@@ -922,30 +1096,34 @@ function Particles({
 function BibleStage({
   bible,
   compact,
-  highlight,
+  theme,
   fontScale,
 }: {
   bible: NonNullable<ProjectionState["bible"]>;
   compact: boolean;
-  highlight: string;
+  theme: ResolvedTheme;
   fontScale: number;
 }) {
+  const highlight = theme.highlightColor;
   const page = bible.pages[bible.pageIndex] ?? [];
   const chars = page.reduce((sum, verse) => sum + verse.text.length, 0);
   const fontSizeClass = compact ? (chars > 260 ? "text-base" : "text-xl") : "";
   const fontSize = compact
     ? undefined
     : chars > 320
-      ? `min(calc(clamp(22px, 3.4cqw, 44px) * ${fontScale}), calc(${11 * fontScale}cqh))`
+      ? `min(calc(clamp(22px, 3.4cqw, 44px) * ${fontScale * theme.fontScale}), calc(${11 * fontScale * theme.fontScale}cqh))`
       : chars > 180
-        ? `min(calc(clamp(26px, 4.2cqw, 56px) * ${fontScale}), calc(${13 * fontScale}cqh))`
-        : `min(calc(clamp(30px, 5cqw, 68px) * ${fontScale}), calc(${15 * fontScale}cqh))`;
+        ? `min(calc(clamp(26px, 4.2cqw, 56px) * ${fontScale * theme.fontScale}), calc(${13 * fontScale * theme.fontScale}cqh))`
+        : `min(calc(clamp(30px, 5cqw, 68px) * ${fontScale * theme.fontScale}), calc(${15 * fontScale * theme.fontScale}cqh))`;
 
   return (
     <div key={`${bible.label}-${bible.pageIndex}`} className="bible-fade">
       <p
         className={`${fontSizeClass} leading-snug font-bold`}
-        style={{ fontSize, textShadow: "0 4px 34px rgba(0,0,0,.65)" }}
+        style={{
+          fontSize,
+          textShadow: `0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`,
+        }}
       >
         {page.map((verse) => (
           <span key={verse.number}>

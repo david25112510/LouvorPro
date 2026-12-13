@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
 import {
   archiveSong,
   createSong,
@@ -27,7 +27,9 @@ import {
   songFileName,
   songToText,
 } from "@/lib/song-io";
-import type { Song } from "@/lib/types";
+import { ThemeStudio } from "@/components/themes/ThemeStudio";
+import type { ThemeMediaMap } from "@/lib/repository";
+import type { Settings, Song } from "@/lib/types";
 import {
   Alert,
   Badge,
@@ -71,12 +73,22 @@ export function Library({
   onChange,
   onAddToSetlist,
   setlist,
+  settings,
+  setSettings,
+  themeMedia,
+  onThemeMediaChange,
 }: {
   songs: Song[];
   onChange: (songs: Song[]) => void;
   onAddToSetlist: (id: string) => void;
   setlist: string[];
+  /** Fase 8: temas personalizados e acesso ao estúdio pela biblioteca. */
+  settings: Settings;
+  setSettings: Dispatch<SetStateAction<Settings>>;
+  themeMedia: ThemeMediaMap;
+  onThemeMediaChange: () => void;
 }) {
+  const [studioOpen, setStudioOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [view, setView] = useState<LibraryView>("todas");
   const [sort, setSort] = useState<LibrarySort>("titulo");
@@ -510,6 +522,7 @@ export function Library({
                   <SongEditor
                     key={`${song.id}-${song.updatedAt}`}
                     song={song}
+                    customThemes={settings.customThemes}
                     onSave={(next) => {
                       replace(next);
                       setEditingId(null);
@@ -539,6 +552,34 @@ export function Library({
           </ul>
         </Card>
       </section>
+
+      <Card as="section" className="mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <CardTitle>Temas do telão</CardTitle>
+            <p className="mt-1 text-sm text-texto-suave">
+              {settings.customThemes.length} tema(s) da igreja além dos
+              embutidos. Cada música pode ter tema próprio em Editar.
+            </p>
+          </div>
+          <Button
+            aria-expanded={studioOpen}
+            onClick={() => setStudioOpen((open) => !open)}
+          >
+            {studioOpen ? "Fechar estúdio de temas" : "Abrir estúdio de temas"}
+          </Button>
+        </div>
+        {studioOpen && (
+          <div className="mt-5 border-t border-linha pt-5">
+            <ThemeStudio
+              settings={settings}
+              setSettings={setSettings}
+              themeMedia={themeMedia}
+              onThemeMediaChange={onThemeMediaChange}
+            />
+          </div>
+        )}
+      </Card>
 
       <ImportPanel
         existing={songs}

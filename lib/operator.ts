@@ -401,7 +401,9 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
       : (content.displayMode ?? "content");
   const next: ProjectionState = {
     ...content,
-    version: 4,
+    // Fase 8: tema resolvido viaja no conteúdo (v5); trocar de tema
+    // na prévia só vai ao telão no direto/Enviar, como o conteúdo.
+    version: 5,
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),
     emergency: commands.emergency,
     displayMode,
@@ -427,6 +429,9 @@ export function hasPendingPreview(
     (preview.section ?? "") !== (live.section ?? "") ||
     preview.phraseKey !== live.phraseKey ||
     preview.themeIndex !== live.themeIndex ||
+    (preview.themeId ?? "") !== (live.themeId ?? "") ||
+    JSON.stringify(preview.theme ?? null) !==
+      JSON.stringify(live.theme ?? null) ||
     preview.wordMs !== live.wordMs ||
     JSON.stringify(preview.bible ?? null) !==
       JSON.stringify(live.bible ?? null) ||

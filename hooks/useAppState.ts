@@ -207,7 +207,15 @@ export function useAppState(onRemoteApplied: () => void) {
         findActiveService(ensured.services, ensured.activeServiceId),
         state.songs,
       ),
-      settings: state.settings,
+      // Fase 8: aba antiga não conhece temas personalizados — os
+      // atuais são preservados em vez de apagados pelo sync.
+      settings: state.themesAbsent
+        ? {
+            ...state.settings,
+            customThemes: current.settings.customThemes,
+            defaultThemeId: current.settings.defaultThemeId,
+          }
+        : state.settings,
       services: ensured.services,
       activeServiceId: ensured.activeServiceId,
     };
@@ -264,9 +272,19 @@ export function useAppState(onRemoteApplied: () => void) {
           });
         }
       } else if (event.key === STORAGE_KEYS.settings) {
+        // Aba antiga gravando preferências sem temas: preserva os
+        // temas personalizados atuais (Fase 8).
+        let themesAbsent = true;
+        try {
+          const raw = JSON.parse(event.newValue) as Record<string, unknown>;
+          themesAbsent = !("customThemes" in raw);
+        } catch {
+          themesAbsent = true;
+        }
         applyFromOtherTab({
           ...current,
           settings: parseStoredSettings(event.newValue),
+          themesAbsent,
         });
       }
     };

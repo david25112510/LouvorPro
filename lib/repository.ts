@@ -19,6 +19,7 @@ import {
 import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
 import { isValidLogoDataUrl } from "./operator";
+import { isValidThemeMediaDataUrl } from "./theme-studio";
 import { createSong } from "./library";
 import { pruneSetlist } from "./setlist";
 import type { SyncSnapshot } from "./sync";
@@ -62,6 +63,10 @@ export const STORAGE_KEYS = {
   // Posição/tamanho das janelas de saída (Fase 7): só neste computador
   // (layout de monitores), fora de nuvem e backup — como o logo.
   outputWindows: "louvorpro.output-windows.v1",
+  // Mídia local dos temas (Fase 8): imagem/vídeo de fundo enviados,
+  // por id de tema. Só neste navegador — fora de Settings, backup,
+  // nuvem e pacote de tema; o tema guarda só o nome do arquivo.
+  themeMedia: "louvorpro.theme-media.v1",
 } as const;
 
 const KEYS = STORAGE_KEYS;
@@ -483,6 +488,8 @@ export interface LocalState {
   settings: Settings;
   services: ServicePlan[];
   activeServiceId: string | null;
+  /** Aba antiga sem temas personalizados: preservar os atuais (Fase 8). */
+  themesAbsent?: boolean;
 }
 
 /**
@@ -530,6 +537,7 @@ export function subscribeLocalState(
       settings: message.settings,
       services: message.services,
       activeServiceId: message.activeServiceId,
+      themesAbsent: message.themesAbsent,
     });
   });
 }
@@ -578,4 +586,66 @@ export function removeOutputWindowGeometry(role: OutputRole): boolean {
   const geometries = loadOutputWindowGeometries();
   delete geometries[role];
   return writeLocal(KEYS.outputWindows, geometries);
+}
+
+// ---- Mídia local dos temas (Fase 8, só neste navegador) ----
+
+/**
+ * Arquivos de fundo enviados (imagem/vídeo), por id de tema, como data
+ * URL validado. Fora de Settings/backup/nuvem/pacote: restaurar em
+ * outro computador pede o arquivo de novo (o tema guarda o nome).
+ */
+export type ThemeMediaMap = Record<string, string>;
+
+export function loadThemeMedia(): ThemeMediaMap {
+  const value = readJson(KEYS.themeMedia);
+  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
+  const media: ThemeMediaMap = {};
+  for (const [themeId, dataUrl] of Object.entries(
+    value as Record<string, unknown>,
+  )) {
+    if (
+      isValidThemeMediaDataUrl("image", dataUrl) ||
+      isValidThemeMediaDataUrl("video", dataUrl)
+    ) {
+      media[themeId] = dataUrl;
+    }
+  }
+  return media;
+}
+
+/** Data URL guardado de um tema, validado para o tipo do fundo. */
+export function loadThemeMediaFor(
+  themeId: string,
+  kind: "image" | "video",
+): string | undefined {
+  const dataUrl = loadThemeMedia()[themeId];
+  return isValidThemeMediaDataUrl(kind, dataUrl) ? dataUrl : undefined;
+}
+
+/**
+ * Guarda (ou remove, com null) a mídia de um tema sem apagar as
+ * demais. Devolve false quando não coube no armazenamento — o tema
+ * continua valendo, com a cor de reserva no fundo.
+ */
+export function saveThemeMedia(
+  themeId: string,
+  kind: "image" | "video",
+  dataUrl: string | null,
+): boolean {
+  const media = loadThemeMedia();
+  if (dataUrl === null) {
+    delete media[themeId];
+  } else {
+    if (!isValidThemeMediaDataUrl(kind, dataUrl)) return false;
+    media[themeId] = dataUrl;
+  }
+  return writeLocal(KEYS.themeMedia, media);
+}
+
+export function removeThemeMedia(themeId: string): boolean {
+  const media = loadThemeMedia();
+  if (!(themeId in media)) return true;
+  delete media[themeId];
+  return writeLocal(KEYS.themeMedia, media);
 }

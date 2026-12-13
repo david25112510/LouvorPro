@@ -81,6 +81,7 @@ export function createServicePlan(
     notes: input.notes,
     isTemplate: input.isTemplate ?? false,
     completedAt: input.completedAt,
+    themeId: input.themeId,
     items: input.items ?? [],
     createdAt: input.createdAt ?? at,
     updatedAt: at,

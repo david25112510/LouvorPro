@@ -223,7 +223,7 @@ SaaS (22).
   gracioso) fica para fase posterior; homologação visual/equipamento
   real segue para o piloto.
 
-### Fase 7 — Motor avançado de projeção · implementada, aguardando merge
+### Fase 7 — Motor avançado de projeção · mergeada (PR #11)
 
 - **Objetivo:** projeção robusta e previsível em qualquer tela e situação.
 - **Escopo:** contrato operador→projeção com confirmação/heartbeat e
@@ -233,7 +233,7 @@ SaaS (22).
 - **Critérios de aceite:** fechar e reabrir a projeção no meio do culto
   simulado volta à frase atual sozinha; sem cortes em 4:3 e 16:9; emergência
   e blackout imediatos; operador sabe se a projeção está viva.
-- **Estado:** implementada em 2026-12-13, aguardando merge. Quatro
+- **Estado:** mergeada no PR #11. Quatro
   saídas com papéis em janelas/rotas próprias recebendo o mesmo estado
   ao vivo — telão principal (`/projecao`, visual aprovado), retorno do
   palco (`/projecao/palco`, próxima frase em destaque; base da Fase
@@ -258,7 +258,7 @@ SaaS (22).
   navegador e exigem gesto; homologação em equipamento real e culto
   simulado de 2h seguem para o piloto.
 
-### Fase 8 — Estúdio de temas · planejada
+### Fase 8 — Estúdio de temas · implementada, aguardando merge
 
 - **Objetivo:** a igreja adapta o visual sem depender de temas fixos.
 - **Escopo:** editor de tema (cores, fonte, fundo imagem/vídeo local,
@@ -267,6 +267,31 @@ SaaS (22).
 - **Critérios de aceite:** criar e aplicar um tema próprio sem reiniciar a
   projeção; tema exportado importa igual em outro computador; desempenho do
   telão mantido em computador modesto.
+- **Estado:** implementada em 2026-12-13, aguardando merge. Tema
+  resolvido completo (fundo gradiente/cor/imagem/vídeo local ou URL,
+  escurecimento, cores, névoa/feixes/halo/chão, partículas com teto,
+  grão, vinheta, tipografia, animação palavra por palavra, pulso,
+  transição) com clamp/validação e contraste WCAG; 5 temas originais
+  aprovados intactos/restauráveis + 5 variações originais de
+  conferência (dourado clássico, azul profundo, vinho, verde
+  esmeralda, monocromático). Estúdio visual no operador e na
+  biblioteca com prévia do telão de verdade, desfazer/restaurar e
+  aviso de contraste; temas personalizados (criar de qualquer tema,
+  duplicar, renomear, excluir com confirmação, aplicar como padrão),
+  tema por música/culto/item com prioridade item > música > culto >
+  padrão global testada, aplicar sem reiniciar a projeção. Mídia
+  local validada com limites declarados (imagem 1,5 MB, vídeo em loop
+  6 MB) só neste navegador — fora de backup/nuvem/pacote — ou URL
+  https, com reserva graciosa; pacotes JSON versionados com prévia e
+  duplicado sinalizado. `themeIndex` migra para `themeId`, backup v4
+  lê v1–v3, sync/nuvem tolerantes (cliente antigo não apaga temas),
+  colunas de tema no PostgreSQL (migration escrita à mão, nuvem
+  desligada), `ProjectionState` v5 retrocompatível para as 4 saídas.
+  Decisão D17, guia em `docs/USER_GUIDE.md`. 156 testes/lint/
+  typecheck/build verdes. Limites declarados: mídia local limitada
+  pelo armazenamento do navegador e não acompanha backup/nuvem/
+  pacote; fontes além da Archivo são do sistema; homologação visual
+  em equipamento real segue para o piloto.
 
 ### Fase 9 — Áudio reativo · planejada
 

@@ -23,7 +23,7 @@ import {
   type LiveHistoryEntry,
   type ProjectionConnection,
 } from "@/lib/operator";
-import { themeAt } from "@/lib/themes";
+import type { ThemeMediaMap } from "@/lib/repository";
 import { filterSongs } from "@/lib/library";
 import {
   PLAN_ITEM_TYPE_LABELS,
@@ -96,6 +96,9 @@ export interface OperatorPanelProps {
   outputConnections: Record<OutputRole, OutputConnection>;
   onOpenOutput: (role: OutputRole, screen?: ScreenInfo) => void;
   onForgetGeometry: (role: OutputRole) => void;
+  /** Fase 8: mídia local dos temas e recarga após guardar/remover. */
+  themeMedia: ThemeMediaMap;
+  onThemeMediaChange: () => void;
 }
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -455,9 +458,9 @@ export function OperatorPanel(props: OperatorPanelProps) {
           </div>
           <p className="mt-3 text-sm text-texto-suave">
             {props.currentPlanItem
-              ? `${planItemTitle(props.currentPlanItem, songs)} · ${PLAN_ITEM_TYPE_LABELS[props.currentPlanItem.type]} · tema ${themeAt(props.currentPlanItem.themeIndex ?? settings.themeIndex).name}`
+              ? `${planItemTitle(props.currentPlanItem, songs)} · ${PLAN_ITEM_TYPE_LABELS[props.currentPlanItem.type]} · tema ${previewState.theme?.name ?? "padrão"}`
               : currentSong
-                ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${themeAt(settings.themeIndex).name}`
+                ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${previewState.theme?.name ?? "padrão"}`
                 : "Nenhum item selecionado."}
             {props.nextPlanItem
               ? ` · Próximo: ${planItemTitle(props.nextPlanItem, songs)}`
@@ -773,6 +776,8 @@ export function OperatorPanel(props: OperatorPanelProps) {
         audioLevel={props.audioLevel}
         churchLogo={props.churchLogo}
         onLogoChange={props.onLogoChange}
+        themeMedia={props.themeMedia}
+        onThemeMediaChange={props.onThemeMediaChange}
       />
     </div>
   );
