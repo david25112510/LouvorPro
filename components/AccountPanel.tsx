@@ -17,6 +17,8 @@ import {
   privacyAcceptanceCurrent,
 } from "@/lib/privacy";
 import { lazyPanel } from "@/components/LazyPanel";
+import { apiUrl, cloudStatus } from "@/lib/platform/api";
+import { DESKTOP_LOCAL_ONLY_NOTICE } from "@/lib/desktop";
 
 // Fase 18: equipe só aparece logado e com o painel aberto — fora do
 // pacote inicial do operador.
@@ -99,7 +101,7 @@ export function AccountPanel({
 
   const refreshEmailConfig = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/me");
+      const response = await fetch(apiUrl("/api/auth/me"));
       const data = (await response.json().catch(() => null)) as {
         emailConfigured?: boolean;
         user?: AccountUser | null;
@@ -122,7 +124,7 @@ export function AccountPanel({
 
   const loadSessions = useCallback(async () => {
     try {
-      const response = await fetch("/api/auth/sessoes");
+      const response = await fetch(apiUrl("/api/auth/sessoes"));
       const data = (await response.json().catch(() => null)) as {
         sessions?: SessionView[];
       } | null;
@@ -144,7 +146,7 @@ export function AccountPanel({
     setNotice(null);
     try {
       if (mode === "forgot") {
-        const response = await fetch("/api/auth/recuperar", {
+        const response = await fetch(apiUrl("/api/auth/recuperar"), {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ email }),
@@ -164,7 +166,7 @@ export function AccountPanel({
         return;
       }
       const response = await fetch(
-        mode === "register" ? "/api/auth/register" : "/api/auth/login",
+        mode === "register" ? apiUrl("/api/auth/register") : apiUrl("/api/auth/login"),
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -210,7 +212,7 @@ export function AccountPanel({
   const logout = async () => {
     setBusy(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch(apiUrl("/api/auth/logout"), { method: "POST" });
     } catch {
       // Logout local mesmo sem rede: a sessão expira no servidor.
     } finally {
@@ -229,7 +231,7 @@ export function AccountPanel({
     setError(null);
     setNotice(null);
     try {
-      const response = await fetch(path, {
+      const response = await fetch(apiUrl(path), {
         ...init,
         headers: { "Content-Type": "application/json" },
       });
@@ -254,7 +256,7 @@ export function AccountPanel({
 
   const resendConfirmation = async () => {
     const ok = await accountAction(
-      "/api/auth/reenviar-confirmacao",
+      apiUrl("/api/auth/reenviar-confirmacao"),
       { method: "POST" },
       "Link de confirmação reenviado. Confira a caixa de entrada (e o spam).",
     );
@@ -264,7 +266,7 @@ export function AccountPanel({
   const changePassword = async (event: React.FormEvent) => {
     event.preventDefault();
     const ok = await accountAction(
-      "/api/auth/senha",
+      apiUrl("/api/auth/senha"),
       {
         method: "POST",
         body: JSON.stringify({ currentPassword, newPassword }),
@@ -281,7 +283,7 @@ export function AccountPanel({
   const changeEmail = async (event: React.FormEvent) => {
     event.preventDefault();
     const ok = await accountAction(
-      "/api/auth/email",
+      apiUrl("/api/auth/email"),
       {
         method: "POST",
         body: JSON.stringify({ currentPassword, newEmail }),
@@ -296,7 +298,7 @@ export function AccountPanel({
 
   const revokeSession = async (session: SessionView) => {
     const ok = await accountAction(
-      `/api/auth/sessoes/${session.id}`,
+      apiUrl(`/api/auth/sessoes/${session.id}`),
       { method: "DELETE" },
       session.current
         ? "Esta sessão foi encerrada."
@@ -310,7 +312,7 @@ export function AccountPanel({
 
   const revokeAll = async () => {
     const ok = await accountAction(
-      "/api/auth/sessoes/revogar-todas",
+      apiUrl("/api/auth/sessoes/revogar-todas"),
       { method: "POST", body: JSON.stringify({}) },
       "Todos os outros aparelhos foram desconectados. Este continua logado.",
     );
@@ -321,7 +323,7 @@ export function AccountPanel({
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch("/api/conta/exportar");
+      const response = await fetch(apiUrl("/api/conta/exportar"));
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as {
           error?: string;
@@ -347,7 +349,7 @@ export function AccountPanel({
   const scheduleDeletion = async (event: React.FormEvent) => {
     event.preventDefault();
     const ok = await accountAction(
-      "/api/conta/excluir",
+      apiUrl("/api/conta/excluir"),
       {
         method: "POST",
         body: JSON.stringify({
@@ -366,7 +368,7 @@ export function AccountPanel({
 
   const cancelDeletion = async () => {
     const ok = await accountAction(
-      "/api/conta/excluir/cancelar",
+      apiUrl("/api/conta/excluir/cancelar"),
       { method: "POST", body: JSON.stringify({}) },
       "Exclusão cancelada. Sua conta continua como estava.",
     );
@@ -375,7 +377,7 @@ export function AccountPanel({
 
   const acceptPrivacy = async () => {
     const ok = await accountAction(
-      "/api/conta/consentimento",
+      apiUrl("/api/conta/consentimento"),
       {
         method: "POST",
         body: JSON.stringify({ version: PRIVACY_POLICY_VERSION }),
@@ -384,6 +386,15 @@ export function AccountPanel({
     );
     if (ok) void refreshEmailConfig();
   };
+
+  // Aplicativo Windows em modo local (Fase 20): conta/sync/equipe
+  // dependem da nuvem ainda não ligada para o desktop — declara na
+  // tela e não oferece login que não tem para onde ir.
+  const [desktopLocalOnly, setDesktopLocalOnly] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- detecção da casca desktop só existe no cliente
+    setDesktopLocalOnly(cloudStatus().reason === "desktop-sem-api");
+  }, []);
 
   const needsConfirmation =
     user && user.emailVerified === false && emailConfigured === true;
@@ -413,11 +424,15 @@ export function AccountPanel({
             </>
           ) : (
             <>
-              Modo local neste navegador
+              {desktopLocalOnly
+                ? "Modo local neste computador"
+                : "Modo local neste navegador"}
               {online ? "" : " · offline"}
-              {cloudConfigured === false
-                ? " · nuvem ainda não configurada neste servidor"
-                : " · entre para sincronizar entre computadores"}
+              {desktopLocalOnly
+                ? " · conta e sincronização ainda não ligadas no aplicativo"
+                : cloudConfigured === false
+                  ? " · nuvem ainda não configurada neste servidor"
+                  : " · entre para sincronizar entre computadores"}
             </>
           )}
         </p>
@@ -434,7 +449,7 @@ export function AccountPanel({
               Sair
             </Button>
           </>
-        ) : (
+        ) : desktopLocalOnly ? null : (
           <Button
             size="sm"
             aria-expanded={open}
@@ -445,6 +460,11 @@ export function AccountPanel({
         )}
       </div>
 
+      {desktopLocalOnly && !user && (
+        <Alert tone="info" className="mt-4">
+          {DESKTOP_LOCAL_ONLY_NOTICE}
+        </Alert>
+      )}
       {notice && (
         <Alert tone="sucesso" className="mt-4">
           {notice}

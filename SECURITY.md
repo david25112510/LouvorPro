@@ -174,6 +174,23 @@ local sem conta: sem papéis, tudo no aparelho.
    regressão, entrada no CHANGELOG e, se o relato veio de fora,
    crédito a quem reportou.
 
+## Aplicativo Windows (Fase 20)
+
+Superfície nova, mínima e declarada (detalhe em `docs/DESKTOP.md`):
+casca Tauri v2 sem comando nativo customizado, **capabilities por
+janela** — o operador pode criar/focar/fechar saídas, listar
+monitores, usar diálogo de arquivo com leitura/escrita de texto só
+no arquivo escolhido e registrar atalhos globais opt-in; as janelas
+de projeção só têm o canal de eventos (sem diálogo, arquivos,
+atalhos ou criação de janela). CSP restritiva no `tauri.conf.json`
+espelhando a da web, com `connect-src` só `'self'` + `ipc:` (API
+remota futura entra nomeada, nunca curinga). Sem updater publicado,
+sem endpoint inventado e **sem assinatura de código** (certificado
+é despesa do David): o SmartScreen pode avisar na primeira
+instalação. Conta no desktop depende da nuvem e de desenho de
+sessão cross-origin — o cookie httpOnly da web não é reutilizado
+por improviso.
+
 ## Limites conhecidos (declarados)
 
 | Limite | Risco | Fase/decisão |
@@ -187,4 +204,5 @@ local sem conta: sem papéis, tudo no aparelho.
 | Dados locais sem criptografia | Quem tem o navegador lê a biblioteca local | Aceito no modo local |
 | Servidor local do remoto em HTTP na rede da igreja | Quem está na rede pode tentar parear (precisa código + aprovação) | Aceito para rede confiável; nunca expor à internet |
 | Comandos remotos/heartbeat com limite por processo | Não vale entre instâncias | Aceito: dispositivo aprovado + papel + expiração; pareamento já é distribuído |
+| Aplicativo Windows sem assinatura e sem homologação em Windows real | SmartScreen avisa na instalação; instalador/monitores/WebView2 ainda não exercitados | Assinatura é despesa do David; checklist em `docs/DESKTOP.md` |
 | Purga de exclusão e retenção são preguiçosas/oportunistas | Conta vencida só apaga na próxima interação; auditoria de quem nunca volta fica além de 365 dias | Aceito sem processo agendado pago; `db:check` aponta vencidos |

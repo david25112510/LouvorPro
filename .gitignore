@@ -14,3 +14,9 @@ next-env.d.ts
 # Backups do banco (scripts/db-dump.sh) — nunca commitar
 backups/
 *.dump
+
+# Aplicativo Windows (Fase 20): artefatos de build nunca vão ao git
+.desktop-front/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/

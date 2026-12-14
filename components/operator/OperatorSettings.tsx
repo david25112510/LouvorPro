@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ThemePicker } from "@/components/themes/ThemePicker";
 import { lazyPanel } from "@/components/LazyPanel";
 import { Alert, Button, Card, CardTitle } from "@/components/ui";
@@ -18,6 +18,12 @@ const AudioPanel = lazyPanel(
   "o painel de áudio",
 );
 import { ShortcutEditor } from "./ShortcutEditor";
+import { DESKTOP_GLOBAL_SHORTCUTS } from "@/lib/desktop";
+import {
+  globalShortcutsEnabled,
+  isDesktop,
+  setGlobalShortcutsEnabled,
+} from "@/lib/platform/desktop";
 
 /**
  * Ajustes do operador (Fase 4): tema/ritmo da letra, áudio reativo
@@ -59,6 +65,16 @@ export function OperatorSettings({
   onThemeMediaChange: () => void;
 }) {
   const [studioOpen, setStudioOpen] = useState(false);
+  const [globalShortcuts, setGlobalShortcuts] = useState<boolean | null>(
+    null,
+  );
+  // Só depois de montar: no servidor não há janela para detectar a
+  // casca desktop (evita divergência de hidratação).
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- detecção da casca desktop só existe no cliente
+    setDesktop(isDesktop());
+  }, []);
   const fileRef = useRef<HTMLInputElement>(null);
   const [logoError, setLogoError] = useState<string | null>(null);
   const [logoNotice, setLogoNotice] = useState<string | null>(null);
@@ -221,6 +237,37 @@ export function OperatorSettings({
           </div>
         </Card>
       </div>
+
+      {desktop && (
+        <Card className="lg:col-span-2">
+          <CardTitle className="mb-2">
+            Atalhos globais do aplicativo Windows
+          </CardTitle>
+          <p className="mb-3 text-sm leading-relaxed text-texto-suave">
+            Opcional e desligado por padrão: quando ligado, estas
+            combinações funcionam mesmo com outra janela em foco (a
+            apresentação do pastor, por exemplo) — e deixam de valer
+            para os outros programas enquanto o LouvorPro estiver
+            aberto. Não conflitam com os atalhos do operador abaixo.
+          </p>
+          <ul className="mb-3 list-disc pl-5 text-sm text-texto-suave">
+            {DESKTOP_GLOBAL_SHORTCUTS.map((shortcut) => (
+              <li key={shortcut.accelerator}>{shortcut.label}</li>
+            ))}
+          </ul>
+          <Button
+            onClick={() => {
+              const next = !(globalShortcuts ?? globalShortcutsEnabled());
+              setGlobalShortcutsEnabled(next);
+              setGlobalShortcuts(next);
+            }}
+          >
+            {(globalShortcuts ?? globalShortcutsEnabled())
+              ? "Desligar atalhos globais"
+              : "Ligar atalhos globais"}
+          </Button>
+        </Card>
+      )}
 
       <ShortcutEditor
         shortcuts={settings.shortcuts}

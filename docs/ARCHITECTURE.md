@@ -1,9 +1,9 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–18
-da evolução mergeadas, a Fase 18 no PR #22; Fase 19 da evolução —
-backup, exportação e recuperação — implementada em 2026-12-14,
-aguardando publicação/merge; nuvem ainda desligada). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–19
+da evolução mergeadas, a Fase 19 no PR #23; Fase 20 da evolução —
+aplicativo Windows com Tauri — implementada em 2026-12-14, aguardando
+publicação/merge e homologação em Windows real; nuvem ainda desligada). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -218,7 +218,40 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Backup, exportação e recuperação (Fase 19, implementada, aguardando publicação/merge)
+## Aplicativo Windows com Tauri (Fase 20, implementada, aguardando publicação/merge)
+
+O mesmo front-end como programa instalável offline (decisão D29;
+arquitetura, instalação, build, segurança e checklist de
+homologação em `docs/DESKTOP.md`):
+
+- **Exportação estática só no desktop**: `LOUVORPRO_DESKTOP=1` no
+  `next.config.ts` liga `output: "export"`; sem a variável o build
+  web é idêntico (servidor, headers, `/api/*`). O script
+  `scripts/desktop-front.mjs` monta cópia temporária sem
+  `app/api/**`/`proxy.ts`, reaproveita `node_modules` e entrega
+  `out/` para o Tauri — nada é apagado no repositório.
+- **Adaptador de plataforma** (`lib/platform/desktop.ts` + lógica
+  pura em `lib/desktop.ts`, import dinâmico): janelas nativas das
+  saídas (`projecao-*`), monitores/tela cheia, diálogo nativo no
+  backup, atalhos globais opt-in. Na web, degrada para
+  `window.open`/download/input atuais sem mudar comportamento. O
+  canal entre janelas (`lib/platform/channel.ts`) ganha transporte
+  por eventos do Tauri além de BroadcastChannel + reserva por
+  armazenamento, deduplicado por seq/sessão.
+- **Modo local completo e declarado**: conta/sync/equipe/remoto
+  dependem da nuvem futura via `NEXT_PUBLIC_LOUVORPRO_API_BASE`
+  (`lib/platform/api.ts`); sem base, os painéis declaram o modo
+  local e nenhuma chamada é tentada. O cookie de sessão da web não
+  atravessa cross-origin sem desenho próprio (documentado).
+- **Casca mínima** (`src-tauri/`): Rust só com plugins oficiais
+  (instância única, dialog, fs, global-shortcut), nenhum comando
+  customizado, identifier estável `app.louvorpro.desktop`, CSP
+  restritiva e capabilities mínimas por janela (projeção só canal
+  de eventos). NSIS por usuário pt-BR + MSI; sem updater/assinatura
+  (despesa do David). Sem Windows/Rust aqui: instalador e
+  homologação real pendentes, declarados.
+
+## Backup, exportação e recuperação (Fase 19, mergeada no PR #23)
 
 Nenhum culto perdido por disco, conta ou atualização — e nenhuma
 restauração sem volta (decisão D28; formato, procedimentos e

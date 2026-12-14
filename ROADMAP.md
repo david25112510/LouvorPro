@@ -611,7 +611,7 @@ SaaS (22).
   nuvem desligada, CI aguardando permissão de workflows,
   `npm audit` 403 aqui.
 
-### Fase 19 — Backup e recuperação · implementada, aguardando publicação/merge
+### Fase 19 — Backup e recuperação · mergeada (PR #23)
 
 - **Objetivo:** nenhum culto perdido por falha de disco, conta ou atualização.
 - **Escopo:** backup local exportável (biblioteca, cultos, temas,
@@ -620,8 +620,8 @@ SaaS (22).
 - **Critérios de aceite:** restaurar um backup real em instalação limpa e
   conferir os dados; backup corrompido é detectado e recusado sem apagar o
   estado atual.
-- **Estado:** implementada em 2026-12-14 no staging local, aguardando
-  publicação/merge. Backup completo v11 com origem e soma de
+- **Estado:** implementada em 2026-12-14 e mergeada no PR #23.
+  Backup completo v11 com origem e soma de
   verificação (v1–v10 importáveis com aviso), pré-visualização com
   mesclar sem duplicar × substituir, pontos de restauração locais
   automáticos antes de importar/restaurar/excluir/atualizar com
@@ -637,7 +637,7 @@ SaaS (22).
   aguardando permissão de workflows, `npm audit` 403 aqui;
   restauração em instalação limpa real fica para o piloto.
 
-### Fase 20 — Aplicativo Windows (Tauri) · planejada
+### Fase 20 — Aplicativo Windows (Tauri) · implementada, aguardando publicação/merge
 
 - **Objetivo:** entregar na igreja como programa instalável, offline de
   verdade.
@@ -647,6 +647,22 @@ SaaS (22).
 - **Critérios de aceite:** instalar e operar um culto simulado de 2h sem
   internet num Windows comum; atualizar preserva dados; homologação com
   projetor/monitor e áudio reais.
+- **Estado:** implementada em 2026-12-14 no staging local, aguardando
+  publicação/merge. Tauri v2 como casca do mesmo front (exportação
+  estática só no build desktop, cópia temporária sem `app/api/**`/
+  `proxy.ts`, web sem regressão), modo local completo offline,
+  janelas nativas das saídas com monitor/tela cheia, diálogo nativo
+  no backup, atalhos globais opt-in, instância única, CSP e
+  capabilities mínimas por janela, NSIS por usuário pt-BR + MSI,
+  conta/sync/remoto declarados como dependentes da nuvem futura
+  (base de API configurável, limite do cookie cross-origin
+  documentado). Decisão D29, guia e checklist em `docs/DESKTOP.md`,
+  414 testes. Limites declarados: sem Windows/Rust no ambiente de
+  implementação — instalador, WebView2, monitores, desempenho e
+  assinatura não homologados (checklist em `docs/DESKTOP.md` é o
+  critério de aceite); sem updater/assinatura/loja (despesa e
+  decisão do David); CI Windows aguardando permissão de workflows;
+  `npm audit` 403 aqui.
 
 ### Fase 21 — Testes e qualidade · planejada (CI antecipado, ver ordem)
 

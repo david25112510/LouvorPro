@@ -90,6 +90,14 @@ import {
   resolveOperatorSession,
 } from "@/lib/recovery";
 import { downloadTextFile } from "@/components/library/download";
+import {
+  closeDesktopOutput,
+  GLOBAL_SHORTCUTS_EVENT,
+  globalShortcutsEnabled,
+  isDesktop,
+  openDesktopOutput,
+  registerDesktopGlobalShortcuts,
+} from "@/lib/platform/desktop";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
   createRestorePoint,
@@ -1376,6 +1384,27 @@ export function LouvorApp() {
   const openOutput = useCallback(
     (role: OutputRole, screen?: ScreenInfo) => {
       publishCurrent();
+      // Aplicativo Windows (Fase 20): janela nativa por saída, com
+      // monitor/tela cheia pelo adaptador. Na web, segue o
+      // window.open de sempre, sem mudar nada.
+      if (isDesktop()) {
+        void openDesktopOutput({
+          role,
+          screen,
+          geometry: screen
+            ? null
+            : (loadOutputWindowGeometries()[role] ?? null),
+          onClosed: (closedRole) => markOutputClosed(closedRole, true),
+        }).then((result) => {
+          if (result.ok) {
+            markOutputClosed(role, false);
+            setPopupError(null);
+          } else if (result.error) {
+            setPopupError(result.error);
+          }
+        });
+        return;
+      }
       const existing = outputWindowsRef.current[role];
       if (existing && !existing.closed && !screen) {
         existing.focus();
@@ -1405,6 +1434,49 @@ export function LouvorApp() {
   );
 
   const openProjection = useCallback(() => openOutput("main"), [openOutput]);
+
+  /** Fecha uma saída sem derrubar o operador (desktop: janela nativa). */
+  const closeOutput = useCallback(
+    (role: OutputRole) => {
+      if (isDesktop()) {
+        void closeDesktopOutput(role).then((closed) => {
+          if (closed) markOutputClosed(role, true);
+        });
+        return;
+      }
+      const handle = outputWindowsRef.current[role];
+      if (handle && !handle.closed) handle.close();
+      markOutputClosed(role, true);
+    },
+    [markOutputClosed],
+  );
+
+  // Atalhos globais do desktop (Fase 20): opt-in desligado por
+  // padrão; quando ligado nos ajustes, Ctrl+Alt+setas/P/E chamam as
+  // mesmas ações do operador mesmo com outra janela em foco.
+  useEffect(() => {
+    if (!isDesktop()) return;
+    let cancel: (() => void) | null = null;
+    let disposed = false;
+    const sync = () => {
+      cancel?.();
+      cancel = null;
+      if (!globalShortcutsEnabled()) return;
+      void registerDesktopGlobalShortcuts((action) =>
+        handleShortcut(action),
+      ).then((stop) => {
+        if (disposed) stop?.();
+        else cancel = stop;
+      });
+    };
+    sync();
+    window.addEventListener(GLOBAL_SHORTCUTS_EVENT, sync);
+    return () => {
+      disposed = true;
+      window.removeEventListener(GLOBAL_SHORTCUTS_EVENT, sync);
+      cancel?.();
+    };
+  }, [handleShortcut]);
 
   const forgetOutputGeometry = useCallback((role: OutputRole) => {
     removeOutputWindowGeometry(role);
@@ -1911,6 +1983,7 @@ export function LouvorApp() {
             serviceTimer={serviceTimer}
             onTimerCommand={handleTimerCommand}
             onOpenOutput={openOutput}
+            onCloseOutput={closeOutput}
             onForgetGeometry={forgetOutputGeometry}
             streamCountdownEndsAt={streamCountdownEndsAt}
             onStreamCountdown={setStreamCountdownEndsAt}

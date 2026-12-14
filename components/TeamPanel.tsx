@@ -9,6 +9,7 @@ import {
   type ChurchRole,
   type Permission,
 } from "@/lib/accounts";
+import { apiUrl } from "@/lib/platform/api";
 
 interface ChurchView {
   id: string;
@@ -46,7 +47,7 @@ async function api<T>(
   init?: RequestInit,
 ): Promise<{ ok: boolean; data: T | null; error?: string }> {
   try {
-    const response = await fetch(path, {
+    const response = await fetch(apiUrl(path), {
       ...init,
       headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
     });
@@ -87,7 +88,7 @@ export function TeamPanel() {
   const canManage = selected?.permissions.includes("equipe.gerenciar") ?? false;
 
   const loadChurches = useCallback(async () => {
-    const result = await api<{ churches: ChurchView[] }>("/api/igrejas");
+    const result = await api<{ churches: ChurchView[] }>(apiUrl("/api/igrejas"));
     if (result.ok && result.data) {
       setChurches(result.data.churches);
       setSelectedId((current) =>
@@ -100,10 +101,10 @@ export function TeamPanel() {
 
   const loadDetail = useCallback(async (churchId: string) => {
     const [detail, inviteList, library, plans] = await Promise.all([
-      api<{ members: MemberView[] }>(`/api/igrejas/${churchId}`),
-      api<{ invites: InviteView[] }>(`/api/igrejas/${churchId}/convites`),
-      api<{ songs: SharedItem[] }>(`/api/igrejas/${churchId}/biblioteca`),
-      api<{ services: SharedItem[] }>(`/api/igrejas/${churchId}/planos`),
+      api<{ members: MemberView[] }>(apiUrl(`/api/igrejas/${churchId}`)),
+      api<{ invites: InviteView[] }>(apiUrl(`/api/igrejas/${churchId}/convites`)),
+      api<{ songs: SharedItem[] }>(apiUrl(`/api/igrejas/${churchId}/biblioteca`)),
+      api<{ services: SharedItem[] }>(apiUrl(`/api/igrejas/${churchId}/planos`)),
     ]);
     if (detail.ok && detail.data) setMembers(detail.data.members);
     setInvites(inviteList.ok && inviteList.data ? inviteList.data.invites : []);
@@ -134,7 +135,7 @@ export function TeamPanel() {
 
   const createChurch = () =>
     run(async () => {
-      const result = await api<{ church: ChurchView }>("/api/igrejas", {
+      const result = await api<{ church: ChurchView }>(apiUrl("/api/igrejas"), {
         method: "POST",
         body: JSON.stringify({ name: newChurchName }),
       });
@@ -152,7 +153,7 @@ export function TeamPanel() {
     run(async () => {
       if (!selected) return;
       const result = await api<{ code: string; link: string }>(
-        `/api/igrejas/${selected.id}/convites`,
+        apiUrl(`/api/igrejas/${selected.id}/convites`),
         {
           method: "POST",
           body: JSON.stringify({
@@ -175,7 +176,7 @@ export function TeamPanel() {
   const acceptInvite = () =>
     run(async () => {
       const result = await api<{ churchName: string; role: ChurchRole }>(
-        "/api/convites/aceitar",
+        apiUrl("/api/convites/aceitar"),
         { method: "POST", body: JSON.stringify({ code: acceptCode }) },
       );
       if (!result.ok || !result.data) {
@@ -193,7 +194,7 @@ export function TeamPanel() {
     run(async () => {
       if (!selected) return;
       const result = await api(
-        `/api/igrejas/${selected.id}/membros/${member.userId}`,
+        apiUrl(`/api/igrejas/${selected.id}/membros/${member.userId}`),
         { method: "PATCH", body: JSON.stringify({ role }) },
       );
       if (!result.ok) {
@@ -208,7 +209,7 @@ export function TeamPanel() {
     run(async () => {
       if (!selected) return;
       const result = await api(
-        `/api/igrejas/${selected.id}/membros/${member.userId}`,
+        apiUrl(`/api/igrejas/${selected.id}/membros/${member.userId}`),
         { method: "DELETE" },
       );
       if (!result.ok) {
@@ -225,7 +226,7 @@ export function TeamPanel() {
   const transfer = (member: MemberView) =>
     run(async () => {
       if (!selected) return;
-      const result = await api(`/api/igrejas/${selected.id}/transferir`, {
+      const result = await api(apiUrl(`/api/igrejas/${selected.id}/transferir`), {
         method: "POST",
         body: JSON.stringify({ userId: member.userId }),
       });
@@ -242,7 +243,7 @@ export function TeamPanel() {
     run(async () => {
       if (!selected) return;
       const result = await api(
-        `/api/igrejas/${selected.id}/convites/${invite.id}`,
+        apiUrl(`/api/igrejas/${selected.id}/convites/${invite.id}`),
         { method: "DELETE" },
       );
       if (!result.ok) {

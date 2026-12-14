@@ -32,7 +32,8 @@ import { serializeSongFile } from "@/lib/song-io";
 import { parseThemesPackage, serializeThemesPackage } from "@/lib/theme-studio";
 import type { Settings } from "@/lib/types";
 import { Alert, Button, Card, CardTitle, Select } from "@/components/ui";
-import { downloadTextFile } from "./download";
+import { saveTextFile } from "./download";
+import { openTextFileNative } from "@/lib/platform/desktop";
 
 type ParsedBackup = Extract<BackupParseResult, { ok: true }>;
 
@@ -131,12 +132,14 @@ export function BackupPanel({
     );
   };
 
-  const exportComplete = () => {
-    const ok = downloadTextFile(
+  const exportComplete = async () => {
+    // Desktop (Fase 20): diálogo nativo "Salvar como"; web: download.
+    const ok = await saveTextFile(
       backupFileName(),
       serializeBackup(data),
       "application/json",
     );
+    if (ok === "cancelado") return;
     if (!ok) {
       setFeedback({
         kind: "erro",
@@ -151,7 +154,7 @@ export function BackupPanel({
     });
   };
 
-  const exportPartial = (kind: "biblioteca" | "culto" | "temas") => {
+  const exportPartial = async (kind: "biblioteca" | "culto" | "temas") => {
     let fileName: string;
     let content: string;
     let message: string;
@@ -173,7 +176,9 @@ export function BackupPanel({
       content = serializeThemesPackage(settings.customThemes);
       message = `${settings.customThemes.length} tema(s) personalizado(s) exportado(s) (arquivo de fundo local não vai). Volta pelo botão “Importar temas” aqui embaixo.`;
     }
-    if (!downloadTextFile(fileName, content, "application/json")) {
+    const saved = await saveTextFile(fileName, content, "application/json");
+    if (saved === "cancelado") return;
+    if (!saved) {
       setFeedback({
         kind: "erro",
         message: "Não consegui gerar o arquivo neste navegador.",
@@ -193,6 +198,20 @@ export function BackupPanel({
     setMode("mesclar");
     setPending({ parsed, sourceLabel });
     setFeedback(null);
+  };
+
+  /** Desktop: diálogo nativo; web/indisponível: input de arquivo. */
+  const chooseBackupFile = async () => {
+    const native = await openTextFileNative({
+      filterName: "Backup do LouvorPro (JSON)",
+      extensions: ["json"],
+    });
+    if (native.status === "lido") {
+      previewBackupText(native.text, `arquivo “${native.name}”`);
+      return;
+    }
+    if (native.status === "cancelado") return;
+    fileInputRef.current?.click();
   };
 
   const importBackupFile = async (file: File) => {
@@ -353,7 +372,7 @@ export function BackupPanel({
           className="mb-4"
           actions={
             <>
-              <Button size="sm" variant="primary" onClick={exportComplete}>
+              <Button size="sm" variant="primary" onClick={() => void exportComplete()}>
                 Exportar backup agora
               </Button>
               <Button
@@ -372,10 +391,10 @@ export function BackupPanel({
       )}
 
       <div className="flex flex-wrap gap-3">
-        <Button variant="primary" onClick={exportComplete}>
+        <Button variant="primary" onClick={() => void exportComplete()}>
           Exportar backup completo
         </Button>
-        <Button onClick={() => fileInputRef.current?.click()}>
+        <Button onClick={() => void chooseBackupFile()}>
           Importar backup…
         </Button>
         <input
@@ -511,11 +530,11 @@ export function BackupPanel({
         sobrescrever o que já existe.
       </p>
       <div className="mt-3 flex flex-wrap items-end gap-3">
-        <Button onClick={() => exportPartial("biblioteca")}>
+        <Button onClick={() => void exportPartial("biblioteca")}>
           Só a biblioteca
         </Button>
         <Button
-          onClick={() => exportPartial("temas")}
+          onClick={() => void exportPartial("temas")}
           disabled={settings.customThemes.length === 0}
         >
           Só os temas
@@ -551,7 +570,7 @@ export function BackupPanel({
               </option>
             ))}
           </Select>
-          <Button onClick={() => exportPartial("culto")}>Só este culto</Button>
+          <Button onClick={() => void exportPartial("culto")}>Só este culto</Button>
         </div>
       )}
 

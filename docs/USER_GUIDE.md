@@ -1179,3 +1179,36 @@ Em **Conta e equipe → Privacidade e seus dados**:
   some junto com a sua conta.
 - Quando a política de privacidade muda, o painel pede um novo
   aceite com link para a página — sem travar o uso nem o culto.
+
+## Aplicativo Windows (programa instalável)
+
+Além do navegador, o LouvorPro pode ser instalado como programa no
+Windows 10/11 do computador da igreja. É o mesmo aplicativo —
+biblioteca, plano do culto, Bíblia, temas e saídas — funcionando
+**completo e sem internet**. Instalar é executar o instalador
+recebido da equipe (não pede senha de administrador); se o Windows
+mostrar o aviso do SmartScreen, use **Mais informações → Executar
+assim mesmo** só com instalador de fonte confiável. A primeira
+instalação pode precisar de internet se o computador ainda não tiver
+o componente WebView2 da Microsoft; depois, o culto é offline.
+
+No aplicativo:
+
+- **Projeção em janela própria no monitor certo:** em Saídas de
+  projeção, **Detectar telas** lista os monitores e "Abrir telão
+  nesta tela" abre em tela cheia no projetor/TV. Fechar a projeção
+  não fecha o operador; reabrir volta ao conteúdo atual.
+- **Backup pelo diálogo do Windows:** exportar/importar backup abre
+  o "Salvar como/Abrir" do Windows — guarde no pendrive ou na sua
+  nuvem pessoal, como sempre.
+- **Atalhos globais opcionais** (desligados por padrão, em Ajustes
+  do operador): Ctrl+Alt+→/← avançar/voltar, Ctrl+Alt+P tela preta,
+  Ctrl+Alt+E emergência, mesmo com outra janela em foco.
+- **Conta e sincronização ainda não estão ligadas no aplicativo:**
+  ele trabalha em modo local neste computador e avisa isso na tela.
+  Para levar os dados a outro computador, use o backup. Nada é
+  enviado a serviço nenhum.
+- Abrir o LouvorPro de novo com ele já aberto só traz a janela do
+  operador para a frente — não abre um segundo operador.
+
+Detalhes, limites e o passo a passo completo: `docs/DESKTOP.md`.

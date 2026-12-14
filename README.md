@@ -41,6 +41,19 @@ npm run build   # build de produção
 npm start       # serve o build de produção
 ```
 
+## Aplicativo Windows (Tauri)
+
+O mesmo front-end como programa instalável offline no Windows 10/11
+(Fase 20, decisão D29 — guia completo em `docs/DESKTOP.md`, incluindo
+instalação na igreja, limites e checklist de homologação em Windows
+real):
+
+```bash
+npm run desktop:front   # front estático em out/ (sem servidor local)
+npm run desktop:dev     # janela nativa apontando para o dev server
+npm run desktop:build   # ícones + instaladores NSIS/MSI (exige Rust + MSVC no Windows)
+```
+
 ## O que já funciona (Fase 1 — núcleo do culto)
 
 - **Biblioteca de músicas** — cadastrar colando a letra (cada linha vira uma
