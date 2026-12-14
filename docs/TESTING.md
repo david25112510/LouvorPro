@@ -94,9 +94,16 @@ limit, CSRF, link de e-mail sem Host forjado, log redigido, XSS em
 importações/temas/mídia e auditoria estática de autorização e
 segredos) e `tests/privacy.test.ts` (inventário LGPD completo,
 exportação sem segredo, exclusão com graça, consentimento e
-autorização negativa — Fase 17; 355 testes no total. Banco real e e-mail real não são testáveis aqui:
+autorização negativa — Fase 17) e
+`tests/performance-accessibility.test.ts` (perfil de desempenho
+auto/manual, estado v11, busca em 2.000 músicas com teto de tempo
+generoso, contraste AA calculado da interface e dos temas, guarda
+de atalhos, regra de cache sem token, code splitting e presença de
+skip link/aria-live/foco por análise estática — Fase 18; 375 testes
+no total. Leitor de tela, teclado de ponta a ponta e hardware fraco
+reais homologam no piloto — checklist em `docs/ACCESSIBILITY.md`). Banco real e e-mail real não são testáveis aqui:
 migrations validam ao ligar o Neon, com `npm run db:check`
-somente leitura — ver `docs/DATABASE.md`).
+somente leitura — ver `docs/DATABASE.md`.
 Sincronização real entre aparelhos, IndexedDB/service worker em
 navegador de verdade e culto simulado de 2h offline não são
 testáveis aqui e homologam com a nuvem ligada e no piloto; o smoke

@@ -30,6 +30,7 @@ import {
   normalizeStreamProjection,
   normalizeStreamSettings,
 } from "./stream";
+import { normalizePerformanceTier } from "./performance";
 import {
   defaultSyncSettings,
   normalizeSyncMeta,
@@ -646,9 +647,9 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v10 (Fase 13), retrocompatível: campos novos são
+ * Estado da projeção v11 (Fase 18), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v10
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v11
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
  * segue como reserva do tema; a mensagem do palco, em `stage`, nunca é
  * renderizada fora da saída palco; o resumo do remoto, em `remote`,
@@ -669,6 +670,7 @@ export const projectionStateSchema = z.object({
       z.literal(8),
       z.literal(9),
       z.literal(10),
+      z.literal(11),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -745,6 +747,13 @@ export const projectionStateSchema = z.object({
     .optional()
     .transform((value) =>
       value === undefined ? undefined : normalizeStreamProjection(value),
+    ),
+  // Fase 18: nível de desempenho; quebrado vira "completo" na leitura.
+  performance: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizePerformanceTier(value),
     ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
@@ -1126,7 +1135,9 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 10,
+    version: 11,
+    // Estado anterior à Fase 18 ganha o visual completo aprovado.
+    performance: raw.performance ?? "completo",
     // Estado anterior à Fase 13 ganha a transmissão padrão
     // (lower-third clássico, sem contagem/créditos inventados).
     stream: raw.stream ?? normalizeStreamProjection(undefined),

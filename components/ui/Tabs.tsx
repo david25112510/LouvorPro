@@ -6,7 +6,7 @@
  * WAI-ARIA de tablist com ativação automática).
  */
 
-import { useRef, type KeyboardEvent } from "react";
+import { useId, useRef, type KeyboardEvent } from "react";
 
 export interface TabItem<T extends string> {
   value: T;
@@ -19,6 +19,7 @@ export function Tabs<T extends string>({
   onChange,
   label,
   className = "",
+  idPrefix,
 }: {
   items: readonly TabItem<T>[];
   value: T;
@@ -26,8 +27,15 @@ export function Tabs<T extends string>({
   /** Nome acessível do conjunto de abas. */
   label: string;
   className?: string;
+  /**
+   * Liga aba↔painel (id `aba-<prefixo>-<valor>` / aria-controls
+   * `painel-<prefixo>-<valor>`); quem usa monta o tabpanel com esse id.
+   */
+  idPrefix?: string;
 }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const generatedId = useId().replace(/[^a-zA-Z0-9]/g, "");
+  const uid = idPrefix ?? generatedId;
 
   const onKeyDown = (event: KeyboardEvent, index: number) => {
     let next: number | null = null;
@@ -58,11 +66,13 @@ export function Tabs<T extends string>({
             }}
             type="button"
             role="tab"
+            id={`aba-${uid}-${item.value}`}
+            aria-controls={idPrefix ? `painel-${uid}-${item.value}` : undefined}
             aria-selected={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.value)}
             onKeyDown={(event) => onKeyDown(event, index)}
-            className={`rounded-pilula px-5 py-2.5 text-base font-semibold whitespace-nowrap transition duration-200 ease-suave active:scale-[0.98] ${
+            className={`min-h-11 rounded-pilula px-5 py-2.5 text-base font-semibold whitespace-nowrap transition duration-200 ease-suave active:scale-[0.98] ${
               selected
                 ? "bg-dourado font-bold text-sobre-dourado shadow-brilho"
                 : "text-texto-secundario hover:bg-superficie-alta hover:text-texto"

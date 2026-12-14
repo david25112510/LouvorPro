@@ -344,7 +344,7 @@ test("estado v8 carrega palco saneado; estado antigo ganha padrão seguro", () =
       campoInventado: "ignorado",
     },
   });
-  assert.equal(parsed?.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(parsed?.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(parsed?.stage?.layout, "grade");
   assert.equal(parsed?.stage?.message?.text, "Última vez");
   assert.equal(parsed?.stage?.nextItemTitle, "Santa ceia");
@@ -356,7 +356,7 @@ test("estado v8 carrega palco saneado; estado antigo ganha padrão seguro", () =
 
   // Estado v7 (sem stage) continua válido e ganha o retorno padrão.
   const old = parseProjectionState({ ...baseState(), version: 7, stage: undefined });
-  assert.equal(old?.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(old?.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(old?.stage?.layout, "letra");
   assert.equal(old?.stage?.message, undefined);
   assert.equal(old?.stage?.timer, undefined);
@@ -402,7 +402,7 @@ test("resolução ao vivo: mensagem/cronômetro imediatos, contexto do conteúdo
       timer,
     },
   });
-  assert.equal(resolved.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(resolved.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(resolved.phrase, "Frase ao vivo");
   // …mas layout/mensagem/cronômetro valem na hora (comando do operador).
   assert.equal(resolved.stage?.layout, "letra-relogio");

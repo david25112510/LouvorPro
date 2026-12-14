@@ -2,14 +2,21 @@
 
 import { useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ThemePicker } from "@/components/themes/ThemePicker";
-import { ThemeStudio } from "@/components/themes/ThemeStudio";
+import { lazyPanel } from "@/components/LazyPanel";
 import { Alert, Button, Card, CardTitle } from "@/components/ui";
 import type { BeatState } from "@/hooks/useBeat";
 import { validateChurchLogoFile } from "@/lib/operator";
 import type { ThemeMediaMap } from "@/lib/repository";
 import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
 import type { Settings } from "@/lib/types";
-import { AudioPanel } from "./AudioPanel";
+const ThemeStudio = lazyPanel(
+  () => import("@/components/themes/ThemeStudio").then((m) => ({ default: m.ThemeStudio })),
+  "o estúdio de temas",
+);
+const AudioPanel = lazyPanel(
+  () => import("./AudioPanel").then((m) => ({ default: m.AudioPanel })),
+  "o painel de áudio",
+);
 import { ShortcutEditor } from "./ShortcutEditor";
 
 /**
@@ -164,6 +171,8 @@ export function OperatorSettings({
               {/* eslint-disable-next-line @next/next/no-img-element -- data URL local */}
               <img
                 src={churchLogo}
+                loading="lazy"
+                decoding="async"
                 alt="Logo da igreja guardado"
                 className="max-h-16 max-w-40 object-contain"
               />

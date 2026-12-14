@@ -468,7 +468,7 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(parsed.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(parsed.bible?.pages[0][0].role, "dirigente");
   assert.equal(parsed.bible?.nextText, "Próximo texto.");
   assert.equal(parsed.verseOfDay?.label, "Salmos 118:24");
@@ -493,6 +493,6 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(old);
-  assert.equal(old.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(old.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(old.verseOfDay, undefined);
 });

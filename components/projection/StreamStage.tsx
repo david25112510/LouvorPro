@@ -151,6 +151,7 @@ function ThemeBackground({
       {showMedia && mediaKind === "image" && mediaSrc && (
         // eslint-disable-next-line @next/next/no-img-element -- mídia local/URL do tema, sem otimização do Next
         <img
+          decoding="async"
           src={mediaSrc}
           alt=""
           onError={() => setFailedSrc(mediaSrc)}
@@ -645,13 +646,13 @@ function BibleBody({
           }}
         >
           {view.bibleReference}
-          <span className="ml-2 font-semibold normal-case opacity-60">
+          <span className="ml-2 font-semibold normal-case opacity-80">
             {bible.version}
           </span>
         </p>
       )}
       <p
-        className="mt-1 opacity-45"
+        className="mt-1 opacity-70"
         style={{
           fontSize: `calc(clamp(${compact ? 7 : 9}px, 1cqw, 13px) * ${settings.fontScale})`,
           color: settings.textColor,
@@ -748,6 +749,7 @@ function PlanBody({
     return plan.kind === "image" ? (
       // eslint-disable-next-line @next/next/no-img-element -- mídia informada pelo usuário, sem otimização do Next
       <img
+        decoding="async"
         src={plan.mediaRef}
         alt={plan.title}
         onError={() => setMediaFailed(true)}
@@ -897,6 +899,7 @@ function WaitingScreen({
         {view.churchLogoDataUrl ? (
           // eslint-disable-next-line @next/next/no-img-element -- data URL local do operador, sem otimização do Next
           <img
+            decoding="async"
             src={view.churchLogoDataUrl}
             alt=""
             className={compact ? "max-h-20 max-w-[60%] object-contain" : "max-h-[38cqh] max-w-[60cqw] object-contain"}
@@ -991,7 +994,7 @@ function WaitingScreen({
                 {view.verseOfDay.version}
               </span>
             </p>
-            <p className="mt-0.5 text-[10px] opacity-45">{view.verseOfDay.credit}</p>
+            <p className="mt-0.5 text-[10px] opacity-70">{view.verseOfDay.credit}</p>
           </div>
         )}
       </div>

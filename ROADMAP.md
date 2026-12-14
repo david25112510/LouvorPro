@@ -556,7 +556,7 @@ SaaS (22).
   operador é evolução futura; sem teste contra banco real neste
   ambiente; CI aguarda permissão de workflows; `npm audit` 403 aqui.
 
-### Fase 17 — Segurança e privacidade (OWASP/LGPD) · implementada, aguardando publicação/merge
+### Fase 17 — Segurança e privacidade (OWASP/LGPD) · mergeada no PR #21
 
 - **Objetivo:** produto seguro por padrão e em conformidade com a LGPD.
 - **Escopo:** revisão OWASP (headers, CSP, CSRF, rate limit distribuído,
@@ -565,8 +565,7 @@ SaaS (22).
 - **Critérios de aceite:** checklist OWASP aplicável revisado e registrado em
   `SECURITY.md`; direitos LGPD atendidos (acesso, exportação, exclusão);
   `npm audit` sem vulnerabilidade alta conhecida sem mitigação registrada.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Auditoria completa sem achado crítico/alto
+- **Estado:** mergeada no PR #21. Auditoria completa sem achado crítico/alto
   (tabela em `SECURITY.md`): headers/CSP por classe de rota
   (projeção incorporável só pela própria origem, captura OBS/vMix
   intacta), proxy CSRF/tipo/teto nas mutações da API, rate limit
@@ -585,7 +584,7 @@ SaaS (22).
   workflows e checklist jurídico pré-lançamento como decisão do
   David.
 
-### Fase 18 — Performance e acessibilidade · planejada
+### Fase 18 — Performance e acessibilidade · implementada, aguardando publicação/merge
 
 - **Objetivo:** rápido no computador da igreja e usável por todo mundo.
 - **Escopo:** orçamento de performance (carregamento, animação), redução de
@@ -593,6 +592,24 @@ SaaS (22).
   `prefers-reduced-motion`), testes em hardware modesto.
 - **Critérios de aceite:** métricas registradas antes/depois; operação
   completa só por teclado; animação fluida no computador modesto de teste.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Medido antes/depois (`docs/PERFORMANCE.md`):
+  chunk do operador 255.506 → 102.360 B (−60%), busca em 2.000
+  músicas ~110 ms → ~1 ms quente; painéis pesados sob demanda com
+  preparo offline pré-carregando tudo (cache `louvorpro-v9`, regra
+  de token da Fase 17 intacta), modo de desempenho
+  auto/completo/equilibrado/leve só neste computador (estado v11),
+  listas incrementais. Acessibilidade WCAG 2.2 AA como alvo
+  (`docs/ACCESSIBILITY.md`): skip link, foco visível, abas
+  completas, atalhos sem conflito com campo/controle/abas,
+  aria-live da troca do telão, contraste calculado e testado,
+  alvos de 44px, zoom 200%, reduced-motion. Decisão D27, 375
+  testes. Limites declarados: sem hardware real de igreja, leitor
+  de tela real nem Lighthouse neste ambiente — checklist de
+  homologação manual em `docs/ACCESSIBILITY.md` para o piloto;
+  total de JS sobe ~10% por duplicação entre chunks (declarado);
+  nuvem desligada, CI aguardando permissão de workflows,
+  `npm audit` 403 aqui.
 
 ### Fase 19 — Backup e recuperação · planejada
 

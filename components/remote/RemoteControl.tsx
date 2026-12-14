@@ -305,13 +305,16 @@ export function RemoteControl() {
     phase === "aprovado" && canRoleCommand(role, type);
 
   return (
-    <main className="min-h-screen bg-noite px-4 py-6 text-texto">
+    <main id="conteudo-remoto" className="min-h-screen bg-noite px-4 py-6 text-texto">
+      <a href="#conteudo-remoto" className="skip-link">
+        Pular para o conteúdo
+      </a>
       <div className="mx-auto w-full max-w-xl">
         <header className="mb-5 flex items-center justify-between gap-3">
-          <span className="inline-flex items-center gap-2 font-display text-lg font-black">
+          <h1 className="inline-flex items-center gap-2 font-display text-lg font-black">
             <LogoSymbol className="h-8 w-8" />
             LouvorPro Remoto
-          </span>
+          </h1>
           <StatusBadge
             tone={connected ? "sucesso" : "perigo"}
             pulsing={connected}
@@ -462,6 +465,7 @@ export function RemoteControl() {
             {error && <Alert tone="perigo">{error}</Alert>}
 
             <Card className="text-center">
+              <div aria-live="polite" aria-atomic="true">
               <p className="text-xs font-bold tracking-wider text-texto-suave uppercase">
                 {state?.title || "LouvorPro"}
                 {state?.section ? ` · ${state.section}` : ""}
@@ -489,6 +493,7 @@ export function RemoteControl() {
                   {state.nextPhrase}
                 </p>
               )}
+              </div>
               {feedback && (
                 <p className="mt-4 text-sm font-bold text-dourado-luminoso" role="status">
                   {feedback}
@@ -545,7 +550,7 @@ export function RemoteControl() {
                           void sendCommand("planItem", { itemId: item.id })
                         }
                         aria-current={item.current ? "true" : undefined}
-                        className={`flex w-full touch-manipulation items-center justify-between gap-3 rounded-cartao border px-4 py-3 text-left transition active:scale-[0.99] disabled:cursor-default ${
+                        className={`flex min-h-11 w-full touch-manipulation items-center justify-between gap-3 rounded-cartao border px-4 py-3 text-left transition active:scale-[0.99] disabled:cursor-default ${
                           item.current
                             ? "border-dourado/60 bg-dourado/15 font-black text-dourado-luminoso"
                             : "border-linha bg-superficie-fundo text-texto-secundario"

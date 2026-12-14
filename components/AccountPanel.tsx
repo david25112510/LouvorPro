@@ -16,7 +16,14 @@ import {
   PRIVACY_POLICY_VERSION,
   privacyAcceptanceCurrent,
 } from "@/lib/privacy";
-import { TeamPanel } from "./TeamPanel";
+import { lazyPanel } from "@/components/LazyPanel";
+
+// Fase 18: equipe só aparece logado e com o painel aberto — fora do
+// pacote inicial do operador.
+const TeamPanel = lazyPanel(
+  () => import("./TeamPanel").then((m) => ({ default: m.TeamPanel })),
+  "o painel da equipe",
+);
 
 export interface AccountUser {
   id: string;

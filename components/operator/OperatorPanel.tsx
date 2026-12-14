@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
-import { BiblePanel } from "@/components/bible/BiblePanel";
+import { DeferredMount, lazyPanel } from "@/components/LazyPanel";
 import { Stage } from "@/components/Stage";
 import {
   Badge,
@@ -49,11 +49,43 @@ import type {
   TransitionType,
 } from "@/lib/types";
 import type { RemoteOperatorState } from "@/hooks/useRemoteOperator";
-import { OperatorSettings } from "./OperatorSettings";
-import { OutputsPanel } from "./OutputsPanel";
-import { RemotePanel } from "./RemotePanel";
-import { StageMonitorPanel } from "./StageMonitorPanel";
-import { StreamPanel } from "./StreamPanel";
+import {
+  LIST_PAGE_SIZE,
+  PERFORMANCE_MODE_LABELS,
+  PERFORMANCE_MODES,
+  PERFORMANCE_TIER_LABELS,
+  visibleSlice,
+  type PerformanceMode,
+  type ResolvedPerformance,
+} from "@/lib/performance";
+import { ariaKeyShortcut } from "@/lib/accessibility";
+// Fase 18: painéis abaixo do caminho crítico (Bíblia, palco,
+// remoto, transmissão, saídas, ajustes) baixam sob demanda; o
+// preparo offline pré-carrega todos (components/LazyPanel.tsx).
+const BiblePanel = lazyPanel(
+  () => import("@/components/bible/BiblePanel").then((m) => ({ default: m.BiblePanel })),
+  "o painel da Bíblia",
+);
+const OperatorSettings = lazyPanel(
+  () => import("./OperatorSettings").then((m) => ({ default: m.OperatorSettings })),
+  "os ajustes do operador",
+);
+const OutputsPanel = lazyPanel(
+  () => import("./OutputsPanel").then((m) => ({ default: m.OutputsPanel })),
+  "as saídas de projeção",
+);
+const RemotePanel = lazyPanel(
+  () => import("./RemotePanel").then((m) => ({ default: m.RemotePanel })),
+  "o controle remoto",
+);
+const StageMonitorPanel = lazyPanel(
+  () => import("./StageMonitorPanel").then((m) => ({ default: m.StageMonitorPanel })),
+  "o retorno do palco",
+);
+const StreamPanel = lazyPanel(
+  () => import("./StreamPanel").then((m) => ({ default: m.StreamPanel })),
+  "o painel de transmissão",
+);
 
 export interface OperatorPanelProps {
   previewState: ProjectionState;
@@ -126,6 +158,10 @@ export interface OperatorPanelProps {
   /** Fase 13: contagem da live (instante final) e seu comando. */
   streamCountdownEndsAt: number | null;
   onStreamCountdown: (endsAt: number | null) => void;
+  /** Fase 18: desempenho deste computador (auto/manual, só local). */
+  performanceMode: PerformanceMode;
+  performanceResolved: ResolvedPerformance;
+  onPerformanceMode: (mode: PerformanceMode) => void;
 }
 
 const DISPLAY_LABELS: Record<string, string> = {
@@ -163,6 +199,9 @@ export function OperatorPanel(props: OperatorPanelProps) {
     onGoTo,
   } = props;
   const [libraryQuery, setLibraryQuery] = useState("");
+  // Fase 18: lista incremental — biblioteca grande não monta
+  // milhares de botões de uma vez no caminho crítico.
+  const [libraryVisible, setLibraryVisible] = useState(LIST_PAGE_SIZE);
   const previewMode = settings.operatorMode === "preview";
   // inputRef vai separado: o objeto do painel não carrega ref.
   const { inputRef: _bibleInputRef, ...biblePanelState } = bible;
@@ -182,6 +221,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
     () => filterSongs(songs, { query: libraryQuery }),
     [libraryQuery, songs],
   );
+  const libraryPage = visibleSlice(librarySongs, libraryVisible);
 
   const kbd = (code: string) => (
     <kbd className="rounded-md border border-linha-forte bg-superficie-alta px-1.5 py-0.5 font-sans text-xs font-bold text-texto">
@@ -233,6 +273,26 @@ export function OperatorPanel(props: OperatorPanelProps) {
         <span className="text-sm text-texto-suave">
           Sync: {props.syncStatus}
         </span>
+        <span className="inline-flex flex-wrap items-center gap-2">
+          <Select
+            label="Desempenho do telão neste computador"
+            labelHidden
+            value={props.performanceMode}
+            onChange={(event) =>
+              props.onPerformanceMode(event.target.value as PerformanceMode)
+            }
+          >
+            {PERFORMANCE_MODES.map((mode) => (
+              <option key={mode} value={mode}>
+                Desempenho: {PERFORMANCE_MODE_LABELS[mode]}
+              </option>
+            ))}
+          </Select>
+          <span className="text-sm text-texto-suave">
+            agora: {PERFORMANCE_TIER_LABELS[props.performanceResolved.tier]} (
+            {props.performanceResolved.reason})
+          </span>
+        </span>
         <span className="ml-auto flex flex-wrap items-center gap-2">
           <span className="text-sm font-semibold text-texto-suave">Modo:</span>
           <Button
@@ -272,8 +332,11 @@ export function OperatorPanel(props: OperatorPanelProps) {
       </Card>
 
       <div className="grid items-start gap-6 lg:grid-cols-[320px_minmax(0,1fr)] xl:grid-cols-[350px_minmax(0,1fr)_minmax(0,1fr)]">
-        {/* 1 + 2 · Biblioteca de conteúdos e plano do culto */}
-        <div className="space-y-6">
+        {/* 1 + 2 · Biblioteca de conteúdos e plano do culto.
+            Fase 18: em tela estreita (celular/tablet/zoom 200%) a
+            prévia com avançar/voltar vem primeiro — função crítica
+            sem rolar a página inteira no meio do culto. */}
+        <div className="order-2 space-y-6 lg:order-none">
           <Card as="section" aria-label="Biblioteca de conteúdos">
             <CardTitle className="mb-3">1 · Biblioteca de conteúdos</CardTitle>
             <Input
@@ -281,16 +344,24 @@ export function OperatorPanel(props: OperatorPanelProps) {
               labelHidden
               placeholder="Buscar música, trecho, autor…"
               value={libraryQuery}
-              onChange={(event) => setLibraryQuery(event.target.value)}
+              onChange={(event) => {
+                setLibraryQuery(event.target.value);
+                setLibraryVisible(LIST_PAGE_SIZE);
+              }}
             />
+            <p className="mt-2 text-sm text-texto-suave" aria-live="polite">
+              {librarySongs.length === 0
+                ? "Nenhuma música encontrada."
+                : `${librarySongs.length} música(s)${libraryPage.remaining > 0 ? ` — mostrando ${libraryPage.visible.length}` : ""}.`}
+            </p>
             <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto pr-1">
-              {librarySongs.map((song) => (
+              {libraryPage.visible.map((song) => (
                 <li key={song.id}>
                   <button
                     type="button"
                     onClick={() => onGoTo(song.id, 0)}
                     aria-current={song.id === currentSong?.id || undefined}
-                    className={`w-full rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
+                    className={`min-h-11 w-full rounded-campo px-3 py-2 text-left transition duration-200 ease-suave ${
                       song.id === currentSong?.id
                         ? "bg-dourado font-bold text-sobre-dourado"
                         : "bg-superficie-fundo text-texto-secundario hover:bg-superficie-alta hover:text-texto"
@@ -306,12 +377,18 @@ export function OperatorPanel(props: OperatorPanelProps) {
                   </button>
                 </li>
               ))}
-              {librarySongs.length === 0 && (
-                <li className="px-1 py-2 text-sm text-texto-suave">
-                  Nenhuma música encontrada.
-                </li>
-              )}
             </ul>
+            {libraryPage.remaining > 0 && (
+              <Button
+                size="sm"
+                className="mt-2"
+                onClick={() =>
+                  setLibraryVisible((current) => current + LIST_PAGE_SIZE)
+                }
+              >
+                Mostrar mais ({libraryPage.remaining} restantes)
+              </Button>
+            )}
             <Button size="sm" className="mt-3" onClick={props.onOpenLibrary}>
               Gerenciar biblioteca
             </Button>
@@ -463,7 +540,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
         </div>
 
         {/* 3 · Pré-visualização */}
-        <Card as="section" aria-label="Pré-visualização">
+        <Card as="section" aria-label="Pré-visualização" className="order-1 lg:order-none">
           <CardTitle className="mb-3">3 · Pré-visualização</CardTitle>
           <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
             <Stage
@@ -493,10 +570,10 @@ export function OperatorPanel(props: OperatorPanelProps) {
               : ""}
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button onClick={props.onPrev}>
+            <Button onClick={props.onPrev} aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.prev)}>
               ← Anterior {kbd(settings.shortcuts.prev)}
             </Button>
-            <Button variant="primary" size="lg" onClick={props.onNext}>
+            <Button variant="primary" size="lg" onClick={props.onNext} aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.next)}>
               {currentSong && !bible.projecting
                 ? "Próxima frase"
                 : "Próximo item"}{" "}
@@ -512,6 +589,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
                 variant="primary"
                 size="lg"
                 disabled={commands.frozen}
+                aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.sendLive)}
                 onClick={props.onSendLive}
               >
                 Enviar ao vivo {kbd(settings.shortcuts.sendLive)}
@@ -624,7 +702,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
         <Card
           as="section"
           aria-label="Projeção ao vivo"
-          className="lg:col-span-2 xl:col-span-1"
+          className="order-3 lg:order-none lg:col-span-2 xl:col-span-1"
         >
           <CardTitle className="mb-3">4 · Projeção ao vivo</CardTitle>
           <div className="relative aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado">
@@ -661,6 +739,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.emergency ? "danger" : "secondary"}
               aria-pressed={commands.emergency}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.emergency)}
               onClick={() => props.onCommand("toggleEmergency")}
             >
               Emergência {kbd(settings.shortcuts.emergency)}
@@ -668,6 +747,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.displayMode === "black" ? "primary" : "secondary"}
               aria-pressed={commands.displayMode === "black"}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.black)}
               onClick={() => props.onCommand("toggleBlack")}
             >
               Tela preta {kbd(settings.shortcuts.black)}
@@ -675,6 +755,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.displayMode === "logo" ? "primary" : "secondary"}
               aria-pressed={commands.displayMode === "logo"}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.logo)}
               onClick={() => props.onCommand("toggleLogo")}
             >
               Logo {kbd(settings.shortcuts.logo)}
@@ -682,6 +763,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.displayMode === "hidden" ? "primary" : "secondary"}
               aria-pressed={commands.displayMode === "hidden"}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.hidden)}
               onClick={() => props.onCommand("toggleHidden")}
             >
               Ocultar letras {kbd(settings.shortcuts.hidden)}
@@ -689,6 +771,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.frozen ? "primary" : "secondary"}
               aria-pressed={commands.frozen}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.freeze)}
               onClick={() => props.onCommand("toggleFreeze")}
             >
               Congelar {kbd(settings.shortcuts.freeze)}
@@ -696,6 +779,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             <Button
               variant={commands.animationsPaused ? "primary" : "secondary"}
               aria-pressed={commands.animationsPaused}
+              aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.pauseAnimations)}
               onClick={() => props.onCommand("togglePauseAnimations")}
             >
               Pausar animações {kbd(settings.shortcuts.pauseAnimations)}
@@ -783,62 +867,77 @@ export function OperatorPanel(props: OperatorPanelProps) {
         </Card>
       </div>
 
-      <StageMonitorPanel
-        settings={settings}
-        setSettings={setSettings}
-        liveState={liveState}
-        stageMessage={props.stageMessage}
-        onSendStageMessage={props.onSendStageMessage}
-        onClearStageMessage={props.onClearStageMessage}
-        serviceTimer={props.serviceTimer}
-        onTimerCommand={props.onTimerCommand}
-        stageConnection={props.outputConnections.stage}
-        onOpenStage={() => props.onOpenOutput("stage")}
-      />
+      <DeferredMount label="Retorno do palco">
+        <StageMonitorPanel
+          settings={settings}
+          setSettings={setSettings}
+          liveState={liveState}
+          stageMessage={props.stageMessage}
+          onSendStageMessage={props.onSendStageMessage}
+          onClearStageMessage={props.onClearStageMessage}
+          serviceTimer={props.serviceTimer}
+          onTimerCommand={props.onTimerCommand}
+          stageConnection={props.outputConnections.stage}
+          onOpenStage={() => props.onOpenOutput("stage")}
+        />
+      </DeferredMount>
 
-      <RemotePanel
-        settings={settings}
-        setSettings={setSettings}
-        remote={props.remote}
-      />
+      <DeferredMount
+        label="Controle remoto"
+        forceMount={props.remote.devices.some(
+          (device) => device.status === "pending",
+        )}
+      >
+        <RemotePanel
+          settings={settings}
+          setSettings={setSettings}
+          remote={props.remote}
+        />
+      </DeferredMount>
 
-      <StreamPanel
-        settings={settings}
-        setSettings={setSettings}
-        liveState={liveState}
-        churchLogo={props.churchLogo}
-        streamConnection={props.outputConnections.stream}
-        onOpenStream={() => props.onOpenOutput("stream")}
-        countdownEndsAt={props.streamCountdownEndsAt}
-        onCountdown={props.onStreamCountdown}
-      />
+      <DeferredMount label="Transmissão e streaming">
+        <StreamPanel
+          settings={settings}
+          setSettings={setSettings}
+          liveState={liveState}
+          churchLogo={props.churchLogo}
+          streamConnection={props.outputConnections.stream}
+          onOpenStream={() => props.onOpenOutput("stream")}
+          countdownEndsAt={props.streamCountdownEndsAt}
+          onCountdown={props.onStreamCountdown}
+        />
+      </DeferredMount>
 
-      <OutputsPanel
-        settings={settings}
-        setSettings={setSettings}
-        outputConnections={props.outputConnections}
-        onOpenOutput={props.onOpenOutput}
-        onProjectInPage={props.onProjectInPage}
-        onForgetGeometry={props.onForgetGeometry}
-      />
+      <DeferredMount label="Saídas de projeção">
+        <OutputsPanel
+          settings={settings}
+          setSettings={setSettings}
+          outputConnections={props.outputConnections}
+          onOpenOutput={props.onOpenOutput}
+          onProjectInPage={props.onProjectInPage}
+          onForgetGeometry={props.onForgetGeometry}
+        />
+      </DeferredMount>
 
-      <OperatorSettings
-        settings={settings}
-        setSettings={setSettings}
-        beatFlash={props.beatFlash}
-        emergency={commands.emergency}
-        beat={props.beat}
-        referenceBpm={props.referenceBpm}
-        bpmFromSong={props.bpmFromSong}
-        songTitle={currentSong?.title ?? null}
-        effectiveBeatsPerBar={props.effectiveBeatsPerBar}
-        beatsFromSong={props.beatsFromSong}
-        autoAdvanceProgress={props.autoAdvanceProgress}
-        churchLogo={props.churchLogo}
-        onLogoChange={props.onLogoChange}
-        themeMedia={props.themeMedia}
-        onThemeMediaChange={props.onThemeMediaChange}
-      />
+      <DeferredMount label="Ajustes do operador">
+        <OperatorSettings
+          settings={settings}
+          setSettings={setSettings}
+          beatFlash={props.beatFlash}
+          emergency={commands.emergency}
+          beat={props.beat}
+          referenceBpm={props.referenceBpm}
+          bpmFromSong={props.bpmFromSong}
+          songTitle={currentSong?.title ?? null}
+          effectiveBeatsPerBar={props.effectiveBeatsPerBar}
+          beatsFromSong={props.beatsFromSong}
+          autoAdvanceProgress={props.autoAdvanceProgress}
+          churchLogo={props.churchLogo}
+          onLogoChange={props.onLogoChange}
+          themeMedia={props.themeMedia}
+          onThemeMediaChange={props.onThemeMediaChange}
+        />
+      </DeferredMount>
     </div>
   );
 }

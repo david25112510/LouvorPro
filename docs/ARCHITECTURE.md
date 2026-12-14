@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–16
-da evolução mergeadas, a Fase 16 no PR #20; Fase 17 da evolução —
-segurança e privacidade — implementada em 2026-12-13, aguardando
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–17
+da evolução mergeadas, a Fase 17 no PR #21; Fase 18 da evolução —
+performance e acessibilidade — implementada em 2026-12-13, aguardando
 publicação/merge; nuvem ainda desligada). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
@@ -217,7 +217,54 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Segurança e privacidade (Fase 17, implementada, aguardando publicação/merge)
+## Performance e acessibilidade (Fase 18, implementada, aguardando publicação/merge)
+
+Rápido no computador da igreja e usável por todo mundo (decisão D27;
+números antes/depois em `docs/PERFORMANCE.md`, alvo WCAG 2.2 AA e
+checklist manual em `docs/ACCESSIBILITY.md`):
+
+- **Núcleos puros** `lib/performance.ts` (modo auto/manual, nível
+  resolvido por sinais do aparelho, perfil de efeitos do telão,
+  orçamento de partículas, lista incremental) e
+  `lib/accessibility.ts` (contraste calculado dos tokens, guarda
+  de atalhos, anúncio ao leitor de tela) — testados em
+  `tests/performance-accessibility.test.ts` (375 testes no total).
+- **Code splitting:** Bíblia, biblioteca, plano, estúdio de temas,
+  transmissão, palco, remoto, saídas, ajustes e equipe são chunks
+  sob demanda (`components/LazyPanel.tsx`, com erro claro offline
+  e botão de tentar de novo); painéis abaixo da dobra só montam
+  ao rolar perto ou pelo botão "Abrir painel" (pareamento pendente
+  força a montagem). Chunk do operador: 255.506 → 102.360 B
+  (−60% bruto, −55% gzip); total de JS sobe ~10% por duplicação
+  entre chunks — declarado em `docs/PERFORMANCE.md`.
+- **Offline sem quebrar:** "Preparar para offline" pré-carrega
+  todos os painéis sob demanda e o service worker guarda os
+  estáticos referenciados pelo HTML do shell; cache
+  `louvorpro-v9`; regra da Fase 17 intacta (`?token=`/`?codigo=`
+  e `/api/*` nunca cacheiam; núcleo `shouldCacheUrl`).
+- **Desempenho do telão:** escolha só neste computador
+  (`louvorpro.performance-mode.v1`), nível resolvido no estado da
+  projeção **v11** como comando imediato; completo = visual
+  aprovado, equilibrado/leve cortam blur/grão/partículas/filter
+  reativo/vídeo de fundo. Prévia compacta no máximo equilibrado;
+  aba oculta pausa animação/vídeo/pulso;
+  `prefers-reduced-motion` manda por cima de tudo.
+- **Busca/listas:** índice de busca memoizado por música
+  (WeakMap) com pré-aquecimento em tempo ocioso — 2.000 músicas:
+  ~110 ms → ~1 ms por busca quente; versículos dobrados por livro
+  na busca bíblica; listas em lotes de 60 com "Mostrar mais".
+- **Acessibilidade:** skip link, foco visível, abas
+  tablist/tab/tabpanel, atalhos sem roubar tecla de campo/
+  controle/abas, `aria-live` da troca do telão (nunca palavra por
+  palavra), contraste AA calculado e testado (interface e temas),
+  alvos ≥44px, zoom 200% sem rolagem horizontal (prévia primeiro
+  em tela estreita), cores forçadas respeitadas.
+- **Limites declarados:** sem hardware real de igreja, leitor de
+  tela real nem Lighthouse neste ambiente — homologação manual no
+  checklist de `docs/ACCESSIBILITY.md`; nuvem desligada; CI
+  aguardando permissão de workflows; `npm audit` 403 aqui.
+
+## Segurança e privacidade (Fase 17, mergeada no PR #21)
 
 Auditoria OWASP/LGPD completa sem achado crítico/alto (tabela de
 achados em `SECURITY.md`; decisão D26; privacidade em

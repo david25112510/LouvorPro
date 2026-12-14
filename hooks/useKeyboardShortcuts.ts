@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { resolveShortcutAction } from "@/lib/operator";
+import { shouldIgnoreShortcut } from "@/lib/accessibility";
 import type { ShortcutAction, ShortcutMap } from "@/lib/types";
 
 export interface KeyboardShortcuts {
@@ -39,15 +40,17 @@ export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts): void {
         return;
       }
       const target = event.target as HTMLElement | null;
-      if (
+      // Fase 18 (acessibilidade): a guarda pura decide — digitando
+      // em campo nenhum atalho dispara; Espaço/Enter em controle
+      // focado é do controle; setas dentro de abas são das abas.
+      const editable = Boolean(
         target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.tagName === "SELECT" ||
-          target.isContentEditable)
-      ) {
-        return;
-      }
+          (target.tagName === "INPUT" ||
+            target.tagName === "TEXTAREA" ||
+            target.tagName === "SELECT" ||
+            target.isContentEditable),
+      );
+      if (editable) return;
       const action = resolveShortcutAction(map, event.code);
       if (!action) return;
       // Busca na Bíblia funciona de qualquer aba do operador; o resto só
@@ -58,13 +61,24 @@ export function useKeyboardShortcuts(shortcuts: KeyboardShortcuts): void {
       } else if (!navigationEnabled) {
         return;
       }
-      // Espaço/Enter com botão focado clicaria o botão E dispararia o
-      // atalho: o clique do botão vence, o atalho não dispara.
-      const buttonFocused =
-        target?.tagName === "BUTTON" || target?.closest?.("button") != null;
+      const activatable = Boolean(
+        target?.closest?.(
+          "button, a[href], summary, [role='button'], [role='tab'], [role='switch'], [role='checkbox']",
+        ),
+      );
+      const arrowNavigable = Boolean(
+        target?.closest?.("[role='tablist'], [role='listbox'], [role='slider']"),
+      );
       if (
-        (event.code === "Space" || event.code === "Enter") &&
-        buttonFocused
+        shouldIgnoreShortcut(
+          {
+            tagName: target?.tagName ?? null,
+            editable,
+            activatable,
+            arrowNavigable,
+          },
+          event.code,
+        )
       ) {
         return;
       }

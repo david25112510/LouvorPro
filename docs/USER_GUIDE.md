@@ -97,6 +97,33 @@ Proteções que continuam valendo: segurar a tecla não avança várias
 frases, digitar num campo não mexe na letra, e espaço/Enter com um botão
 focado clica o botão em vez de avançar.
 
+Atalhos padrão: **Espaço** próxima frase, **←** anterior, **Enter**
+enviar prévia ao vivo, **E** emergência, **P** tela preta, **L** logo,
+**O** ocultar letras, **F** congelar, **A** pausar animações, **T**
+trocar tema, **B** ou **Ctrl+K** buscar na Bíblia. Quem navega por
+teclado encontra **"Pular para o conteúdo"** no primeiro Tab, foco
+sempre visível e setas funcionando nas abas sem mexer na letra; quem
+usa leitor de tela ouve a troca de frase/comando do telão (sem anúncio
+palavra por palavra).
+
+## Desempenho neste computador
+
+Na barra de indicadores há o seletor **Desempenho**: **Automático**
+(padrão — o app sente se o computador é fraco e reduz os efeitos),
+**Completo** (visual aprovado cheio), **Equilibrado** (menos
+partículas, sem grão nem blur pesado) e **Leve** (sem decoração nem
+vídeo de fundo, só o fundo do tema e a letra). Trocar vale na hora no
+telão, mesmo em modo prévia ou congelado, e a escolha fica **só neste
+computador** — outro aparelho tem a dele. Se a animação engasgar no
+computador da igreja, use Equilibrado ou Leve sem medo: a letra e a
+leitura não mudam. Se o sistema estiver com "reduzir movimento"
+ligado, o telão acalma sozinho em qualquer modo.
+
+Painéis abaixo da tela principal (palco, remoto, transmissão, saídas,
+ajustes) só carregam quando você rola até eles ou clica em **Abrir
+painel** — o culto abre mais rápido. Pedido de pareamento do remoto
+abre o painel sozinho para você aprovar.
+
 ## Indicadores: o que cada um quer dizer
 
 - **Projeção conectada**: a janela do telão confirmou presença há poucos
@@ -907,8 +934,9 @@ computadores — nunca requisito para operar.
 1. Abra o LouvorPro no computador do culto com internet e, se a
    igreja usa conta, faça login e deixe sincronizar.
 2. No painel de sincronização (logo abaixo do painel de conta),
-   clique em **Preparar para offline**: o app e os 66 livros da
-   Bíblia ficam guardados neste aparelho.
+   clique em **Preparar para offline**: o app (inclusive os painéis
+   que só carregam ao abrir, como Bíblia, temas e transmissão) e os
+   66 livros da Bíblia ficam guardados neste aparelho.
 3. Confira o plano do culto, os temas e o logo — eles já moram neste
    aparelho. Tradução bíblica importada também fica aqui (importe
    antes, se for usar).

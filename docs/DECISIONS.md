@@ -780,3 +780,36 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   (controlador, DPO, bases legais do dado sensível, operadores e
   transferência internacional, menores, termos) como decisão do
   David em `docs/PRIVACY.md`.
+
+## D27 — Desempenho é do aparelho, acessibilidade é do produto
+
+- **Data:** 2026-12-13 (Fase 18 da evolução).
+- **Contexto:** o LouvorPro roda em computador de igreja (hardware
+  fraco, Wi-Fi instável) com telão animado e operador voluntário.
+  Medido antes: chunk do operador com 255.506 B (tudo junto —
+  Bíblia, temas, transmissão, equipe), busca em biblioteca de
+  2.000 músicas a ~110 ms por tecla, efeitos caros sempre ligados
+  (blur grande, grão com mix-blend, filter no fundo a cada frame
+  do pulso) e atalhos que roubavam tecla das abas/botões focados.
+- **Decisão:** medir antes de otimizar e registrar os números
+  (`docs/PERFORMANCE.md`). Painéis fora do caminho crítico viram
+  chunks sob demanda com erro claro offline; o preparo offline
+  pré-carrega todos e o service worker guarda os estáticos do
+  shell (cache `louvorpro-v9`, regra de token da Fase 17 intacta).
+  Modo de desempenho (auto/completo/equilibrado/leve) guardado só
+  neste computador — não sincroniza nem entra no backup, porque
+  hardware não é dado da igreja — com o nível resolvido no estado
+  da projeção v11 como comando imediato; completo reproduz o
+  visual aprovado e `prefers-reduced-motion` manda por cima.
+  Busca com índice memoizado e listas incrementais. Acessibilidade
+  WCAG 2.2 AA como alvo com contraste calculado/testado, guarda de
+  atalhos pura, skip link, aria-live da troca do telão e alvos de
+  44px (`docs/ACCESSIBILITY.md`).
+- **Consequência:** operador abre ~60% mais leve e busca fica
+  instantânea mesmo com biblioteca grande, sem mudar o visual de
+  quem tem computador bom e sem quebrar o offline. Em troca: o
+  total de JS sobe ~10% (duplicação entre chunks sob demanda,
+  declarado), o automático depende de sinais aproximados do
+  navegador (a escolha manual sempre vence) e fluidez/leitor de
+  tela reais só homologam no piloto — checklist manual registrado,
+  sem afirmar o que não foi testado.

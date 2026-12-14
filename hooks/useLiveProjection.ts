@@ -17,6 +17,7 @@ import type { StreamImmediate } from "@/lib/stream";
 import type {
   OperatorMode,
   OutputSettings,
+  PerformanceTier,
   ProjectionAudio,
   ProjectionState,
   RemoteProjection,
@@ -59,8 +60,10 @@ export function useLiveProjection(input: {
    * valem na hora, não são conteúdo do telão.
    */
   stream?: StreamImmediate;
+  /** Desempenho (Fase 18): nível deste computador, vale na hora. */
+  performance?: PerformanceTier;
 }) {
-  const { preview, mode, churchLogo, outputs, audio, stage, remote, stream } =
+  const { preview, mode, churchLogo, outputs, audio, stage, remote, stream, performance } =
     input;
   const [commands, setCommands] =
     useState<LiveCommands>(DEFAULT_LIVE_COMMANDS);
@@ -80,6 +83,7 @@ export function useLiveProjection(input: {
     stage: StageImmediate;
     remote?: RemoteProjection;
     stream?: StreamImmediate;
+    performance?: PerformanceTier;
   } | null>(null);
   if (
     lastResolution === null ||
@@ -91,7 +95,8 @@ export function useLiveProjection(input: {
     lastResolution.audio !== audio ||
     lastResolution.stage !== stage ||
     lastResolution.remote !== remote ||
-    lastResolution.stream !== stream
+    lastResolution.stream !== stream ||
+    lastResolution.performance !== performance
   ) {
     const first = lastResolution === null;
     setLastResolution({
@@ -104,6 +109,7 @@ export function useLiveProjection(input: {
       stage,
       remote,
       stream,
+      performance,
     });
     setLiveState((previous) =>
       resolveLiveState({
@@ -117,6 +123,7 @@ export function useLiveProjection(input: {
         stage,
         remote,
         stream,
+        performance,
       }),
     );
   }
@@ -170,9 +177,10 @@ export function useLiveProjection(input: {
         stage,
         remote,
         stream,
+        performance,
       }),
     );
-  }, [audio, churchLogo, commands, outputs, preview, remote, stage, stream]);
+  }, [audio, churchLogo, commands, outputs, performance, preview, remote, stage, stream]);
 
   /** Backup importado: comandos zerados e ao vivo renasce da prévia. */
   const resetLive = useCallback(() => {

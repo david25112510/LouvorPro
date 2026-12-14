@@ -462,6 +462,10 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 - [`docs/PRIVACY.md`](docs/PRIVACY.md) — privacidade/LGPD: inventário
   de dados, exportação/exclusão e checklist pré-lançamento (página
   pública em `/privacidade`).
+- [`docs/PERFORMANCE.md`](docs/PERFORMANCE.md) — números antes/depois,
+  modo de desempenho para computador fraco e como medir de novo.
+- [`docs/ACCESSIBILITY.md`](docs/ACCESSIBILITY.md) — alvo WCAG 2.2 AA,
+  atalhos, contraste e checklist de homologação manual.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — fluxo branch/PR, verificação
   obrigatória e convenções.
 

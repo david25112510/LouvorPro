@@ -19,8 +19,14 @@
  *
  * O nome do cache espelha APP_CACHE_NAME em lib/offline.ts (teste
  * confere os dois lados).
+ *
+ * Fase 18: o preparo offline também guarda os arquivos estáticos
+ * (/_next/static) referenciados pelo HTML de cada rota do shell —
+ * painéis sob demanda são pré-carregados pelo app antes do preparo
+ * e caem no cache-first abaixo. Link com token/código continua
+ * fora do cache (regra da Fase 17, espelhada em shouldCacheUrl).
  */
-const CACHE = "louvorpro-v8";
+const CACHE = "louvorpro-v9";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",
@@ -74,16 +80,41 @@ self.addEventListener("message", (event) => {
         url.startsWith("/") &&
         !url.startsWith("//") &&
         !url.startsWith("/api/") &&
-        !url.includes("token="),
+        !url.includes("token=") &&
+        !url.includes("codigo="),
     );
     event.waitUntil(
-      caches.open(CACHE).then((cache) =>
-        Promise.allSettled(urls.map((url) => cache.add(url))).then(() => {
-          if (event.source) {
-            event.source.postMessage({ type: "PRECACHE_DONE", total: urls.length });
+      caches.open(CACHE).then(async (cache) => {
+        await Promise.allSettled(urls.map((url) => cache.add(url)));
+        // Fase 18: descobre os estáticos de cada rota do shell a
+        // partir do HTML guardado e guarda junto (chunks das rotas
+        // de projeção/remoto não passam pelo operador).
+        const assets = new Set();
+        for (const url of urls) {
+          if (url.includes(".")) continue; // só rotas (HTML)
+          try {
+            const response = await cache.match(url);
+            if (!response) continue;
+            const html = await response.clone().text();
+            for (const match of html.matchAll(
+              /\/_next\/static\/[A-Za-z0-9._~%/-]+\.(?:js|css|woff2?)/g,
+            )) {
+              assets.add(match[0]);
+            }
+          } catch {
+            // Rota sem HTML guardado não trava o preparo.
           }
-        }),
-      ),
+        }
+        await Promise.allSettled(
+          [...assets].map((url) => cache.add(url)),
+        );
+        if (event.source) {
+          event.source.postMessage({
+            type: "PRECACHE_DONE",
+            total: urls.length + assets.size,
+          });
+        }
+      }),
     );
     return;
   }

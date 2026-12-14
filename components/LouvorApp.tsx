@@ -63,11 +63,10 @@ import { AccountPanel } from "./AccountPanel";
 import { SyncPanel } from "./SyncPanel";
 import { shouldShowNotice } from "@/lib/offline";
 import { Stage } from "./Stage";
-import { BackupPanel } from "@/components/library/BackupPanel";
-import { Library } from "@/components/library/Library";
+import { lazyPanel, preloadAllLazyPanels } from "@/components/LazyPanel";
 import { OperatorPanel } from "@/components/operator/OperatorPanel";
 import { SimpleMode } from "@/components/operator/SimpleMode";
-import { ServicePlanEditor } from "@/components/setlist/ServicePlanEditor";
+
 import { Logo, LogoSymbol } from "@/components/brand/Logo";
 import { Alert, Button, Tabs } from "@/components/ui";
 import { useAppState } from "@/hooks/useAppState";
@@ -77,6 +76,8 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
 import { useRemoteOperator } from "@/hooks/useRemoteOperator";
+import { usePerformanceMode } from "@/hooks/usePerformanceMode";
+import { liveAnnouncement } from "@/lib/accessibility";
 import type { RemoteQueuedCommand } from "@/lib/remote";
 import type { StreamImmediate } from "@/lib/stream";
 import type { BackupData } from "@/lib/backup";
@@ -106,6 +107,7 @@ import {
   executionPhrases,
   isActiveSong,
   registerSongUse,
+  warmSongSearchIndex,
 } from "@/lib/library";
 import {
   activeService as findActiveService,
@@ -160,6 +162,21 @@ import { useBeat, type BeatPulse } from "@/lib/useBeat";
 
 
 type Tab = "operador" | "musicas" | "plano";
+
+// Fase 18: abas fora do caminho crítico baixam sob demanda (o
+// operador abre leve; "Preparar para offline" pré-carrega tudo).
+const Library = lazyPanel(
+  () => import("@/components/library/Library").then((m) => ({ default: m.Library })),
+  "a biblioteca de músicas",
+);
+const BackupPanel = lazyPanel(
+  () => import("@/components/library/BackupPanel").then((m) => ({ default: m.BackupPanel })),
+  "o painel de backup",
+);
+const ServicePlanEditor = lazyPanel(
+  () => import("@/components/setlist/ServicePlanEditor").then((m) => ({ default: m.ServicePlanEditor })),
+  "o plano do culto",
+);
 
 /**
  * Seleção do operador (Fase 6): item do plano, conteúdo avulso da
@@ -241,6 +258,8 @@ export function LouvorApp() {
     ),
   );
   const [biblePlanNotice, setBiblePlanNotice] = useState<string | null>(null);
+  // Fase 18: desempenho deste computador (auto/manual, só local).
+  const performance = usePerformanceMode();
   const controls = useAutoHideControls(inPageProjection);
 
   // Fase 5: arquivada/lixeira não entra no culto; sem plano, a fila é
@@ -253,6 +272,44 @@ export function LouvorApp() {
       .filter((song): song is Song => Boolean(song));
     return fromSetlist.length > 0 ? fromSetlist : active;
   }, [songs, setlist]);
+
+  // Fase 18: pré-aquece o índice de busca em tempo ocioso, em
+  // fatias — a primeira busca não trava o campo com biblioteca grande.
+  useEffect(() => {
+    let cancelled = false;
+    let index = 0;
+    let idleId: number | null = null;
+    let timerId: number | null = null;
+    const step = () => {
+      if (cancelled) return;
+      index = warmSongSearchIndex(songs, index, 200);
+      if (index < songs.length) schedule();
+    };
+    const schedule = () => {
+      const idleWindow = window as Window & {
+        requestIdleCallback?: (
+          callback: () => void,
+          options?: { timeout: number },
+        ) => number;
+      };
+      if (idleWindow.requestIdleCallback) {
+        idleId = idleWindow.requestIdleCallback(step, { timeout: 2000 });
+      } else {
+        timerId = window.setTimeout(step, 50);
+      }
+    };
+    schedule();
+    return () => {
+      cancelled = true;
+      if (idleId !== null) {
+        const idleWindow = window as Window & {
+          cancelIdleCallback?: (id: number) => void;
+        };
+        idleWindow.cancelIdleCallback?.(idleId);
+      }
+      if (timerId !== null) window.clearTimeout(timerId);
+    };
+  }, [songs]);
 
   // Fase 6: culto ativo e item atual do plano. Seleção automática =
   // primeiro item executável; item removido/indisponível cai para ele.
@@ -453,7 +510,8 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 10,
+      version: 11,
+      performance: performance.resolved.tier,
       phrase:
         currentPhrase?.text ??
         (item?.type === "bible"
@@ -578,6 +636,7 @@ export function LouvorApp() {
     settings,
     songs,
     themeMedia,
+    performance.resolved.tier,
   ]);
 
   // Modo simplificado e projeção nesta tela são sempre diretos (o
@@ -640,6 +699,7 @@ export function LouvorApp() {
     stage: stageImmediate,
     remote: remoteProjection,
     stream: streamImmediate,
+    performance: performance.resolved.tier,
   });
 
   // Fase 11: aviso do palco expira sozinho também no operador (a
@@ -1421,7 +1481,7 @@ export function LouvorApp() {
         <Stage state={live} pulse={stagePulse} role="main" output={settings.outputs.main} />
         <button
           type="button"
-          className={`absolute right-4 bottom-4 z-20 rounded-pilula bg-noite/60 px-4 py-2 text-sm font-semibold text-texto backdrop-blur transition-opacity duration-500 ${
+          className={`absolute right-4 bottom-4 z-20 min-h-11 rounded-pilula bg-noite/60 px-4 py-2 text-sm font-semibold text-texto backdrop-blur transition-opacity duration-500 ${
             controls.visible ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
           onClick={() => setInPageProjection(false)}
@@ -1432,13 +1492,34 @@ export function LouvorApp() {
     );
   }
 
+  // Fase 18: anúncio discreto ao leitor de tela a cada troca do
+  // telão (frase/comando), nunca palavra por palavra.
+  const announcement = liveAnnouncement({
+    emergency: live.emergency,
+    displayMode: live.displayMode,
+    frozen: live.frozen,
+    songTitle: live.songTitle,
+    phrase: live.phrase,
+    bibleLabel: live.bible?.label,
+  });
+
   return (
-    <main className="animate-surgir mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto">
+    <main
+      id="conteudo"
+      className="animate-surgir mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto"
+    >
+      <a href="#conteudo" className="skip-link">
+        Pular para o conteúdo
+      </a>
+      <p className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </p>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1>
           <Logo tagline="Projeção de louvor — letra animada e fundo que pulsa com a banda." />
         </h1>
         <Tabs
+          idPrefix="secoes"
           label="Seções"
           value={tab}
           onChange={setTab}
@@ -1482,7 +1563,12 @@ export function LouvorApp() {
         onApplyUpdate={app.applyUpdate}
         onDismissUpdate={app.dismissUpdate}
         storageInfo={app.storageInfo}
-        onPrepareOffline={app.prepareOffline}
+        onPrepareOffline={async () => {
+          // Fase 18: painéis sob demanda entram no cache antes do
+          // preparo, para abrir offline sem nunca ter clicado neles.
+          await preloadAllLazyPanels();
+          return app.prepareOffline();
+        }}
         onClearOldCaches={app.clearOldCaches}
         settings={settings}
         setSettings={setSettings}
@@ -1571,8 +1657,13 @@ export function LouvorApp() {
         </Alert>
       )}
 
-      {tab === "operador" &&
-        (settings.simpleMode ? (
+      {tab === "operador" && (
+        <div
+          role="tabpanel"
+          id="painel-secoes-operador"
+          aria-labelledby="aba-secoes-operador"
+        >
+          {settings.simpleMode ? (
           <SimpleMode
             title={
               currentPlanItem
@@ -1680,11 +1771,20 @@ export function LouvorApp() {
             themeMedia={themeMedia}
             onThemeMediaChange={reloadThemeMedia}
             remote={remoteOperator}
+            performanceMode={performance.mode}
+            performanceResolved={performance.resolved}
+            onPerformanceMode={performance.setMode}
           />
-        ))}
+          )}
+        </div>
+      )}
 
       {tab === "musicas" && (
-        <>
+        <div
+          role="tabpanel"
+          id="painel-secoes-musicas"
+          aria-labelledby="aba-secoes-musicas"
+        >
           <Library
             songs={songs}
             onChange={handleSongsChange}
@@ -1699,18 +1799,24 @@ export function LouvorApp() {
             data={{ songs, setlist, settings, services, activeServiceId }}
             onImport={handleImportBackup}
           />
-        </>
+        </div>
       )}
 
       {tab === "plano" && (
-        <ServicePlanEditor
+        <div
+          role="tabpanel"
+          id="painel-secoes-plano"
+          aria-labelledby="aba-secoes-plano"
+        >
+          <ServicePlanEditor
           songs={songs}
           services={services}
           activeServiceId={activeServiceId}
           onChange={handleServicesChange}
-          onStart={startPlan}
-          customThemes={settings.customThemes}
-        />
+            onStart={startPlan}
+            customThemes={settings.customThemes}
+          />
+        </div>
       )}
 
       <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-5 text-sm text-texto-suave">
