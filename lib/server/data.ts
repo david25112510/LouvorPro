@@ -5,6 +5,7 @@ import { clampSettings, parseServices } from "../schemas";
 import { activeService, deriveSetlist, ensureServices } from "../service-plan";
 import { decideServerSync, itemFingerprints } from "../offline";
 import type { Pagination } from "../database";
+import { churchClientId, unprefixChurchClientId } from "../accounts";
 import { recordAudit } from "./audit";
 import { DB_TRANSACTION_OPTIONS, getDb, type Db } from "./db";
 
@@ -13,7 +14,11 @@ import { DB_TRANSACTION_OPTIONS, getDb, type Db } from "./db";
  * `userId` da sessão. Um usuário nunca lê nem altera dados de outro —
  * ids de música são resolvidos dentro do escopo do dono, e as
  * escritas por id interno repetem o `userId` no filtro (defesa em
- * profundidade da auditoria da Fase 15). Escritas em lote usam
+ * profundidade da auditoria da Fase 15). Fase 16: o escopo
+ * pessoal filtra `churchId: null` em toda leitura/escrita — o
+ * snapshot de uma conta nunca apaga nem vaza a biblioteca/plano
+ * compartilhados da igreja, que vivem nas funções `*Church*`
+ * deste arquivo com permissão conferida na rota. Escritas em lote usam
  * createMany/deleteMany: sincronizar a biblioteca inteira não pode
  * virar milhares de idas ao Neon dentro da transação.
  */
@@ -124,7 +129,7 @@ export async function listSongs(
 ): Promise<Song[]> {
   const db = await getDb();
   const rows = (await db.song.findMany({
-    where: { userId },
+    where: { userId, churchId: null },
     include: { phrases: { orderBy: { position: "asc" } } },
     // Ordem estável também entre músicas criadas no mesmo instante
     // (paginação não pode repetir nem pular item).
@@ -138,12 +143,28 @@ export async function listSongs(
 
 export async function countSongs(userId: string): Promise<number> {
   const db = await getDb();
-  return db.song.count({ where: { userId } });
+  return db.song.count({ where: { userId, churchId: null } });
 }
 
-async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
+interface DataScope {
+  /** Dono da linha (conta pessoal ou quem cadastrou pela igreja). */
+  userId: string;
+  /** Nulo = conta pessoal; preenchido = dado compartilhado da igreja. */
+  churchId: string | null;
+}
+
+async function upsertSong(
+  db: Db,
+  scope: DataScope,
+  song: Song,
+): Promise<string> {
+  const storedClientId = scope.churchId
+    ? churchClientId(scope.churchId, song.id)
+    : song.id;
   const existing = (await db.song.findFirst({
-    where: { userId, clientId: song.id },
+    where: scope.churchId
+      ? { churchId: scope.churchId, clientId: storedClientId }
+      : { userId: scope.userId, churchId: null, clientId: storedClientId },
     select: { id: true },
   })) as { id: string } | null;
   const data = {
@@ -176,13 +197,19 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
   const createdAt = new Date(song.createdAt);
   const row = (existing
     ? await db.song
-        .updateMany({ where: { id: existing.id, userId }, data })
+        .updateMany({
+          where: scope.churchId
+            ? { id: existing.id, churchId: scope.churchId }
+            : { id: existing.id, userId: scope.userId, churchId: null },
+          data,
+        })
         .then(() => existing)
     : await db.song.create({
         data: {
           ...data,
-          userId,
-          clientId: song.id,
+          userId: scope.userId,
+          churchId: scope.churchId,
+          clientId: storedClientId,
           // Preserva a data de criação do navegador na primeira subida.
           ...(Number.isNaN(createdAt.getTime()) ? {} : { createdAt }),
         },
@@ -208,7 +235,7 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
 export async function saveSong(userId: string, song: Song): Promise<Song> {
   const db = await getDb();
   await db.$transaction(async (tx) => {
-    await upsertSong(tx, userId, song);
+    await upsertSong(tx, { userId, churchId: null }, song);
     await touchSync(tx, userId);
   }, DB_TRANSACTION_OPTIONS);
   return song;
@@ -217,12 +244,14 @@ export async function saveSong(userId: string, song: Song): Promise<Song> {
 export async function deleteSong(userId: string, clientId: string): Promise<boolean> {
   const db = await getDb();
   const existing = (await db.song.findFirst({
-    where: { userId, clientId },
+    where: { userId, churchId: null, clientId },
     select: { id: true },
   })) as { id: string } | null;
   if (!existing) return false;
   await db.$transaction(async (tx) => {
-    await tx.song.deleteMany({ where: { id: existing.id, userId } });
+    await tx.song.deleteMany({
+      where: { id: existing.id, userId, churchId: null },
+    });
     await touchSync(tx, userId);
   }, DB_TRANSACTION_OPTIONS);
   await recordAudit({
@@ -258,7 +287,7 @@ async function replaceSetlist(db: Db, userId: string, clientIds: string[]): Prom
   const uniqueClientIds = [...new Set(clientIds)];
   if (uniqueClientIds.length === 0) return;
   const songs = (await db.song.findMany({
-    where: { userId, clientId: { in: uniqueClientIds } },
+    where: { userId, churchId: null, clientId: { in: uniqueClientIds } },
     select: { id: true, clientId: true },
   })) as { id: string; clientId: string }[];
   const byClientId = new Map(songs.map((song) => [song.clientId, song.id]));
@@ -440,7 +469,7 @@ function toService(row: ServiceRow): ServicePlan {
 export async function listServices(userId: string): Promise<ServicePlan[]> {
   const db = await getDb();
   const rows = (await db.service.findMany({
-    where: { userId },
+    where: { userId, churchId: null },
     include: { items: { orderBy: { position: "asc" } } },
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   })) as ServiceRow[];
@@ -449,11 +478,16 @@ export async function listServices(userId: string): Promise<ServicePlan[]> {
 
 async function upsertService(
   db: Db,
-  userId: string,
+  scope: DataScope,
   service: ServicePlan,
 ): Promise<void> {
+  const storedClientId = scope.churchId
+    ? churchClientId(scope.churchId, service.id)
+    : service.id;
   const existing = (await db.service.findFirst({
-    where: { userId, clientId: service.id },
+    where: scope.churchId
+      ? { churchId: scope.churchId, clientId: storedClientId }
+      : { userId: scope.userId, churchId: null, clientId: storedClientId },
     select: { id: true },
   })) as { id: string } | null;
   const data = {
@@ -470,13 +504,19 @@ async function upsertService(
   const createdAt = new Date(service.createdAt);
   const row = (existing
     ? await db.service
-        .updateMany({ where: { id: existing.id, userId }, data })
+        .updateMany({
+          where: scope.churchId
+            ? { id: existing.id, churchId: scope.churchId }
+            : { id: existing.id, userId: scope.userId, churchId: null },
+          data,
+        })
         .then(() => existing)
     : await db.service.create({
         data: {
           ...data,
-          userId,
-          clientId: service.id,
+          userId: scope.userId,
+          churchId: scope.churchId,
+          clientId: storedClientId,
           ...(Number.isNaN(createdAt.getTime()) ? {} : { createdAt }),
         },
       })) as { id: string };
@@ -515,7 +555,7 @@ async function replaceServices(
 ): Promise<void> {
   const keep = new Set(services.map((service) => service.id));
   const existing = (await db.service.findMany({
-    where: { userId },
+    where: { userId, churchId: null },
     select: { id: true, clientId: true },
   })) as { id: string; clientId: string }[];
   const removedIds = existing
@@ -523,11 +563,11 @@ async function replaceServices(
     .map((row) => row.id);
   if (removedIds.length > 0) {
     await db.service.deleteMany({
-      where: { id: { in: removedIds }, userId },
+      where: { id: { in: removedIds }, userId, churchId: null },
     });
   }
   for (const service of services) {
-    await upsertService(db, userId, service);
+    await upsertService(db, { userId, churchId: null }, service);
   }
   await db.userSettings.upsert({
     where: { userId },
@@ -679,7 +719,7 @@ export async function replaceSnapshot(
   const syncRow = await db.$transaction(async (tx) => {
     const keep = new Set(snapshot.songs.map((song) => song.id));
     const existing = (await tx.song.findMany({
-      where: { userId },
+      where: { userId, churchId: null },
       select: { id: true, clientId: true },
     })) as { id: string; clientId: string }[];
     const removedIds = existing
@@ -687,11 +727,11 @@ export async function replaceSnapshot(
       .map((row) => row.id);
     if (removedIds.length > 0) {
       await tx.song.deleteMany({
-        where: { id: { in: removedIds }, userId },
+        where: { id: { in: removedIds }, userId, churchId: null },
       });
     }
     for (const song of snapshot.songs) {
-      await upsertSong(tx, userId, song);
+      await upsertSong(tx, { userId, churchId: null }, song);
     }
     // Cliente antigo (sem cultos): migra o setlist em vez de apagar.
     const { services, activeServiceId } = ensureServices({
@@ -743,4 +783,131 @@ export async function replaceSnapshot(
     deduplicated: false,
     conflict: false,
   };
+}
+
+// ------------------------------------- dados compartilhados da igreja
+// Fase 16: biblioteca e plano da igreja (churchId preenchido).
+// Quem chama é a rota, que já conferiu o vínculo e a permissão
+// do papel (lib/accounts.ts) — aqui o isolamento é repetido no
+// filtro de toda leitura/escrita (churchId sempre presente), e
+// o id exposto é o clientId sem o prefixo da igreja. O snapshot
+// pessoal não enxerga estas linhas (churchId: null lá em cima),
+// então sincronizar a conta nunca apaga o que é da igreja.
+
+export async function listChurchSongs(churchId: string): Promise<Song[]> {
+  const db = await getDb();
+  const rows = (await db.song.findMany({
+    where: { churchId },
+    include: { phrases: { orderBy: { position: "asc" } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  })) as SongRow[];
+  return rows.map((row) => ({
+    ...toSong(row),
+    id: unprefixChurchClientId(churchId, row.clientId),
+  }));
+}
+
+export async function saveChurchSong(
+  churchId: string,
+  actorUserId: string,
+  song: Song,
+): Promise<Song> {
+  const db = await getDb();
+  await db.$transaction(async (tx) => {
+    await upsertSong(tx, { userId: actorUserId, churchId }, song);
+  }, DB_TRANSACTION_OPTIONS);
+  await recordAudit({
+    userId: actorUserId,
+    churchId,
+    action: "igreja.biblioteca-salvar",
+    entity: "Song",
+    entityId: song.id,
+    metadata: { titulo: song.title },
+  });
+  return song;
+}
+
+export async function deleteChurchSong(
+  churchId: string,
+  actorUserId: string,
+  clientId: string,
+): Promise<boolean> {
+  const db = await getDb();
+  const storedClientId = churchClientId(churchId, clientId);
+  const existing = (await db.song.findFirst({
+    where: { churchId, clientId: storedClientId },
+    select: { id: true },
+  })) as { id: string } | null;
+  if (!existing) return false;
+  await db.song.deleteMany({ where: { id: existing.id, churchId } });
+  await recordAudit({
+    userId: actorUserId,
+    churchId,
+    action: "igreja.biblioteca-excluir",
+    entity: "Song",
+    entityId: clientId,
+  });
+  return true;
+}
+
+export async function listChurchServices(
+  churchId: string,
+): Promise<ServicePlan[]> {
+  const db = await getDb();
+  const rows = (await db.service.findMany({
+    where: { churchId },
+    include: { items: { orderBy: { position: "asc" } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  })) as ServiceRow[];
+  return rows
+    .map((row) =>
+      toService({
+        ...row,
+        clientId: unprefixChurchClientId(churchId, row.clientId),
+      }),
+    )
+    .filter(Boolean);
+}
+
+export async function saveChurchService(
+  churchId: string,
+  actorUserId: string,
+  service: ServicePlan,
+): Promise<ServicePlan> {
+  const db = await getDb();
+  await db.$transaction(async (tx) => {
+    await upsertService(tx, { userId: actorUserId, churchId }, service);
+  }, DB_TRANSACTION_OPTIONS);
+  await recordAudit({
+    userId: actorUserId,
+    churchId,
+    action: "igreja.plano-salvar",
+    entity: "Service",
+    entityId: service.id,
+    metadata: { nome: service.name },
+  });
+  return service;
+}
+
+export async function deleteChurchService(
+  churchId: string,
+  actorUserId: string,
+  clientId: string,
+): Promise<boolean> {
+  const db = await getDb();
+  const storedClientId = churchClientId(churchId, clientId);
+  const existing = (await db.service.findFirst({
+    where: { churchId, clientId: storedClientId },
+    select: { id: true },
+  })) as { id: string } | null;
+  if (!existing) return false;
+  await db.service.deleteMany({ where: { id: existing.id, churchId } });
+  await recordAudit({
+    userId: actorUserId,
+    churchId,
+    action: "igreja.plano-excluir",
+    entity: "Service",
+    entityId: clientId,
+  });
+  return true;
 }

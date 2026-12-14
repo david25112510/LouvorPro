@@ -197,7 +197,7 @@ navegador (outro aparelho é das Fases 12/13).
 
 ### PWA / offline
 
-`public/sw.js` (cache versionado, hoje `louvorpro-v6` — Fase 14):
+`public/sw.js` (cache versionado, hoje `louvorpro-v7` — Fase 16):
 shell completo em cache na instalação, estáticos/Bíblia/ícones
 cache-first, navegação rede-primeiro com reserva da própria rota e
 `/api/*` nunca cacheado. Versão nova espera confirmação do operador
@@ -217,7 +217,61 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Banco de dados profissional (Fase 15, implementada, aguardando publicação/merge)
+## Autenticação, contas e permissões (Fase 16, implementada, aguardando publicação/merge)
+
+Conta completa e igreja/equipe com papéis, sem ligar a nuvem nem
+contratar serviço (decisão D25; guia em `docs/USER_GUIDE.md`,
+"Conta e equipe"; matriz em `SECURITY.md`):
+
+- **Núcleo puro** `lib/accounts.ts` (testado): papéis
+  (administrador/operador/editor de biblioteca/somente leitura) e
+  matriz de permissões, política de senha nova, tokens/convites
+  (uso único/expiração/revogação), bloqueio progressivo de login,
+  leitura da configuração do provedor de e-mail, slug, rótulo
+  grosseiro do aparelho e prefixo de id compartilhado.
+- **Conta:** confirmação de e-mail (48h), recuperação de senha
+  (1h, encerra todas as sessões), troca de senha (encerra os
+  outros aparelhos) e de e-mail com reverificação no endereço
+  novo; sessões listáveis/revogáveis por aparelho e "sair de
+  todos". Token/código/sessão só como SHA-256 com segredo;
+  cookie httpOnly/`sameSite=lax`/`secure` em produção. Contas
+  anteriores à fase nascem verificadas na migration; login aceita
+  a senha antiga (política nova só para senha nova). Rate limit
+  por IP+e-mail (processo, limite declarado) + bloqueio
+  progressivo por conta no banco (vale entre instâncias).
+- **E-mail só por provedor configurado** (`lib/server/email.ts`:
+  Resend via API HTTP ou webhook próprio, por variáveis de
+  ambiente — nenhuma conta criada, nenhuma despesa). Sem
+  provedor, o app declara o limite, a conta/modo local seguem
+  completos e a confirmação não é exigida; com provedor, ela é
+  exigida só para criar igreja/convidar.
+- **Igreja/equipe:** criar igreja (criador = administrador),
+  convite por código/link de uso único com papel, expiração e
+  e-mail opcional, aceitar/recusar, mudar papel, remover/sair,
+  transferir administração (transação; a última administração
+  nunca é removida/rebaixada). Toda rota de igreja confere
+  vínculo + permissão no servidor (`lib/server/churches.ts`):
+  sem vínculo é 404 (não vaza existência), sem permissão é 403.
+- **Dados compartilhados sem quebrar o sync:** biblioteca/plano
+  da igreja nas mesmas tabelas com `churchId` e `clientId`
+  prefixado; o escopo pessoal filtra `churchId: null` em toda
+  leitura/escrita do snapshot, então sincronizar a conta nunca
+  apaga/vaza o compartilhado e cliente antigo/modo local não
+  mudam. Limite declarado: o compartilhado é acessado pelas
+  rotas/painel da equipe; mesclar a biblioteca da igreja no
+  snapshot do operador (sync compartilhado automático) é
+  evolução futura, sem fingir que já existe.
+- **Auditoria** de eventos de conta e equipe no `AuditLog`
+  existente (melhor esforço, metadados saneados). Cache do PWA
+  `louvorpro-v7`. Migration aditiva nova (`AccountToken`,
+  `ChurchInvite`, colunas em `User`/`Session`).
+- **Limites declarados:** e-mail real e nuvem dependem da
+  configuração do David (provedor + Neon/Vercel); sem teste
+  contra banco real neste ambiente; rate limit distribuído,
+  headers/CSP e exportação/exclusão LGPD são a Fase 17; CI
+  aguarda permissão de workflows; `npm audit` 403 aqui.
+
+## Banco de dados profissional (Fase 15, mergeada no PR #19)
 
 Auditoria completa de schema, migrations, consultas e isolamento, sem
 ligar a nuvem (Neon/Vercel continuam passos do David; decisão D24,
@@ -264,7 +318,7 @@ requisito (decisão D23). Núcleo puro em `lib/offline.ts`, painel em
 - **Funcionamento offline completo:** biblioteca, plano, Bíblia,
   temas, projeção nas 4 saídas, retorno, transmissão local e controle
   na mesma máquina sem nenhuma rede. PWA instalável (manifest com
-  id/atalho) e service worker com cache versionado `louvorpro-v6`
+  id/atalho) e service worker com cache versionado `louvorpro-v7`
   (shell completo incl. `/remoto` e `/plano/imprimir`; `/_next/static`,
   `/biblia/*.json`, ícones cache-first; `/api/*` nunca cacheado;
   navegação rede-primeiro com reserva da própria rota). "Preparar

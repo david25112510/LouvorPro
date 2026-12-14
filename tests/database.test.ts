@@ -255,7 +255,7 @@ const migrationsSql = migrationDirs
   .map((dir) => readFileSync(`prisma/migrations/${dir}/migration.sql`, "utf8"))
   .join("\n");
 
-test("schema: modelos são exatamente as tabelas esperadas da Fase 15", () => {
+test("schema: modelos são exatamente as tabelas esperadas da Fase 16", () => {
   const models = [...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]);
   assert.deepEqual([...models].sort(), [...EXPECTED_TABLES].sort());
 });
@@ -268,11 +268,11 @@ test("migrations: banco vazio sobe do zero (toda tabela é criada)", () => {
       `migration criando ${table}`,
     );
   }
-  // Histórico ordenado e terminando na Fase 15.
+  // Histórico ordenado e terminando na Fase 16.
   assert.equal(migrationDirs[0], "20261212210000_fase3_conta_nuvem");
   assert.equal(
     migrationDirs[migrationDirs.length - 1],
-    "20261213110000_fase15_banco_dados",
+    "20261213120000_fase16_contas_permissoes",
   );
   assert.deepEqual(migrationDirs, [...migrationDirs].sort());
 });
@@ -327,6 +327,28 @@ test("rotas da API: erro de banco passa pela resposta amigável", () => {
     "app/api/remoto/pareamento/route.ts",
     "app/api/remoto/parear/route.ts",
     "app/api/remoto/sessao/route.ts",
+    // Fase 16: conta completa, igreja/equipe e convites.
+    "app/api/auth/confirmar/route.ts",
+    "app/api/auth/reenviar-confirmacao/route.ts",
+    "app/api/auth/recuperar/route.ts",
+    "app/api/auth/redefinir/route.ts",
+    "app/api/auth/senha/route.ts",
+    "app/api/auth/email/route.ts",
+    "app/api/auth/sessoes/route.ts",
+    "app/api/auth/sessoes/[id]/route.ts",
+    "app/api/auth/sessoes/revogar-todas/route.ts",
+    "app/api/igrejas/route.ts",
+    "app/api/igrejas/[id]/route.ts",
+    "app/api/igrejas/[id]/convites/route.ts",
+    "app/api/igrejas/[id]/convites/[inviteId]/route.ts",
+    "app/api/igrejas/[id]/membros/[userId]/route.ts",
+    "app/api/igrejas/[id]/transferir/route.ts",
+    "app/api/igrejas/[id]/biblioteca/route.ts",
+    "app/api/igrejas/[id]/biblioteca/[songId]/route.ts",
+    "app/api/igrejas/[id]/planos/route.ts",
+    "app/api/igrejas/[id]/planos/[serviceId]/route.ts",
+    "app/api/convites/aceitar/route.ts",
+    "app/api/convites/recusar/route.ts",
   ];
   for (const file of routeFiles) {
     assert.match(

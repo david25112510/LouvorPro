@@ -1,9 +1,10 @@
-// LouvorPro — banco de dados (Fase 15 da evolução, decisão D24)
+// LouvorPro — banco de dados (Fase 16 da evolução, decisão D25)
 // PostgreSQL (Neon em produção; nuvem desligada até o David ligar —
-// passo a passo em docs/DATABASE.md). Modelagem: conta do usuário é
-// a fronteira de isolamento hoje; Igreja/equipe (Church/ChurchMember)
-// e AuditLog entram como preparação multi-igreja sem ativar cobrança
-// nem mudar o sync atual (churchId nulo = conta pessoal).
+// passo a passo em docs/DATABASE.md). Modelagem: a conta pessoal é
+// uma fronteira de isolamento (churchId nulo) e a igreja/equipe é
+// outra (Church/ChurchMember com papel, convites e permissões no
+// servidor); o sync/snapshot pessoal não muda e nunca toca o que é
+// da igreja. Sem cobrança (Fase 22 decide).
 
 generator client {
   provider = "prisma-client-js"
@@ -18,6 +19,17 @@ model User {
   name         String?
   email        String        @unique
   passwordHash String
+  // Fase 16: confirmação de e-mail e troca com reverificação.
+  // Contas anteriores à Fase 16 nascem verificadas na migration
+  // (ninguém fica trancado fora); cadastro novo confirma pelo link
+  // quando há provedor de e-mail configurado. pendingEmail é o
+  // endereço aguardando confirmação — o login segue no atual.
+  emailVerifiedAt DateTime?
+  pendingEmail    String?
+  // Fase 16: bloqueio progressivo de tentativas de login.
+  failedLoginCount Int       @default(0)
+  lockedUntil      DateTime?
+  passwordChangedAt DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     Session[]
@@ -34,6 +46,12 @@ model User {
   // Fase 15: preparação multi-igreja e auditoria (sem cobrança).
   churchMemberships  ChurchMember[]
   auditLogs          AuditLog[]
+  // Fase 16: tokens de conta e convites criados/aceitos.
+  accountTokens      AccountToken[]
+  invitesCreated     ChurchInvite[] @relation("InviteCreatedBy")
+  invitesUsed        ChurchInvite[] @relation("InviteUsedBy")
+
+  @@index([pendingEmail])
 }
 
 model Session {
@@ -43,9 +61,34 @@ model Session {
   // Só o SHA-256 do token fica no banco; o token puro vai no cookie httpOnly.
   tokenHash String   @unique
   expiresAt DateTime
+  // Fase 16: sessões listáveis/revogáveis por aparelho. Só o rótulo
+  // grosseiro ("Chrome no Windows") — sem IP nem user-agent cru.
+  deviceLabel String?
+  lastSeenAt  DateTime?
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
+}
+
+/// Token de conta de uso único (Fase 16): confirmar e-mail,
+/// recuperar senha ou confirmar a troca de e-mail. Só o SHA-256
+/// com segredo fica no banco; o puro vai no link enviado. Gerar
+/// outro do mesmo tipo invalida o anterior ainda válido.
+model AccountToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // confirmar-email | recuperar-senha | trocar-email (lib/accounts.ts)
+  purpose   String
+  tokenHash String    @unique
+  // Endereço alvo na troca de e-mail (nulo nos outros tipos).
+  email     String?
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, purpose])
   @@index([expiresAt])
 }
 
@@ -85,9 +128,10 @@ model Song {
   // Fase 8 da evolução (estúdio de temas): tema próprio da música
   // (id embutido ou personalizado; nulo = herda culto/padrão).
   themeId        String?
-  // Fase 15: igreja dona da música quando o multi-igreja ativar
-  // (Fase 16/22). Nulo = conta pessoal; o isolamento continua por
-  // userId e o sync/snapshot não muda.
+  // Fase 15/16: igreja dona da música compartilhada. Nulo = conta
+  // pessoal; preenchido = biblioteca da igreja (clientId prefixado
+  // pela igreja, lib/accounts.ts). O snapshot pessoal filtra
+  // churchId nulo e nunca apaga/vaza o que é da igreja.
   churchId       String?
   church         Church?         @relation(fields: [churchId], references: [id], onDelete: SetNull)
   phrases   Phrase[]
@@ -223,7 +267,7 @@ model Service {
   completedAt DateTime?
   // Fase 8: tema padrão do culto (nulo = padrão global).
   themeId     String?
-  // Fase 15: idem Song.churchId (preparação multi-igreja).
+  // Fase 15/16: idem Song.churchId (plano compartilhado da igreja).
   churchId    String?
   church      Church?       @relation(fields: [churchId], references: [id], onDelete: SetNull)
   items       ServiceItem[]
@@ -352,11 +396,11 @@ model RemoteRoom {
   updatedAt           DateTime  @updatedAt
 }
 
-/// Igreja/equipe (Fase 15: preparação multi-igreja, SEM cobrança).
-/// Hoje nenhuma consulta usa Church: o isolamento é por conta
-/// (userId) e churchId nas músicas/cultos nasce nulo. A Fase 16
-/// (autenticação e permissões) ativa papéis/convites sobre esta
-/// base; a Fase 22 decide planos/cobrança. Nada aqui guarda dado
+/// Igreja/equipe (Fase 15: preparação; Fase 16: ativa, SEM
+/// cobrança). Membros com papel, convites de uso único e dados
+/// compartilhados (biblioteca/plano) com permissão conferida no
+/// servidor em toda rota. Isolamento entre igrejas e entre contas;
+/// a Fase 22 decide planos/cobrança. Nada aqui guarda dado
 /// financeiro.
 model Church {
   id        String         @id @default(cuid())
@@ -369,10 +413,12 @@ model Church {
   songs     Song[]
   services  Service[]
   auditLogs AuditLog[]
+  invites   ChurchInvite[]
 }
 
-/// Vínculo usuário ↔ igreja com papel. Papéis previstos (Fase 16):
-/// administrador | operador | leitura. Um vínculo por par.
+/// Vínculo usuário ↔ igreja com papel (Fase 16):
+/// administrador | operador | editor | leitura (lib/accounts.ts,
+/// matriz de permissões testada). Um vínculo por par.
 model ChurchMember {
   id        String   @id @default(cuid())
   churchId  String
@@ -407,4 +453,30 @@ model AuditLog {
   @@index([userId, createdAt])
   @@index([churchId, createdAt])
   @@index([action, createdAt])
+}
+
+/// Convite para a equipe (Fase 16): código/link de uso único com
+/// papel e expiração, opcionalmente preso a um e-mail. Só o
+/// SHA-256 com segredo do código fica no banco; o código puro é
+/// mostrado uma vez para o administrador compartilhar. Aceitar
+/// cria o ChurchMember; recusar/revogar corta o convite.
+model ChurchInvite {
+  id              String    @id @default(cuid())
+  churchId        String
+  church          Church    @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  role            String    @default("leitura")
+  codeHash        String    @unique
+  // Se preenchido, só a conta com este e-mail pode aceitar.
+  email           String?
+  expiresAt       DateTime
+  usedAt          DateTime?
+  usedByUserId    String?
+  usedBy          User?     @relation("InviteUsedBy", fields: [usedByUserId], references: [id], onDelete: SetNull)
+  revokedAt       DateTime?
+  createdByUserId String
+  createdBy       User      @relation("InviteCreatedBy", fields: [createdByUserId], references: [id], onDelete: Cascade)
+  createdAt       DateTime  @default(now())
+
+  @@index([churchId, createdAt])
+  @@index([expiresAt])
 }

@@ -86,26 +86,54 @@ novo durante a janela.
 
 ## 2. Modelo de dados (resumo)
 
-Fonte da verdade: `prisma/schema.prisma`. Fronteira de isolamento
-hoje: **a conta do usuário** — toda consulta do servidor carrega o
-`userId` da sessão, e escrita por id interno repete o dono no filtro.
+Fonte da verdade: `prisma/schema.prisma`. Fronteiras de isolamento
+(Fase 16): **a conta do usuário** (`churchId` nulo — toda consulta
+pessoal carrega o `userId` da sessão e filtra `churchId: null`) e
+**a igreja/equipe** (`churchId` preenchido — só membros, com a
+permissão do papel conferida no servidor em toda rota). Escrita
+por id interno repete o dono/igreja no filtro.
 
 | Tabela | Guarda |
 | --- | --- |
-| `User`, `Session` | Conta (senha só como bcrypt) e sessões (token só como SHA-256) |
+| `User`, `Session` | Conta (senha só como bcrypt; confirmação/troca de e-mail, bloqueio progressivo) e sessões por aparelho (token só como SHA-256, rótulo grosseiro sem IP/user-agent) |
+| `AccountToken` | Token de uso único com expiração (confirmar e-mail, recuperar senha, trocar e-mail), só como hash |
 | `Song`, `Phrase` | Biblioteca e frases; `clientId` é o id do navegador, único por conta/música |
 | `Service`, `ServiceItem` | Cultos do plano e itens; item de música referencia o `clientId` (sobrevive no histórico) |
 | `Setlist`, `SetlistItem` | Espelho legado do culto ativo (clientes antigos) |
 | `UserSettings` | Preferências; blocos evolutivos (saídas, temas, áudio, Bíblia, palco, remoto, transmissão, sync) em colunas JSON saneadas na leitura — cliente antigo não apaga bloco que não conhece |
 | `SyncState` | Marca da sincronização: versão monotônica, última operação (idempotência), aparelho |
 | `RemotePairingCode`, `RemoteDevice`, `RemoteCommand`, `RemoteRoom` | Controle remoto: código/token só como SHA-256, comando idempotente por dispositivo, auditoria com retenção curta |
-| `Church`, `ChurchMember` | **Preparação multi-igreja (Fase 15), sem cobrança:** igreja/equipe e vínculo com papel; nenhuma consulta usa ainda |
+| `Church`, `ChurchMember` | **Igreja/equipe ativa (Fase 16), sem cobrança:** vínculo com papel (administrador/operador/editor/leitura) e matriz de permissões no servidor |
+| `ChurchInvite` | Convite de equipe de uso único com papel, expiração e e-mail opcional; só o hash do código |
 | `AuditLog` | Auditoria de ações na nuvem (conta criada, snapshot sincronizado, música excluída), metadados saneados, sem segredo |
 
-`Song.churchId`/`Service.churchId` nascem nulos (= conta pessoal).
-Quando a Fase 16 ativar papéis/convites, o isolamento passa a
-considerar a igreja sem migrar dado nem quebrar o sync atual.
-Nenhuma tabela guarda dado financeiro; cobrança é decisão da Fase 22.
+`Song.churchId`/`Service.churchId` nulos = conta pessoal;
+preenchidos = biblioteca/plano compartilhados da igreja, com o
+`clientId` prefixado pela igreja (`igreja:<id>:<clientId>`,
+`lib/accounts.ts`) para não colidir com a cópia pessoal de quem
+cadastrou. O snapshot/sync pessoal filtra `churchId: null` em
+toda leitura/escrita: sincronizar a conta nunca apaga nem vaza o
+que é da igreja, e cliente antigo não quebra. Contas anteriores
+à Fase 16 nascem com e-mail verificado na migration (ninguém fica
+trancado fora; só cadastro novo confirma). Nenhuma tabela guarda
+dado financeiro; cobrança é decisão da Fase 22.
+
+### Provedor de e-mail (opcional, Fase 16)
+
+Confirmação de e-mail, recuperação de senha e troca de e-mail
+usam o provedor que **você** configurar por variáveis de ambiente
+(`.env.example`): Resend (`EMAIL_PROVIDER=resend` +
+`RESEND_API_KEY` + `EMAIL_FROM`) ou webhook próprio
+(`EMAIL_PROVIDER=webhook` + `EMAIL_WEBHOOK_URL`, ponte para um
+SMTP/serviço que você já tenha), mais `APP_URL` para os links.
+Nenhuma conta em serviço é criada pelo app e nenhuma despesa é
+assumida. **Sem provedor**, a conta e o modo local funcionam
+normalmente e a tela declara que o link por e-mail está
+indisponível; a confirmação só é exigida (criar igreja/convidar)
+quando há provedor para enviar o link. Ao configurar o provedor
+depois, contas ainda não confirmadas confirmam pelo botão
+"Reenviar link" no painel da conta — login e sincronização nunca
+são bloqueados por falta de confirmação.
 
 Decisões de modelagem que a auditoria manteve, de propósito:
 
@@ -139,7 +167,7 @@ Decisões de modelagem que a auditoria manteve, de propósito:
   conferência schema × migrations), `npm run db:migrate` num banco
   de teste e `npm run db:check`.
 
-> **Limite honesto:** as migrations das Fases 3–15 foram escritas à
+> **Limite honesto:** as migrations das Fases 3–16 foram escritas à
 > mão com a nuvem desligada e nunca rodaram contra um PostgreSQL
 > real neste ambiente (`prisma generate`/`migrate` bloqueados por
 > rede aqui; não há PostgreSQL descartável na máquina do agente). A

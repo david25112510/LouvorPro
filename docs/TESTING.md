@@ -83,10 +83,15 @@ pt-BR sem vazar detalhe, leitura segura da DATABASE_URL, travas do
 seed de desenvolvimento, auditoria saneada, health check, resumo de
 integridade e consistência estática schema × migrations — toda
 tabela criada, todo índice/unicidade do schema presente no SQL,
-escrita por id interno sempre com o dono — Fase 15; 308 testes no
-total. Banco real não é testável aqui: migrations e restauração de
-dump validam ao ligar o Neon, com `npm run db:check` somente leitura
-— ver `docs/DATABASE.md`).
+escrita por id interno sempre com o dono — Fase 15) e
+`tests/accounts.test.ts` (matriz de permissões dos quatro papéis,
+tokens/convites de uso único com expiração, política de senha nova
+× login com senha antiga, bloqueio progressivo, configuração do
+provedor de e-mail sem vazar chave, isolamento pessoal × igreja e
+permissão conferida em toda rota de igreja — Fase 16; 326 testes
+no total. Banco real e e-mail real não são testáveis aqui:
+migrations validam ao ligar o Neon, com `npm run db:check`
+somente leitura — ver `docs/DATABASE.md`).
 Sincronização real entre aparelhos, IndexedDB/service worker em
 navegador de verdade e culto simulado de 2h offline não são
 testáveis aqui e homologam com a nuvem ligada e no piloto; o smoke

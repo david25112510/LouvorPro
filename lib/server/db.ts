@@ -55,6 +55,9 @@ export interface Db {
   church: DbDelegate;
   churchMember: DbDelegate;
   auditLog: DbDelegate;
+  // Fase 16: tokens de conta e convites de equipe.
+  accountToken: DbDelegate;
+  churchInvite: DbDelegate;
   $transaction: <T>(
     fn: (tx: Db) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },
