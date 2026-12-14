@@ -43,6 +43,10 @@ import type { SyncMeta } from "./types";
 import { isValidLogoDataUrl } from "./operator";
 import { isValidThemeMediaDataUrl } from "./theme-studio";
 import { createSong } from "./library";
+import {
+  normalizePerformanceMode,
+  type PerformanceMode,
+} from "./performance";
 import { pruneSetlist } from "./setlist";
 import { normalizeBibleSettings } from "./bible-library";
 import { bookByCode } from "./bible";
@@ -115,6 +119,9 @@ export const STORAGE_KEYS = {
   // Dono da fila pendente: trocar de conta não pode enviar a fila
   // da conta anterior para a nova (os dados locais continuam aqui).
   syncOwner: "louvorpro.sync-owner.v1",
+  // Modo de desempenho (Fase 18): é do hardware DESTE computador —
+  // fora de Settings, nuvem e backup, como a geometria das janelas.
+  performanceMode: "louvorpro.performance-mode.v1",
 } as const;
 
 /**
@@ -887,6 +894,17 @@ export function subscribeLocalState(
       syncAbsent: message.syncAbsent,
     });
   });
+}
+
+// ---- Modo de desempenho (Fase 18, só local) ----
+
+/** Modo escolhido neste computador; ausente/quebrado = automático. */
+export function loadPerformanceMode(): PerformanceMode {
+  return normalizePerformanceMode(readJson(KEYS.performanceMode));
+}
+
+export function savePerformanceMode(mode: PerformanceMode): boolean {
+  return writeLocal(KEYS.performanceMode, normalizePerformanceMode(mode));
 }
 
 // ---- Logo da igreja (Fase 4, só local) ----

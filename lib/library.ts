@@ -326,9 +326,23 @@ export function formatArrangement(arrangement: readonly string[]): string {
 
 // ---- Busca, filtros e ordenação ----
 
-/** Texto buscável da música, já sem acento/caixa. */
+/**
+ * Índice de busca memoizado por identidade da música (Fase 18).
+ * Antes, cada tecla digitada reconstruía o texto buscável de TODAS
+ * as músicas (título + letra inteira, sem acento): com 2.000 músicas
+ * eram ~110 ms por busca neste ambiente — o campo engasgava. As
+ * músicas são imutáveis no app (editar cria objeto novo), então o
+ * WeakMap por objeto é seguro e o índice da versão antiga é coletado
+ * sozinho. Medições em docs/PERFORMANCE.md.
+ */
+const searchTextCache = new WeakMap<Song, string>();
+const foldedTitleCache = new WeakMap<Song, string>();
+
+/** Texto buscável da música, já sem acento/caixa (memoizado). */
 export function songSearchText(song: Song): string {
-  return foldText(
+  const cached = searchTextCache.get(song);
+  if (cached !== undefined) return cached;
+  const text = foldText(
     [
       song.title,
       song.alternateTitle ?? "",
@@ -342,14 +356,50 @@ export function songSearchText(song: Song): string {
       ...song.phrases.map((phrase) => phrase.text),
     ].join("\n"),
   );
+  searchTextCache.set(song, text);
+  return text;
+}
+
+/** Termos da busca já dobrados (sem acento/caixa), uma vez só. */
+export function queryTerms(query: string): string[] {
+  return foldText(query).split(" ").filter(Boolean);
+}
+
+/** Todos os termos casam com o texto buscável (memoizado)? */
+export function songMatchesTerms(song: Song, terms: readonly string[]): boolean {
+  if (terms.length === 0) return true;
+  const haystack = songSearchText(song);
+  return terms.every((term) => haystack.includes(term));
 }
 
 /** Busca instantânea tolerante a acentos; todos os termos precisam casar. */
 export function songMatchesQuery(song: Song, query: string): boolean {
-  const terms = foldText(query).split(" ").filter(Boolean);
-  if (terms.length === 0) return true;
-  const haystack = songSearchText(song);
-  return terms.every((term) => haystack.includes(term));
+  return songMatchesTerms(song, queryTerms(query));
+}
+
+/**
+ * Pré-aquece o índice de busca em fatias (o LouvorApp chama em
+ * tempo ocioso): a primeira busca do operador não paga a montagem
+ * do índice inteiro de uma vez. Devolve o próximo índice a aquecer.
+ */
+export function warmSongSearchIndex(
+  songs: readonly Song[],
+  start: number,
+  count = 200,
+): number {
+  const end = Math.min(songs.length, Math.max(0, start) + Math.max(1, count));
+  for (let index = Math.max(0, start); index < end; index += 1) {
+    songSearchText(songs[index]);
+  }
+  return end;
+}
+
+function foldedTitle(song: Song): string {
+  const cached = foldedTitleCache.get(song);
+  if (cached !== undefined) return cached;
+  const folded = foldText(song.title);
+  foldedTitleCache.set(song, folded);
+  return folded;
 }
 
 export type LibraryView =
@@ -402,8 +452,17 @@ function inView(song: Song, view: LibraryView, now: Date): boolean {
   }
 }
 
-const byTitle = (a: Song, b: Song) =>
-  a.title.localeCompare(b.title, "pt-BR", { sensitivity: "base" });
+// Um collator só (criar por comparação custava ~60 ms com 2.000
+// músicas) e título dobrado memoizado como chave primária: a ordem
+// continua alfabética sem acento/caixa, com o collator desempatando.
+const titleCollator = new Intl.Collator("pt-BR", { sensitivity: "base" });
+const byTitle = (a: Song, b: Song) => {
+  const foldedA = foldedTitle(a);
+  const foldedB = foldedTitle(b);
+  if (foldedA < foldedB) return -1;
+  if (foldedA > foldedB) return 1;
+  return titleCollator.compare(a.title, b.title);
+};
 
 export function sortSongs(songs: Song[], sort: LibrarySort): Song[] {
   const sorted = [...songs];
@@ -448,17 +507,22 @@ export function filterSongs(
 ): Song[] {
   const view = filters.view ?? "todas";
   const now = filters.now ?? new Date();
-  const matches = (values: string[], wanted?: string) =>
-    !wanted ||
-    values.some((value) => foldText(value) === foldText(wanted));
+  // Termos e facetas dobrados uma vez, não por música (Fase 18).
+  const terms = queryTerms(filters.query ?? "");
+  const wantedCategory = filters.category ? foldText(filters.category) : null;
+  const wantedTag = filters.tag ? foldText(filters.tag) : null;
+  const wantedKey = filters.musicalKey ? foldText(filters.musicalKey) : null;
+  const wantedLanguage = filters.language ? foldText(filters.language) : null;
+  const matches = (values: string[], wanted: string | null) =>
+    wanted === null || values.some((value) => foldText(value) === wanted);
   const filtered = songs.filter(
     (song) =>
       inView(song, view, now) &&
-      songMatchesQuery(song, filters.query ?? "") &&
-      matches(song.categories, filters.category) &&
-      matches(song.tags, filters.tag) &&
-      matches(song.musicalKey ? [song.musicalKey] : [], filters.musicalKey) &&
-      matches([song.language], filters.language),
+      songMatchesTerms(song, terms) &&
+      matches(song.categories, wantedCategory) &&
+      matches(song.tags, wantedTag) &&
+      matches(song.musicalKey ? [song.musicalKey] : [], wantedKey) &&
+      matches([song.language], wantedLanguage),
   );
   const sort =
     filters.sort ??

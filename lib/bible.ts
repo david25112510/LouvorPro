@@ -824,6 +824,24 @@ function verseMatches(foldedText: string, terms: string[]): boolean {
   return terms.every((term) => foldedText.includes(term));
 }
 
+/**
+ * Versículos já dobrados (sem acento/caixa) por livro carregado
+ * (Fase 18): a segunda busca por palavra-chave não refaz o fold de
+ * ~31 mil versículos. A chave é a identidade do array de capítulos —
+ * livro recarregado/importado gera array novo e índice novo.
+ */
+const foldedBookCache = new WeakMap<string[][], string[][]>();
+
+function foldedBook(capitulos: string[][]): string[][] {
+  const cached = foldedBookCache.get(capitulos);
+  if (cached) return cached;
+  const folded = capitulos.map((verses) =>
+    verses.map((text) => (text ? foldText(text) : "")),
+  );
+  foldedBookCache.set(capitulos, folded);
+  return folded;
+}
+
 /** Busca síncrona num conjunto de livros já carregados (núcleo testável). */
 export function searchInBooks(
   query: string,
@@ -836,9 +854,11 @@ export function searchInBooks(
   for (const { code, capitulos } of books) {
     const book = bookByCode(code);
     if (!book) continue;
+    const folded = foldedBook(capitulos);
     for (const [chapterIndex, verses] of capitulos.entries()) {
       for (const [verseIndex, text] of verses.entries()) {
-        if (!text || !verseMatches(foldText(text), terms)) continue;
+        if (!text || !verseMatches(folded[chapterIndex][verseIndex], terms))
+          continue;
         results.push({
           bookCode: code,
           bookName: book.name,

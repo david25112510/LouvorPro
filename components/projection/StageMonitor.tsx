@@ -220,7 +220,7 @@ export function StageMonitor({
     >
       {label} {formatElapsed(ms)}
       {estimate ? (
-        <span className="text-white/50"> {formatEstimate(estimate)}</span>
+        <span className="text-white/70"> {formatEstimate(estimate)}</span>
       ) : null}
       {over ? <span className="ml-2 uppercase">· tempo estourado</span> : null}
     </span>
@@ -240,7 +240,7 @@ export function StageMonitor({
           </span>
           {stage.nextItemTitle}
           {stage.nextItemKind ? (
-            <span className="text-white/50"> · {stage.nextItemKind}</span>
+            <span className="text-white/70"> · {stage.nextItemKind}</span>
           ) : null}
         </span>
       )}

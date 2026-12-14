@@ -6,12 +6,14 @@ import {
 } from "./stage-monitor";
 import { normalizeRemoteProjection } from "./remote";
 import { mergeStreamProjection, type StreamImmediate } from "./stream";
+import { normalizePerformanceTier } from "./performance";
 import type {
   DisplayMode,
   OperatorMode,
   Phrase,
   OutputSettings,
   ProjectionAudio,
+  PerformanceTier,
   ProjectionState,
   RemoteProjection,
   PulseMode,
@@ -407,6 +409,11 @@ export interface ResolveLiveInput {
    * conteúdo ao vivo.
    */
   stream?: StreamImmediate;
+  /**
+   * Desempenho (Fase 18): nível resolvido neste computador — vale na
+   * hora nos dois modos e mesmo congelado, como saídas/áudio.
+   */
+  performance?: PerformanceTier;
 }
 
 /** Modo da transmissão que vai valer neste estado (imediato > conteúdo). */
@@ -452,7 +459,11 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // Fase 12: resumo do controle remoto (v9) — status imediato.
     // Fase 13: transmissão (v10) — modo/contagem imediatos, créditos
     // do conteúdo ao vivo.
-    version: 10,
+    // Fase 18: desempenho (v11) — nível deste computador, imediato.
+    version: 11,
+    performance: normalizePerformanceTier(
+      input.performance ?? content.performance,
+    ),
     remote: normalizeRemoteProjection(input.remote ?? content.remote),
     stream: mergeStreamProjection(content.stream, input.stream),
     outputs: normalizeOutputSettings(input.outputs ?? content.outputs),

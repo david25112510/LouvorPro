@@ -9,7 +9,37 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Fase 17 da evolução — segurança e privacidade)
+### Adicionado (Fase 18 da evolução — performance e acessibilidade)
+
+- **Operador abre leve:** Bíblia, biblioteca, plano, estúdio de
+  temas, transmissão, palco, remoto, saídas, ajustes e equipe
+  carregam sob demanda (chunk do operador −60% bruto/−55% gzip,
+  números em `docs/PERFORMANCE.md`); painéis abaixo da dobra só
+  montam ao rolar perto ou pelo botão "Abrir painel" — pedido de
+  pareamento do remoto abre sozinho. **"Preparar para offline"
+  pré-carrega tudo** (cache `louvorpro-v9`); painel nunca baixado
+  aberto offline mostra mensagem clara sem derrubar o culto.
+- **Modo de desempenho neste computador** (automático/completo/
+  equilibrado/leve) na barra do operador: completo é o visual
+  aprovado; os outros cortam partículas, blur, grão, fundo
+  reativo pesado e vídeo de fundo para hardware fraco. Vale na
+  hora no telão (estado v11), fica só neste aparelho e
+  `prefers-reduced-motion` continua mandando por cima.
+- **Busca instantânea com biblioteca grande:** índice memoizado
+  com pré-aquecimento em tempo ocioso (2.000 músicas: ~110 ms →
+  ~1 ms por busca) e listas em lotes de 60 com "Mostrar mais".
+- **Acessibilidade WCAG 2.2 AA como alvo** (`docs/ACCESSIBILITY.md`):
+  skip link, foco visível, abas completas por teclado, atalhos que
+  não roubam tecla de campo/botão/abas, anúncio ao leitor de tela
+  a cada troca do telão (nunca palavra por palavra), contraste
+  calculado e testado da interface e dos temas, alvos de toque de
+  44px, zoom 200% sem rolagem horizontal e cores forçadas.
+  Decisão D27, 375 testes.
+- Limites declarados: sem hardware real de igreja, leitor de tela
+  real nem Lighthouse neste ambiente (checklist manual no piloto);
+  total de JS sobe ~10% por duplicação entre chunks sob demanda.
+
+### Adicionado (Fase 17 da evolução — segurança e privacidade, mergeada no PR #21)
 
 - **Auditoria OWASP/LGPD completa** sem achado crítico/alto
   (achados médios/baixos e correções em `SECURITY.md`): headers e

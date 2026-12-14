@@ -40,7 +40,7 @@ import type { SyncSnapshot } from "./sync";
  * versão em segundo plano — ela só assume com confirmação do usuário
  * (ou na próxima abertura fora do culto), nunca no meio do culto.
  */
-export const APP_CACHE_NAME = "louvorpro-v8";
+export const APP_CACHE_NAME = "louvorpro-v9";
 export const APP_CACHE_PREFIX = "louvorpro-";
 
 /** Rotas do app que precisam abrir sem rede (shell do PWA). */
@@ -95,6 +95,39 @@ export function cachesToDelete(
 /** O service worker nunca cacheia a API (conta/sync são sempre rede). */
 export function isCacheablePath(pathname: string): boolean {
   return !pathname.startsWith("/api/");
+}
+
+/**
+ * Regra única do que pode entrar no cache (Fases 17 + 18): nunca
+ * API, nunca URL com token/código (link de e-mail/convite guardaria
+ * o segredo no Cache Storage), nunca origem externa. O public/sw.js
+ * espelha esta regra (não pode importar daqui); teste confere os
+ * dois lados por leitura do arquivo.
+ */
+export function shouldCacheUrl(url: URL, ownOrigin: string): boolean {
+  if (url.origin !== ownOrigin) return false;
+  if (!isCacheablePath(url.pathname)) return false;
+  if (url.searchParams.has("token") || url.searchParams.has("codigo")) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * Extrai os arquivos estáticos (/_next/static/…) referenciados pelo
+ * HTML do shell (Fase 18): o preparo offline guarda também os
+ * pedaços de código das rotas (operador, projeção, remoto), não só
+ * o HTML — sem isso, abrir offline depois de atualizar o app podia
+ * pedir um chunk que nunca foi baixado. Só caminhos próprios e
+ * estáticos; nada de API/token.
+ */
+export function extractStaticAssetUrls(html: string): string[] {
+  const urls = new Set<string>();
+  const pattern = /\/_next\/static\/[A-Za-z0-9._~%/-]+\.(?:js|css|woff2?)/g;
+  for (const match of html.matchAll(pattern)) {
+    urls.add(match[0]);
+  }
+  return [...urls].sort();
 }
 
 export type UpdateAction =

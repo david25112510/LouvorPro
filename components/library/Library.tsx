@@ -27,7 +27,8 @@ import {
   songFileName,
   songToText,
 } from "@/lib/song-io";
-import { ThemeStudio } from "@/components/themes/ThemeStudio";
+import { lazyPanel } from "@/components/LazyPanel";
+import { LIST_PAGE_SIZE, visibleSlice } from "@/lib/performance";
 import type { ThemeMediaMap } from "@/lib/repository";
 import type { Settings, Song } from "@/lib/types";
 import {
@@ -42,8 +43,18 @@ import {
   Textarea,
 } from "@/components/ui";
 import { downloadTextFile } from "./download";
-import { ImportPanel } from "./ImportPanel";
-import { SongEditor } from "./SongEditor";
+const ThemeStudio = lazyPanel(
+  () => import("@/components/themes/ThemeStudio").then((m) => ({ default: m.ThemeStudio })),
+  "o estúdio de temas",
+);
+const ImportPanel = lazyPanel(
+  () => import("./ImportPanel").then((m) => ({ default: m.ImportPanel })),
+  "a importação de músicas",
+);
+const SongEditor = lazyPanel(
+  () => import("./SongEditor").then((m) => ({ default: m.SongEditor })),
+  "o editor da música",
+);
 
 const VIEWS: { value: LibraryView; label: string }[] = [
   { value: "todas", label: "Todas" },
@@ -97,6 +108,8 @@ export function Library({
   const [musicalKey, setMusicalKey] = useState("");
   const [language, setLanguage] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
+  // Fase 18: renderização incremental da lista (biblioteca grande).
+  const [visibleCount, setVisibleCount] = useState(LIST_PAGE_SIZE);
   const [feedback, setFeedback] = useState<string | null>(null);
 
   const [title, setTitle] = useState("");
@@ -120,6 +133,15 @@ export function Library({
       }),
     [category, language, musicalKey, search, songs, sort, tag, view],
   );
+  // Mudou filtro/busca: volta ao primeiro lote (ajuste durante a
+  // renderização, mesmo padrão do useLiveProjection).
+  const filterKey = [search, view, sort, category, tag, musicalKey, language].join("|");
+  const [lastFilterKey, setLastFilterKey] = useState(filterKey);
+  if (lastFilterKey !== filterKey) {
+    setLastFilterKey(filterKey);
+    setVisibleCount(LIST_PAGE_SIZE);
+  }
+  const page = visibleSlice(filtered, visibleCount);
   const activeCount = songs.filter(isActiveSong).length;
   const trashCount = songs.filter((song) => song.deletedAt).length;
 
@@ -353,8 +375,13 @@ export function Library({
             </Alert>
           )}
 
+          <p className="mb-3 text-sm text-texto-suave" aria-live="polite">
+            {filtered.length === 0
+              ? "Nenhuma música neste filtro."
+              : `${filtered.length} música(s)${page.remaining > 0 ? ` — mostrando ${page.visible.length}` : ""}.`}
+          </p>
           <ul className="space-y-3">
-            {filtered.map((song) => (
+            {page.visible.map((song) => (
               <li
                 key={song.id}
                 className="rounded-campo border border-linha/70 bg-superficie-fundo p-4 transition duration-200 ease-suave hover:border-linha-forte"
@@ -550,6 +577,16 @@ export function Library({
               </li>
             )}
           </ul>
+          {page.remaining > 0 && (
+            <Button
+              className="mt-4"
+              onClick={() =>
+                setVisibleCount((current) => current + LIST_PAGE_SIZE)
+              }
+            >
+              Mostrar mais músicas ({page.remaining} restantes)
+            </Button>
+          )}
         </Card>
       </section>
 

@@ -16,7 +16,12 @@ import {
   upsertNote,
 } from "@/lib/bible-library";
 import type { UseBible } from "@/hooks/useBible";
-import { BibleLibrary } from "./BibleLibrary";
+import { lazyPanel } from "@/components/LazyPanel";
+
+const BibleLibrary = lazyPanel(
+  () => import("./BibleLibrary").then((m) => ({ default: m.BibleLibrary })),
+  "a biblioteca da Bíblia",
+);
 import {
   Alert,
   Badge,
@@ -356,7 +361,7 @@ export function BiblePanel({
                   return (
                     <span
                       key={`${verse.referenceLabel ?? ""}-${verse.chapter ?? ""}-${verse.number}`}
-                      className={onCurrentPage ? "" : "opacity-55"}
+                      className={onCurrentPage ? "" : "opacity-75"}
                     >
                       <sup className="mr-1 font-bold text-dourado">
                         {verse.number}

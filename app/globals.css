@@ -381,3 +381,88 @@ body.louvorpro-output-keyed::before {
     animation: none;
   }
 }
+
+/* ---------- Fase 18: performance e acessibilidade ---------- */
+
+/* Skip link: primeiro Tab da página pula para o conteúdo. */
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 1rem;
+  z-index: 100;
+  border-radius: 0 0 0.75rem 0.75rem;
+  background: var(--color-dourado);
+  color: var(--color-sobre-dourado);
+  font-weight: 800;
+  padding: 0.75rem 1.25rem;
+  transition: top 0.15s ease;
+}
+.skip-link:focus-visible {
+  top: 0;
+}
+
+/* Alvos de toque e de teclado confortáveis (WCAG 2.2: mínimo 24px;
+   miramos 44px nos controles do operador/remoto). Sliders e caixas
+   de seleção nativos nascem pequenos demais para dedo/mouse cansado. */
+input[type="range"] {
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+input[type="checkbox"],
+input[type="radio"] {
+  width: 1.375rem;
+  height: 1.375rem;
+  accent-color: var(--color-dourado);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+/* Zoom 200% / tela estreita: nada de rolagem horizontal da página. */
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* Aba oculta: o telão não gasta GPU animando o que ninguém vê. */
+.stage-hidden .stage-mist,
+.stage-hidden .stage-beam,
+.stage-hidden .stage-halo {
+  animation-play-state: paused;
+}
+
+/* Movimento reduzido: além do telão, a interface inteira acalma —
+   transições viram troca instantânea, sem apagar o foco visível. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Modo de cores forçadas (Windows): foco e bordas continuam visíveis
+   com as cores do sistema; o telão mantém o tema (forced-color-adjust
+   none só na letra, que é conteúdo projetado, não interface). */
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 3px solid Highlight;
+    outline-offset: 2px;
+  }
+  button,
+  input,
+  select,
+  textarea,
+  summary {
+    border: 1px solid ButtonText;
+  }
+}

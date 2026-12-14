@@ -222,7 +222,7 @@ test("estado antigo v1 ganha padrões seguros (normaliza para v6)", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(parsed.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(parsed.displayMode, "content");
   assert.equal(parsed.frozen, false);
   assert.equal(parsed.animationsPaused, false);

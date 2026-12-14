@@ -21,6 +21,10 @@ import {
 } from "@/lib/outputs";
 import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
 import {
+  particleBudget,
+  performanceProfile,
+} from "@/lib/performance";
+import {
   backgroundCss,
   builtinThemeAt,
   effectiveThemeAlign,
@@ -132,6 +136,10 @@ function MainStage({
     pulseIntensity: theme.pulseIntensity,
   });
   const reactionRef = useRef(reaction);
+  const profileRef = useRef(performanceProfile(state.performance));
+  useEffect(() => {
+    profileRef.current = performanceProfile(state.performance);
+  }, [state.performance]);
   useEffect(() => {
     reactionRef.current = reaction;
   }, [reaction]);
@@ -161,6 +169,24 @@ function MainStage({
     query.addEventListener("change", update);
     return () => query.removeEventListener("change", update);
   }, []);
+  // Fase 18: perfil de desempenho deste computador (estado v11).
+  // A prévia compacta do operador nunca passa de equilibrado: são
+  // duas instâncias do telão na mesma tela (prévia + ao vivo) e o
+  // computador fraco agradece; o telão de verdade usa o nível cheio.
+  const profile = performanceProfile(
+    compact && state.performance === "completo"
+      ? "equilibrado"
+      : state.performance,
+  );
+  // Aba oculta não gasta GPU: animações CSS pausam (classe no CSS),
+  // vídeo pausa e o decaimento do pulso nem agenda frame.
+  const [pageHidden, setPageHidden] = useState(false);
+  useEffect(() => {
+    const update = () => setPageHidden(document.hidden);
+    update();
+    document.addEventListener("visibilitychange", update);
+    return () => document.removeEventListener("visibilitychange", update);
+  }, []);
   const animateWords =
     isMain && !reducedMotion && theme.wordAnimation !== "nenhuma";
   // Fase 8: fundo de mídia (imagem/vídeo local ou URL). Se não
@@ -184,6 +210,8 @@ function MainStage({
     !paused &&
     !frozen &&
     !reducedMotion &&
+    !pageHidden &&
+    profile.backgroundVideo &&
     displayMode === "content";
   useEffect(() => {
     const video = videoRef.current;
@@ -245,15 +273,22 @@ function MainStage({
       if (bgRef.current) {
         const light = value * modes.light;
         bgRef.current.style.transform = `scale(${1 + light * 0.045})`;
-        bgRef.current.style.filter = emergencyRef.current
-          ? "brightness(.45) saturate(.6)"
-          : `brightness(${1 + light * 0.5}) saturate(${1 + light * 0.4})`;
+        // Fase 18: filter no fundo inteiro repinta a tela a cada
+        // frame — equilibrado/leve ficam só com transform (GPU) e a
+        // luz da névoa/halo continua reagindo pelas variáveis.
+        if (profileRef.current.reactiveFilter || emergencyRef.current) {
+          bgRef.current.style.filter = emergencyRef.current
+            ? "brightness(.45) saturate(.6)"
+            : `brightness(${1 + light * 0.5}) saturate(${1 + light * 0.4})`;
+        } else if (bgRef.current.style.filter) {
+          bgRef.current.style.filter = "";
+        }
       }
     };
     const animate = () => {
       frame = 0;
       if (stopped) return;
-      if (calmRef.current) pulseValue.current = 0;
+      if (calmRef.current || document.hidden) pulseValue.current = 0;
       pulseValue.current *= 0.9;
       const value = calmRef.current ? 0 : pulseValue.current;
       applyPulse(value);
@@ -446,7 +481,7 @@ function MainStage({
         : "center";
   // Decoração plena só no telão (o retorno do palco é o StageMonitor,
   // sem decoração; transmissão/celular idem, por legibilidade).
-  const showDecor = !keyed && isMain;
+  const showDecor = !keyed && isMain && profile.decor;
   // Base da decoração fora do telão acompanha o fator da saída.
   const decorFactor = isMain ? 1 : projectionAudio.outputIntensity[role];
   const showThemeBackground = !keyed;
@@ -456,7 +491,7 @@ function MainStage({
       ref={rootRef}
       className={`stage-font relative h-full w-full overflow-hidden text-white ${
         calm ? "stage-emergency" : ""
-      } ${paused || frozen ? "stage-paused" : ""}`}
+      } ${paused || frozen ? "stage-paused" : ""} ${pageHidden ? "stage-hidden" : ""}`}
       style={{
         background: outerBackground,
         containerType: "size",
@@ -465,6 +500,7 @@ function MainStage({
       }}
       data-output-role={role}
       data-theme-id={theme.id}
+      data-performance={profile.tier}
     >
       <div
         className="absolute top-1/2 left-1/2 overflow-hidden"
@@ -487,6 +523,7 @@ function MainStage({
             {showMedia && mediaKind === "image" && mediaSrc && (
               // eslint-disable-next-line @next/next/no-img-element -- mídia local/URL do tema, sem otimização do Next
               <img
+                decoding="async"
                 src={mediaSrc}
                 alt=""
                 aria-hidden
@@ -529,7 +566,7 @@ function MainStage({
                   className="stage-mist stage-mist-a"
                   style={{
                     background: `radial-gradient(ellipse at 30% 35%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 55%), radial-gradient(ellipse at 75% 65%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 50%)`,
-                    filter: "blur(30px)",
+                    filter: profile.mistBlurPx > 0 ? `blur(${profile.mistBlurPx}px)` : undefined,
                     opacity: `calc(${theme.mistIntensity * decorFactor} * (0.75 + var(--pulse-light, 0) * 0.45))`,
                   }}
                 />
@@ -537,7 +574,7 @@ function MainStage({
                   className="stage-mist stage-mist-b"
                   style={{
                     background: `radial-gradient(ellipse at 65% 25%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 52%), radial-gradient(ellipse at 20% 80%, ${rgbaString(theme.mistColor, 0.2)} 0%, transparent 48%)`,
-                    filter: "blur(44px)",
+                    filter: profile.mistBlurPx > 0 ? `blur(${Math.round(profile.mistBlurPx * 1.47)}px)` : undefined,
                     opacity: `calc(${theme.mistIntensity * decorFactor} * (0.75 + var(--pulse-light, 0) * 0.45))`,
                   }}
                 />
@@ -551,7 +588,7 @@ function MainStage({
                   className={`stage-beam stage-beam-${beam}`}
                   style={{
                     background: `linear-gradient(to bottom, ${rgbaString(theme.beamColor, 0.16)}, transparent 78%)`,
-                    filter: "blur(6px)",
+                    filter: profile.beamBlurPx > 0 ? `blur(${profile.beamBlurPx}px)` : undefined,
                     opacity: `calc(${theme.beamIntensity * decorFactor} * (0.55 + var(--pulse-beams, 0) * 0.7))`,
                   }}
                 />
@@ -565,7 +602,7 @@ function MainStage({
                     width: "72cqmin",
                     height: "72cqmin",
                     border: `1px solid ${rgbaString(theme.haloColor, 0.35)}`,
-                    boxShadow: `0 0 90px ${rgbaString(theme.haloColor, 0.35)} inset, 0 0 70px ${rgbaString(theme.haloColor, 0.35)}`,
+                    boxShadow: profile.haloGlow ? `0 0 90px ${rgbaString(theme.haloColor, 0.35)} inset, 0 0 70px ${rgbaString(theme.haloColor, 0.35)}` : undefined,
                     opacity: `calc(${theme.haloIntensity * decorFactor} * (0.5 + var(--pulse-halo, 0) * 0.6))`,
                   }}
                 />
@@ -596,17 +633,19 @@ function MainStage({
               !paused &&
               !frozen &&
               !reducedMotion &&
-              theme.particleCount > 0 && (
+              theme.particleCount > 0 &&
+              profile.particleFactor > 0 && (
                 <Particles
                   theme={theme}
                   pulseValue={pulseValue}
                   reactionFactor={reaction.particles}
                   decorFactor={decorFactor}
                   compact={compact}
+                  profile={profile}
                 />
               )}
             {/* Grão cinematográfico */}
-            {theme.grain > 0 && (
+            {theme.grain > 0 && profile.grain && (
               <div
                 className="stage-grain"
                 style={{
@@ -645,7 +684,7 @@ function MainStage({
             style={{ textAlign: effectiveAlign }}
           >
         {state.emergency ? (
-          <div className={compact ? "text-4xl" : "text-7xl"} aria-label="Tela de emergência">
+          <div className={compact ? "text-4xl" : "text-7xl"} role="img" aria-label="Tela de emergência">
             🙏
           </div>
         ) : displayMode === "logo" ? (
@@ -659,6 +698,7 @@ function MainStage({
             {state.churchLogoDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- data URL local do operador, sem otimização do Next
               <img
+                decoding="async"
                 src={state.churchLogoDataUrl}
                 alt=""
                 className={
@@ -712,12 +752,12 @@ function MainStage({
                   }}
                 >
                   {state.verseOfDay.label}
-                  <span className="ml-2 font-semibold text-white/50 normal-case">
+                  <span className="ml-2 font-semibold text-white/70 normal-case">
                     {state.verseOfDay.version}
                   </span>
                 </p>
                 <p
-                  className={`text-white/30 ${compact ? "mt-0.5 text-[8px]" : "mt-1"}`}
+                  className={`text-white/60 ${compact ? "mt-0.5 text-[8px]" : "mt-1"}`}
                   style={{
                     fontSize: compact
                       ? undefined
@@ -816,7 +856,7 @@ function MainStage({
                             ? "translateY(0) scale(1) rotateX(0deg)"
                             : "translateY(16px) scale(.96) rotateX(38deg)",
                       filter:
-                        theme.wordAnimation === "fade"
+                        theme.wordAnimation === "fade" || !profile.wordBlur
                           ? undefined
                           : on
                             ? "blur(0)"
@@ -883,7 +923,7 @@ function MainStage({
                     compact ? "text-xs" : ""
                   }`}
                   style={{
-                    color: rgbaString(keyed ? "#ffffff" : theme.textColor, 0.5),
+                    color: rgbaString(keyed ? "#ffffff" : theme.textColor, 0.72),
                     fontSize: compact
                       ? undefined
                       : `calc(clamp(15px, 2cqw, 26px) * ${config.fontScale})`,
@@ -969,7 +1009,7 @@ function PlanStage({
           {formatCountdown(remaining)}
         </p>
         {remaining === 0 && (
-          <p className={`${titleClass} mt-3 text-white/70`}>Vamos começar</p>
+          <p className={`${titleClass} mt-3 text-white/80`}>Vamos começar</p>
         )}
       </div>
     );
@@ -1018,7 +1058,7 @@ function PlanStage({
             Mídia não carregada
           </p>
           <p
-            className={`mx-auto mt-3 max-w-2xl text-white/60 ${compact ? "text-xs" : ""}`}
+            className={`mx-auto mt-3 max-w-2xl text-white/75 ${compact ? "text-xs" : ""}`}
             style={{
               fontSize: compact
                 ? undefined
@@ -1036,6 +1076,7 @@ function PlanStage({
       return (
         // eslint-disable-next-line @next/next/no-img-element -- mídia informada pelo usuário, sem otimização do Next
         <img
+          decoding="async"
           src={plan.mediaRef}
           alt={plan.title}
           onError={() => setMediaFailed(true)}
@@ -1132,6 +1173,7 @@ function Particles({
   reactionFactor,
   decorFactor,
   compact,
+  profile,
 }: {
   theme: ResolvedTheme;
   pulseValue: React.RefObject<number>;
@@ -1140,6 +1182,8 @@ function Particles({
   /** Base discreta fora do telão (Fase 9). */
   decorFactor: number;
   compact: boolean;
+  /** Perfil de desempenho (Fase 18): fator de quantidade e teto de DPR. */
+  profile: ReturnType<typeof performanceProfile>;
 }) {
   const reactionRef = useRef(reactionFactor);
   useEffect(() => {
@@ -1162,14 +1206,15 @@ function Particles({
     let particles: Particle[] = [];
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(1.5, window.devicePixelRatio || 1);
+      const dpr = Math.min(profile.particleDprCap, window.devicePixelRatio || 1);
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      const area = rect.width * rect.height;
-      const areaCap = compact
-        ? Math.min(36, Math.floor(area / 26000))
-        : Math.min(90, Math.floor(area / 22000));
-      const count = Math.min(themeRef.current.particleCount, areaCap);
+      const count = particleBudget({
+        themeCount: themeRef.current.particleCount,
+        profile,
+        areaPx: rect.width * rect.height,
+        compact,
+      });
       particles = Array.from({ length: count }, () => spawn(canvas, true));
     };
     const spawn = (target: HTMLCanvasElement, anywhere = false): Particle => ({
@@ -1224,7 +1269,7 @@ function Particles({
       window.cancelAnimationFrame(frame);
       observer.disconnect();
     };
-  }, [compact, pulseValue, decorFactor]);
+  }, [compact, pulseValue, decorFactor, profile]);
 
   return (
     <canvas
@@ -1344,13 +1389,13 @@ function BibleStage({
       >
         {bible.label}
         {bible.pages.length > 1 && (
-          <span className="ml-3 font-semibold text-white/50 normal-case">
+          <span className="ml-3 font-semibold text-white/70 normal-case">
             ({bible.pageIndex + 1}/{bible.pages.length})
           </span>
         )}
       </p>
       <p
-        className={`text-white/45 ${compact ? "mt-1 text-[10px]" : "mt-2"}`}
+        className={`text-white/70 ${compact ? "mt-1 text-[10px]" : "mt-2"}`}
         style={{
           fontSize: compact
             ? undefined
@@ -1360,7 +1405,7 @@ function BibleStage({
         {bible.version}
       </p>
       <p
-        className={`text-white/30 ${compact ? "mt-0.5 text-[8px]" : "mt-1"}`}
+        className={`text-white/60 ${compact ? "mt-0.5 text-[8px]" : "mt-1"}`}
         style={{
           fontSize: compact
             ? undefined

@@ -629,7 +629,7 @@ test("estado v5/v6 carrega tema resolvido saneado com mídia local", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 10); // Fase 13: estado normaliza para v10
+  assert.equal(parsed.version, 11); // Fase 18: estado normaliza para v11
   assert.equal(parsed.theme?.id, "tema-igreja");
   assert.equal(
     parsed.theme?.background.mediaDataUrl,
@@ -651,7 +651,7 @@ test("estado antigo v1–v4 ganha tema embutido do themeIndex", () => {
       updatedAt: 10,
     });
     assert.ok(parsed);
-    assert.equal(parsed.version, 10); // Fase 13: estado normaliza para v10
+    assert.equal(parsed.version, 11); // Fase 18: estado normaliza para v11
     assert.equal(parsed.theme?.id, "dourado");
     assert.equal(parsed.themeId, "dourado");
     assert.equal(parsed.theme?.background.css, THEMES[4].background);

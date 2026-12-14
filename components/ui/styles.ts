@@ -29,16 +29,16 @@ export const buttonVariants = {
 export type ButtonVariant = keyof typeof buttonVariants;
 
 export const buttonSizes = {
-  sm: "px-3.5 py-1.5 text-sm",
-  md: "px-5 py-2.5 text-base",
-  lg: "px-7 py-3.5 text-lg",
+  sm: "min-h-11 px-3.5 py-1.5 text-sm",
+  md: "min-h-11 px-5 py-2.5 text-base",
+  lg: "min-h-12 px-7 py-3.5 text-lg",
 } as const;
 
 export type ButtonSize = keyof typeof buttonSizes;
 
 /** Campo de formulário (input/textarea/select) sobre a superfície rebaixada. */
 export const fieldBase =
-  "w-full rounded-campo border border-linha bg-superficie-fundo px-4 py-3 text-base text-texto placeholder:text-placeholder transition duration-200 ease-suave outline-none hover:border-linha-forte focus:border-dourado focus:ring-2 focus:ring-dourado/30 disabled:cursor-not-allowed disabled:opacity-50";
+  "min-h-11 w-full rounded-campo border border-linha bg-superficie-fundo px-4 py-3 text-base text-texto placeholder:text-placeholder transition duration-200 ease-suave outline-none hover:border-linha-forte focus:border-dourado focus:ring-2 focus:ring-dourado/30 disabled:cursor-not-allowed disabled:opacity-50";
 
 export const fieldError =
   "border-perigo/60 focus:border-perigo focus:ring-perigo/30";

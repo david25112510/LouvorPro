@@ -200,6 +200,15 @@ export interface TransitionSettings {
 /** O que o telão mostra além do conteúdo (comandos imediatos da Fase 4). */
 export type DisplayMode = "content" | "black" | "logo" | "hidden";
 
+/**
+ * Nível de desempenho do telão neste computador (Fase 18): completo é
+ * o visual aprovado; equilibrado/leve cortam efeitos caros para
+ * hardware fraco. A escolha do operador (auto/manual) fica só neste
+ * aparelho; o nível resolvido viaja no estado v11. Regras em
+ * lib/performance.ts.
+ */
+export type PerformanceTier = "completo" | "equilibrado" | "leve";
+
 /** Ações com atalho de teclado personalizável (Fase 4). */
 export type ShortcutAction =
   | "next"
@@ -1176,6 +1185,9 @@ export interface VerseOfDayProjection {
  * lower-third configurável, aviso/espera, contagem por timestamp e
  * créditos da música); só a saída transmissão lê o campo, projeção
  * antiga ignora e a mensagem do palco continua fora da live.
+ * Versão 11 (Fase 18): nível de desempenho deste computador
+ * (`performance` — completo/equilibrado/leve), comando imediato como
+ * saídas/áudio; projeção antiga ignora e mostra o visual completo.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -1183,7 +1195,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -1249,6 +1261,8 @@ export interface ProjectionState {
    * conteúdo ao vivo. Só a saída transmissão renderiza.
    */
   stream?: StreamProjection;
+  /** Fase 18: nível de desempenho resolvido neste computador. */
+  performance?: PerformanceTier;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;
