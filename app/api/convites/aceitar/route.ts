@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import {
   clientIp,
   currentUser,
-  rateLimited,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { acceptInvite } from "@/lib/server/churches";
 import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
@@ -21,7 +21,7 @@ export async function POST(request: Request) {
         "Entre na sua conta (ou crie uma) para aceitar o convite da igreja.",
       );
     }
-    if (rateLimited(`convite-aceitar:${clientIp(request)}:${user.id}`, 20)) {
+    if ((await checkRateLimit(`convite-aceitar:${clientIp(request)}:${user.id}`, "conviteAceitar")).limited) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos.");
     }
     const parsed = acceptInviteSchema.safeParse(await readJson(request));

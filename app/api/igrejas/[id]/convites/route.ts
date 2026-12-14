@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { appBaseUrl } from "@/lib/server/email";
-import { clientIp, currentUser, rateLimited } from "@/lib/server/auth";
+import { clientIp, currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   createInvite,
   listInvites,
@@ -49,7 +50,7 @@ export async function POST(
     const { id } = await params;
     const access = await requireChurchPermission(user, id, "equipe.convidar");
     if (!access.ok) return jsonError(access.status, access.error);
-    if (rateLimited(`convite:${clientIp(request)}:${user.id}`, 30)) {
+    if ((await checkRateLimit(`convite:${clientIp(request)}:${user.id}`, "conviteCriar")).limited) {
       return jsonError(429, "Muitos convites criados. Aguarde um pouco.");
     }
     const parsed = createInviteSchema.safeParse(await readJson(request));
@@ -65,7 +66,7 @@ export async function POST(
       {
         invite,
         code,
-        link: `${appBaseUrl(request)}/convite?codigo=${encodeURIComponent(code)}`,
+        link: `${appBaseUrl(request) ?? ""}/convite?codigo=${encodeURIComponent(code)}`,
       },
       { status: 201 },
     );

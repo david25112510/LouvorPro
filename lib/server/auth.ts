@@ -8,6 +8,11 @@ import {
   tokenExpiry,
   type AccountTokenPurpose,
 } from "../accounts";
+import {
+  clientIpFromHeaders,
+  isSessionIdleExpired,
+  memoryRateLimit,
+} from "../security";
 import { getDb } from "./db";
 
 /**
@@ -17,8 +22,9 @@ import { getDb } from "./db";
  * banco só como SHA-256 com segredo. Tokens de confirmação,
  * recuperação e troca de e-mail seguem o mesmo padrão: uso
  * único, expiração curta e só o hash no banco. Sessões são
- * listáveis e revogáveis por aparelho; o login tem bloqueio
- * progressivo além do rate limit por processo.
+ * listáveis e revogáveis por aparelho, morrem por inatividade
+ * longa (Fase 17) e o login tem bloqueio progressivo além do
+ * rate limit distribuído (lib/server/rate-limit.ts).
  */
 
 export const SESSION_COOKIE = "louvorpro_session";
@@ -32,6 +38,11 @@ export interface AuthUser {
   emailVerified: boolean;
   /** Fase 16: novo e-mail aguardando confirmação, se houver. */
   pendingEmail: string | null;
+  /** Fase 17: aceite da política de privacidade registrado. */
+  privacyAcceptedAt: string | null;
+  privacyVersion: string | null;
+  /** Fase 17: exclusão agendada (prazo de graça), se houver. */
+  deletionScheduledFor: string | null;
 }
 
 interface UserRow extends AuthUser {
@@ -39,6 +50,10 @@ interface UserRow extends AuthUser {
   emailVerifiedAt: Date | null;
   failedLoginCount: number;
   lockedUntil: Date | null;
+  deletionRequestedAt: Date | null;
+  /** Datas cruas do banco (AuthUser expõe ISO). */
+  privacyAcceptedAtRaw: Date | null;
+  deletionScheduledForRaw: Date | null;
 }
 
 function toAuthUser(row: {
@@ -47,6 +62,9 @@ function toAuthUser(row: {
   email: string;
   emailVerifiedAt?: Date | null;
   pendingEmail?: string | null;
+  privacyAcceptedAt?: Date | null;
+  privacyVersion?: string | null;
+  deletionScheduledFor?: Date | null;
 }): AuthUser {
   return {
     id: row.id,
@@ -54,6 +72,9 @@ function toAuthUser(row: {
     email: row.email,
     emailVerified: Boolean(row.emailVerifiedAt),
     pendingEmail: row.pendingEmail ?? null,
+    privacyAcceptedAt: row.privacyAcceptedAt?.toISOString() ?? null,
+    privacyVersion: row.privacyVersion ?? null,
+    deletionScheduledFor: row.deletionScheduledFor?.toISOString() ?? null,
   };
 }
 
@@ -120,6 +141,13 @@ export async function createSession(
   await db.session
     .deleteMany({ where: { userId, expiresAt: { lt: new Date() } } })
     .catch(() => undefined);
+  // Retenção definida (Fase 17): auditoria/tokens/convites velhos
+  // da conta são limpos de forma oportunista, sem travar o login.
+  // Import dinâmico: lib/server/privacy.ts depende de igrejas,
+  // que depende daqui — sem ciclo em tempo de carga.
+  void import("./privacy")
+    .then((privacy) => privacy.purgeExpiredRetention(userId))
+    .catch(() => undefined);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
 }
@@ -165,16 +193,47 @@ export async function currentSession(): Promise<CurrentSession | null> {
             email: true,
             emailVerifiedAt: true,
             pendingEmail: true,
+            privacyAcceptedAt: true,
+            privacyVersion: true,
+            deletionRequestedAt: true,
+            deletionScheduledFor: true,
           },
         },
       },
     })) as {
       id: string;
       expiresAt: Date;
+      createdAt: Date;
       lastSeenAt: Date | null;
-      user: Parameters<typeof toAuthUser>[0];
+      user: Parameters<typeof toAuthUser>[0] & {
+        deletionRequestedAt?: Date | null;
+      };
     } | null;
     if (!session || session.expiresAt.getTime() < Date.now()) return null;
+    // Inatividade longa encerra a sessão (Fase 17), mesmo dentro
+    // da validade de 30 dias.
+    if (
+      isSessionIdleExpired({
+        createdAt: session.createdAt,
+        lastSeenAt: session.lastSeenAt,
+      })
+    ) {
+      await db.session
+        .deleteMany({ where: { id: session.id } })
+        .catch(() => undefined);
+      return null;
+    }
+    // Exclusão com prazo de graça vencido: purga preguiçosa.
+    const { purgeIfDeletionDue } = await import("./privacy");
+    if (
+      await purgeIfDeletionDue({
+        id: session.user.id,
+        deletionRequestedAt: session.user.deletionRequestedAt,
+        deletionScheduledFor: session.user.deletionScheduledFor,
+      })
+    ) {
+      return null;
+    }
     const lastSeen = session.lastSeenAt?.getTime() ?? 0;
     if (Date.now() - lastSeen > 60 * 60 * 1000) {
       await db.session
@@ -199,22 +258,42 @@ export async function findUserByEmail(email: string): Promise<UserRow | null> {
   const db = await getDb();
   const row = (await db.user.findUnique({
     where: { email: email.toLowerCase() },
-  })) as (Omit<UserRow, "emailVerified"> & {
+  })) as (Omit<
+    UserRow,
+    "emailVerified" | "privacyAcceptedAt" | "deletionScheduledFor"
+  > & {
     emailVerifiedAt: Date | null;
+    privacyAcceptedAt: Date | null;
+    deletionScheduledFor: Date | null;
   }) | null;
   if (!row) return null;
-  return { ...row, ...toAuthUser(row) };
+  return {
+    ...row,
+    privacyAcceptedAtRaw: row.privacyAcceptedAt,
+    deletionScheduledForRaw: row.deletionScheduledFor,
+    ...toAuthUser(row),
+  };
 }
 
 export async function findUserById(userId: string): Promise<UserRow | null> {
   const db = await getDb();
   const row = (await db.user.findUnique({
     where: { id: userId },
-  })) as (Omit<UserRow, "emailVerified"> & {
+  })) as (Omit<
+    UserRow,
+    "emailVerified" | "privacyAcceptedAt" | "deletionScheduledFor"
+  > & {
     emailVerifiedAt: Date | null;
+    privacyAcceptedAt: Date | null;
+    deletionScheduledFor: Date | null;
   }) | null;
   if (!row) return null;
-  return { ...row, ...toAuthUser(row) };
+  return {
+    ...row,
+    privacyAcceptedAtRaw: row.privacyAcceptedAt,
+    deletionScheduledForRaw: row.deletionScheduledFor,
+    ...toAuthUser(row),
+  };
 }
 
 /** Comparação em tempo constante para não vazar existência de conta no login. */
@@ -225,37 +304,26 @@ export function safeEqual(a: string, b: string): boolean {
 }
 
 // ---------------------------------------------------------- rate limiting
-// Limite simples de tentativas por chave (memória do processo).
-// Limite declarado: não vale entre instâncias serverless; o
-// rate limit distribuído é a Fase 17. O bloqueio progressivo por
-// conta (no banco, abaixo) vale mesmo entre instâncias.
-
-const attempts = new Map<string, { count: number; resetAt: number }>();
+// Fase 17: o limite distribuído vive em lib/server/rate-limit.ts
+// (PostgreSQL entre instâncias, reserva em memória sem banco).
+// `rateLimited` fica como compatibilidade síncrona sobre a mesma
+// reserva em memória; rotas novas usam checkRateLimit.
 
 export function rateLimited(key: string, max = 10, windowMs = 15 * 60 * 1000): boolean {
-  const now = Date.now();
-  const entry = attempts.get(key);
-  if (!entry || entry.resetAt < now) {
-    // Poda oportunista para o mapa não crescer sem fim.
-    if (attempts.size > 5000) {
-      for (const [k, v] of attempts) if (v.resetAt < now) attempts.delete(k);
-    }
-    attempts.set(key, { count: 1, resetAt: now + windowMs });
-    return false;
-  }
-  entry.count += 1;
-  return entry.count > max;
+  return memoryRateLimit(key, { max, windowMs }).limited;
 }
 
 /**
- * IP do cliente para a chave do rate limit (primeiro salto do
- * x-forwarded-for atrás do proxy da Vercel; sem proxy, um balde
- * único "sem-ip" — o limite por e-mail continua valendo).
+ * IP do cliente para a chave do rate limit, validado como IP
+ * (lib/security.ts). Fora de proxy confiável o x-forwarded-for
+ * pode ser forjado — os limites por e-mail/conta não dependem
+ * dele e continuam valendo.
  */
 export function clientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for");
-  const first = forwarded?.split(",")[0]?.trim();
-  return first && first.length <= 64 ? first : "sem-ip";
+  return clientIpFromHeaders({
+    forwardedFor: request.headers.get("x-forwarded-for"),
+    realIp: request.headers.get("x-real-ip"),
+  });
 }
 
 // ------------------------------------------------- bloqueio progressivo

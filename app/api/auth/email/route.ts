@@ -5,14 +5,15 @@ import {
   currentUser,
   findUserByEmail,
   findUserById,
-  rateLimited,
   verifyPassword,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import {
   appBaseUrl,
   emailChangeEmail,
+  EMAIL_LINK_NOT_CONFIGURED,
   isEmailConfigured,
   sendAccountEmail,
 } from "@/lib/server/email";
@@ -35,10 +36,14 @@ export async function POST(request: Request) {
     if (!sessionUser) return jsonError(401, "Faça login para trocar o e-mail.");
     const parsed = changeEmailSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
-    if (rateLimited(`trocar-email:${clientIp(request)}:${sessionUser.id}`, 5)) {
+    if ((await checkRateLimit(`trocar-email:${clientIp(request)}:${sessionUser.id}`, "trocaEmail")).limited) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
-    if (!isEmailConfigured()) {
+    const base = appBaseUrl(request);
+    if (isEmailConfigured() && !base) {
+      return jsonError(503, EMAIL_LINK_NOT_CONFIGURED);
+    }
+    if (!isEmailConfigured() || !base) {
       return jsonError(
         503,
         "O envio de e-mail ainda não foi configurado neste servidor, então não dá para reverificar um endereço novo. O e-mail atual continua valendo normalmente.",
@@ -62,7 +67,7 @@ export async function POST(request: Request) {
       data: { pendingEmail: newEmail },
     });
     const token = await createAccountToken(user.id, "trocar-email", newEmail);
-    const link = `${appBaseUrl(request)}/conta/confirmar?token=${token}`;
+    const link = `${base}/conta/confirmar?token=${token}`;
     const result = await sendAccountEmail({
       to: newEmail,
       ...emailChangeEmail(link),

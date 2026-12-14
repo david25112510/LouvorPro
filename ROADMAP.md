@@ -524,7 +524,7 @@ SaaS (22).
   gratuito do Neon para começar, monitorar no painel); CI aguarda
   permissão de workflows; `npm audit` 403 neste ambiente.
 
-### Fase 16 — Autenticação e permissões · implementada, aguardando publicação/merge
+### Fase 16 — Autenticação e permissões · mergeada no PR #20
 
 - **Objetivo:** contas de igreja com papéis, não só um usuário solto.
 - **Escopo:** confirmação de e-mail, recuperação de senha, igreja/equipe com
@@ -533,8 +533,8 @@ SaaS (22).
 - **Critérios de aceite:** recuperar senha e confirmar e-mail de ponta a
   ponta; papel sem permissão não altera dados nem controla projeção; revogar
   sessão corta o acesso.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge — nuvem e provedor de e-mail continuam desligados
+- **Estado:** mergeada no PR #20 (merge `0e6994dc`). Nuvem e provedor
+  de e-mail continuam desligados
   (configurar Neon/Vercel e o provedor por variáveis de ambiente são
   passos do David; nenhum serviço foi contratado). Conta completa:
   confirmação (48h), recuperação (1h, encerra todas as sessões),
@@ -556,7 +556,7 @@ SaaS (22).
   operador é evolução futura; sem teste contra banco real neste
   ambiente; CI aguarda permissão de workflows; `npm audit` 403 aqui.
 
-### Fase 17 — Segurança e privacidade (OWASP/LGPD) · planejada
+### Fase 17 — Segurança e privacidade (OWASP/LGPD) · implementada, aguardando publicação/merge
 
 - **Objetivo:** produto seguro por padrão e em conformidade com a LGPD.
 - **Escopo:** revisão OWASP (headers, CSP, CSRF, rate limit distribuído,
@@ -565,6 +565,25 @@ SaaS (22).
 - **Critérios de aceite:** checklist OWASP aplicável revisado e registrado em
   `SECURITY.md`; direitos LGPD atendidos (acesso, exportação, exclusão);
   `npm audit` sem vulnerabilidade alta conhecida sem mitigação registrada.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge. Auditoria completa sem achado crítico/alto
+  (tabela em `SECURITY.md`): headers/CSP por classe de rota
+  (projeção incorporável só pela própria origem, captura OBS/vMix
+  intacta), proxy CSRF/tipo/teto nas mutações da API, rate limit
+  distribuído no PostgreSQL com reserva em memória (autenticação,
+  pareamento, convites, escrita, exportação, exclusão), link de
+  e-mail sem confiar em Host forjado, logs redigidos, sessão com
+  inatividade máxima, service worker sem cachear link com token.
+  LGPD executável: página `/privacidade`, inventário de dados,
+  exportação JSON completa, exclusão com confirmação forte e 30
+  dias de graça cancelável, retenção definida, aceite versionado e
+  encarregado por ambiente (`docs/PRIVACY.md`). Decisão D26, cache
+  do PWA `louvorpro-v8`, migration aditiva. Limites declarados:
+  nuvem desligada (migration sem teste contra PostgreSQL real),
+  `npm audit` 403 neste ambiente (dependências não auditadas aqui,
+  nenhuma nova), sem pentest externo, CI aguardando permissão de
+  workflows e checklist jurídico pré-lançamento como decisão do
+  David.
 
 ### Fase 18 — Performance e acessibilidade · planejada
 

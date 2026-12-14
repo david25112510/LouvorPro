@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { getSnapshot, replaceSnapshot } from "@/lib/server/data";
 import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
@@ -24,6 +25,9 @@ export async function PUT(request: Request) {
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para sincronizar.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escritaPesada")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const parsed = snapshotSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
     // Fase 8: snapshot de cliente antigo vem sem os campos de tema

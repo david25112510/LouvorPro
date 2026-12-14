@@ -58,6 +58,8 @@ export interface Db {
   // Fase 16: tokens de conta e convites de equipe.
   accountToken: DbDelegate;
   churchInvite: DbDelegate;
+  // Fase 17: rate limit distribuído.
+  rateLimitBucket: DbDelegate;
   $transaction: <T>(
     fn: (tx: Db) => Promise<T>,
     options?: { maxWait?: number; timeout?: number },

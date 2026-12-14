@@ -43,6 +43,7 @@ const DELEGATES: Record<(typeof EXPECTED_TABLES)[number], keyof Db> = {
   AuditLog: "auditLog",
   AccountToken: "accountToken",
   ChurchInvite: "churchInvite",
+  RateLimitBucket: "rateLimitBucket",
 };
 
 const INTEGRITY_SQL: { name: string; severity: "erro" | "aviso"; sql: string }[] = [
@@ -128,6 +129,19 @@ const INTEGRITY_SQL: { name: string; severity: "erro" | "aviso"; sql: string }[]
               WHERE "usedAt" IS NOT NULL OR "revokedAt" IS NOT NULL
                  OR "expiresAt" < NOW())
           )::int AS count`,
+  },
+  {
+    name: "Contas com exclusão agendada vencida aguardando purga (Fase 17)",
+    severity: "aviso",
+    sql: `SELECT COUNT(*)::int AS count FROM "User"
+          WHERE "deletionScheduledFor" IS NOT NULL
+            AND "deletionScheduledFor" < NOW()`,
+  },
+  {
+    name: "Baldes de rate limit vencidos aguardando limpeza (Fase 17)",
+    severity: "aviso",
+    sql: `SELECT COUNT(*)::int AS count FROM "RateLimitBucket"
+          WHERE "expiresAt" < NOW() - INTERVAL '1 day'`,
   },
   {
     name: "Códigos de pareamento usados/expirados aguardando limpeza",

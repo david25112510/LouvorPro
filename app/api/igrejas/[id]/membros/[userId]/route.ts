@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   changeMemberRole,
   membershipOf,
@@ -20,6 +21,9 @@ export async function PATCH(
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para gerenciar a equipe.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escrita")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const { id, userId } = await params;
     const access = await requireChurchPermission(user, id, "equipe.gerenciar");
     if (!access.ok) return jsonError(access.status, access.error);
@@ -52,6 +56,9 @@ export async function DELETE(
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para gerenciar a equipe.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escrita")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const { id, userId } = await params;
     if (userId === user.id) {
       const role = await membershipOf(user.id, id);

@@ -735,3 +735,48 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   processo (distribuído é a Fase 17, junto de headers/CSP e
   direitos LGPD de exportação/exclusão); CI aguarda permissão de
   workflows e `npm audit` segue 403 neste ambiente.
+
+## D26 — Segurança por padrão e LGPD executável sem serviço pago nem quebrar o culto
+
+- **Data:** 2026-12-13 (Fase 17 da evolução).
+- **Contexto:** segurança e LGPD são preocupação de primeira ordem
+  do David. A base das Fases 1–16 já era forte (bcrypt, tokens só
+  como hash, matriz de permissões no servidor, isolamento
+  `churchId: null`, zod em toda rota, headers da Fase 1), mas o
+  rate limit era só em memória do processo e não cobria escrita,
+  o link de e-mail confiava na origem da requisição, a CSP
+  bloqueava a mídia externa que o produto aceita, o service worker
+  cacheava URL com token e não existiam direitos LGPD executáveis
+  (exportação, exclusão, página de privacidade, retenção).
+- **Decisão:** auditoria completa registrada em `SECURITY.md`
+  (nenhum achado crítico/alto; médios e baixos corrigidos com teste
+  de regressão). Núcleos puros `lib/security.ts` e
+  `lib/privacy.ts`. Headers por classe de rota — administrativo
+  não emoldurável, projeção incorporável só pela própria origem
+  (captura OBS/vMix é navegação de topo e não muda), API sem cache
+  e CSP fechada; mídia externa https/http declarada, sem
+  `upgrade-insecure-requests` para não quebrar o servidor local.
+  Proxy CSRF/tipo/teto nas mutações da API. Rate limit distribuído
+  no PostgreSQL (`RateLimitBucket`, incremento atômico, chave
+  hasheada sem IP/e-mail em claro) com reserva em memória sem
+  banco, cobrindo autenticação, pareamento, convites, escrita,
+  exportação e exclusão. Link de e-mail só sobre `APP_URL` segura
+  ou rede local — produção sem `APP_URL` não envia e declara.
+  LGPD: página `/privacidade`, inventário único em
+  `lib/privacy.ts`, exportação JSON completa sem segredo, exclusão
+  com confirmação forte e 30 dias de graça cancelável (purga
+  preguiçosa preserva a equipe), retenção definida com limpeza
+  oportunista, aceite versionado e encarregado por ambiente.
+  Migration aditiva (`RateLimitBucket`, colunas em `User`), cache
+  do PWA `louvorpro-v8`, nenhuma dependência nova.
+- **Consequência:** o produto fica seguro por padrão e com
+  direitos do titular funcionando sem intermediário, sem custo e
+  sem tocar no fluxo do culto (escrita generosa, modo local
+  intacto, cliente antigo compatível). Em troca, ficam declarados:
+  nuvem desligada e migration sem teste contra PostgreSQL real,
+  `npm audit` 403 neste ambiente, sem pentest externo, CI
+  aguardando permissão de workflows, purga/retenção preguiçosas
+  sem processo agendado e o checklist jurídico pré-lançamento
+  (controlador, DPO, bases legais do dado sensível, operadores e
+  transferência internacional, menores, termos) como decisão do
+  David em `docs/PRIVACY.md`.

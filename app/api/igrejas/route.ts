@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   createChurch,
   listMyChurches,
@@ -29,6 +30,9 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para criar uma igreja.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escrita")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const gate = verifiedEmailGate(user);
     if (gate) return jsonError(403, gate);
     const parsed = createChurchSchema.safeParse(await readJson(request));

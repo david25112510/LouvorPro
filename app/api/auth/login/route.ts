@@ -5,11 +5,12 @@ import {
   clientIp,
   createSession,
   findUserByEmail,
-  rateLimited,
   registerFailedLogin,
   verifyPassword,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
+import { purgeIfDeletionDue } from "@/lib/server/privacy";
 import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
 import { firstZodError, loginSchema } from "@/lib/server/validation";
@@ -33,12 +34,17 @@ export async function POST(request: Request) {
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
     const { email, password } = parsed.data;
     if (
-      rateLimited(`login:${clientIp(request)}:${email}`) ||
-      rateLimited(`login-email:${email}`)
+      (await checkRateLimit(`login:${clientIp(request)}:${email}`, "login")).limited ||
+      (await checkRateLimit(`login-email:${email}`, "login")).limited
     ) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
     const user = await findUserByEmail(email);
+    // Exclusão com prazo de graça vencido apaga antes de qualquer
+    // outra resposta (purga preguiçosa, Fase 17).
+    if (user && (await purgeIfDeletionDue(user))) {
+      return jsonError(401, "E-mail ou senha inválidos.");
+    }
     if (user && isLocked(user.lockedUntil)) {
       await recordAudit({
         userId: user.id,
@@ -80,6 +86,9 @@ export async function POST(request: Request) {
         email: user.email,
         emailVerified: user.emailVerified,
         pendingEmail: user.pendingEmail,
+        privacyAcceptedAt: user.privacyAcceptedAt,
+        privacyVersion: user.privacyVersion,
+        deletionScheduledFor: user.deletionScheduledFor,
       },
     });
   } catch (error) {

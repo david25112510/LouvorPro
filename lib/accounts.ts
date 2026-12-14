@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidEmailWebhookUrl } from "./security";
 
 /**
  * Contas, igreja/equipe e permissões (Fase 16 da evolução, decisão
@@ -343,7 +344,9 @@ export function emailProviderConfig(
   if (provider === "resend" && env.RESEND_API_KEY?.trim() && from) {
     return { kind: "resend", from, appUrl };
   }
-  if (provider === "webhook" && env.EMAIL_WEBHOOK_URL?.trim()) {
+  // Webhook só https (http apenas em rede local): a URL recebe
+  // links com token de conta — nunca em claro para a internet.
+  if (provider === "webhook" && isValidEmailWebhookUrl(env.EMAIL_WEBHOOK_URL)) {
     return { kind: "webhook", from, appUrl };
   }
   // Atalho: só a chave do Resend + remetente já ligam o Resend.
@@ -450,6 +453,10 @@ export const registerSchema = z.object({
   name: z.string().trim().max(120).optional(),
   email: emailField,
   password: newPasswordField,
+  // Fase 17: aceite da política de privacidade. Opcional no
+  // schema para cliente antigo não quebrar; a tela atual exige e
+  // o servidor registra quando + versão quando vem.
+  aceitePrivacidade: z.boolean().optional(),
 });
 
 /** Login aceita a senha como ela é (conta antiga não fica de fora). */

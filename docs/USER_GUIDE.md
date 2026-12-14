@@ -1091,3 +1091,25 @@ equipe; a sincronização automática da biblioteca da igreja para
 dentro do operador de cada membro é uma evolução futura
 declarada — o culto continua rodando com os dados locais/conta
 de sempre, offline inclusive.
+
+### Privacidade, exportar e excluir a conta
+
+A página **`/privacidade`** explica em linguagem clara quais dados
+o LouvorPro trata, para quê e por quanto tempo. Sem conta, tudo
+fica só neste navegador e nada é enviado para servidor nenhum.
+
+Em **Conta e equipe → Privacidade e seus dados**:
+
+- **Exportar meus dados (JSON):** baixa tudo o que a nuvem guarda
+  sobre a sua conta (perfil, igrejas, músicas, planos,
+  preferências, sessões e auditoria). Senha e códigos nunca vão no
+  arquivo. Dados só deste navegador vão pelo backup do app.
+- **Excluir a conta:** pede sua senha e digitar `EXCLUIR`, e agenda
+  a exclusão para **daqui a 30 dias** — nada é apagado na hora.
+  Os outros aparelhos são desconectados, e até o prazo dá para
+  **cancelar** entrando na conta. Se você é a única administração
+  de uma igreja com equipe, transfira a administração antes: o
+  conteúdo compartilhado da igreja passa para quem administra, não
+  some junto com a sua conta.
+- Quando a política de privacidade muda, o painel pede um novo
+  aceite com link para a página — sem travar o uso nem o culto.

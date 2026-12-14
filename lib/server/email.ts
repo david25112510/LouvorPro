@@ -1,4 +1,5 @@
 import { emailProviderConfig } from "../accounts";
+import { redactLogText, resolveEmailLinkBase } from "../security";
 
 /**
  * Envio de e-mail da conta (Fase 16, decisão D25).
@@ -34,19 +35,31 @@ export function isEmailConfigured(): boolean {
   return emailProviderConfig(process.env).kind !== "nenhum";
 }
 
-/** Base dos links do e-mail: APP_URL ou a origem da requisição. */
-export function appBaseUrl(request?: Request): string {
-  const configured = emailProviderConfig(process.env).appUrl;
-  if (configured) return configured;
+/**
+ * Base dos links do e-mail (Fase 17): `APP_URL` válida vence; a
+ * origem da requisição só é aceita em rede local/desenvolvimento.
+ * Em produção pública sem `APP_URL`, devolve `null` — link com
+ * token nunca é montado sobre Host que pode ter sido forjado
+ * (envenenamento de link). Quem chama declara o limite e não
+ * envia; configurar `APP_URL` é passo do mantenedor.
+ */
+export function appBaseUrl(request?: Request): string | null {
+  let requestOrigin: string | null = null;
   if (request) {
     try {
-      return new URL(request.url).origin;
+      requestOrigin = new URL(request.url).origin;
     } catch {
-      // Cai para o vazio: link relativo ainda funciona colado no app.
+      requestOrigin = null;
     }
   }
-  return "";
+  return resolveEmailLinkBase({
+    appUrl: emailProviderConfig(process.env).appUrl,
+    requestOrigin,
+  });
 }
+
+export const EMAIL_LINK_NOT_CONFIGURED =
+  "O endereço público do app (APP_URL) ainda não foi configurado neste servidor, então o link por e-mail está indisponível por segurança. Quem cuida do servidor pode configurar (docs/DATABASE.md). A conta e o modo local continuam funcionando.";
 
 export async function sendAccountEmail(
   email: AccountEmail,
@@ -102,7 +115,7 @@ export async function sendAccountEmail(
   } catch (error) {
     console.error(
       "[louvorpro] falha ao enviar e-mail da conta:",
-      error instanceof Error ? error.message : error,
+      redactLogText(error instanceof Error ? error.message : String(error)),
     );
     return { enviado: false, motivo: "falha-provedor" };
   }

@@ -459,6 +459,9 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
   do MVP e backlog priorizado.
 - [`SECURITY.md`](SECURITY.md) — práticas, limites conhecidos e como
   reportar uma vulnerabilidade.
+- [`docs/PRIVACY.md`](docs/PRIVACY.md) — privacidade/LGPD: inventário
+  de dados, exportação/exclusão e checklist pré-lançamento (página
+  pública em `/privacidade`).
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — fluxo branch/PR, verificação
   obrigatória e convenções.
 

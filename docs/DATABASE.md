@@ -106,6 +106,7 @@ por id interno repete o dono/igreja no filtro.
 | `Church`, `ChurchMember` | **Igreja/equipe ativa (Fase 16), sem cobrança:** vínculo com papel (administrador/operador/editor/leitura) e matriz de permissões no servidor |
 | `ChurchInvite` | Convite de equipe de uso único com papel, expiração e e-mail opcional; só o hash do código |
 | `AuditLog` | Auditoria de ações na nuvem (conta criada, snapshot sincronizado, música excluída), metadados saneados, sem segredo |
+| `RateLimitBucket` | Rate limit distribuído (Fase 17): contagem por janela com chave hasheada — nenhum IP/e-mail em claro |
 
 `Song.churchId`/`Service.churchId` nulos = conta pessoal;
 preenchidos = biblioteca/plano compartilhados da igreja, com o
@@ -115,8 +116,12 @@ cadastrou. O snapshot/sync pessoal filtra `churchId: null` em
 toda leitura/escrita: sincronizar a conta nunca apaga nem vaza o
 que é da igreja, e cliente antigo não quebra. Contas anteriores
 à Fase 16 nascem com e-mail verificado na migration (ninguém fica
-trancado fora; só cadastro novo confirma). Nenhuma tabela guarda
-dado financeiro; cobrança é decisão da Fase 22.
+trancado fora; só cadastro novo confirma). Fase 17: `User` ganha
+aceite da política de privacidade e exclusão agendada com graça de
+30 dias (migration aditiva `20261213130000_fase17_seguranca_privacidade`,
+validar com `prisma migrate deploy` + `npm run db:check` ao ligar o
+Neon, como as anteriores). Nenhuma tabela guarda dado financeiro;
+cobrança é decisão da Fase 22.
 
 ### Provedor de e-mail (opcional, Fase 16)
 
