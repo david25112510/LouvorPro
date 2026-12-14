@@ -9,6 +9,28 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 20 da evolução — aplicativo Windows com Tauri)
+
+- **Programa instalável offline:** o mesmo front-end da web numa
+  casca Tauri v2/WebView2 (exportação estática só no build desktop,
+  sem rotas de servidor e sem regredir a web) — biblioteca, culto,
+  Bíblia, temas, saídas e backup completos sem internet. Decisão
+  D29, guia completo em `docs/DESKTOP.md`.
+- **Janelas nativas das saídas** com detecção de monitores e tela
+  cheia no projetor/TV, fechar projeção sem derrubar o operador,
+  instância única e atalhos globais opcionais desligados por
+  padrão (Ctrl+Alt+setas/P/E).
+- **Diálogo nativo do Windows** para exportar/importar backup, com
+  acesso só ao arquivo escolhido; permissões mínimas por janela
+  (a projeção só conversa pelo canal de eventos) e CSP restritiva.
+- **Modo local declarado:** conta/sincronização/equipe/remoto
+  dependem da nuvem futura (base de API configurável na
+  compilação); sem ela, os painéis avisam e nada é fingido.
+- Instalador NSIS por usuário em pt-BR + MSI. Sem updater
+  publicado, sem assinatura e sem loja (despesa/decisão do David);
+  homologação em Windows real pendente e declarada, com checklist
+  em `docs/DESKTOP.md`.
+
 ### Adicionado (Fase 19 da evolução — backup, exportação e recuperação)
 
 - **Backup completo v11 com soma de verificação:** biblioteca,

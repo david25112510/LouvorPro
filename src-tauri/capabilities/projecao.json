@@ -1,0 +1,13 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "description": "Janelas de projeção (telão/palco/transmissão/celular): só o canal de eventos com o operador (estado ao vivo, ack, heartbeat). Sem diálogo de arquivo, sem sistema de arquivos, sem atalho global, sem criar janela — a tela que a congregação vê não tem poder nenhum sobre o computador.",
+  "identifier": "projecao",
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit"
+  ],
+  "windows": [
+    "projecao-*"
+  ]
+}

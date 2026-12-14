@@ -149,6 +149,7 @@ export interface OperatorPanelProps {
   serviceTimer: ServiceTimerState;
   onTimerCommand: (command: "start" | "pause" | "reset") => void;
   onOpenOutput: (role: OutputRole, screen?: ScreenInfo) => void;
+  onCloseOutput: (role: OutputRole) => void;
   onForgetGeometry: (role: OutputRole) => void;
   /** Fase 8: mídia local dos temas e recarga após guardar/remover. */
   themeMedia: ThemeMediaMap;
@@ -914,6 +915,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
           setSettings={setSettings}
           outputConnections={props.outputConnections}
           onOpenOutput={props.onOpenOutput}
+          onCloseOutput={props.onCloseOutput}
           onProjectInPage={props.onProjectInPage}
           onForgetGeometry={props.onForgetGeometry}
         />

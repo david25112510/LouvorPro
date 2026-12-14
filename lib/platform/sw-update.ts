@@ -8,6 +8,8 @@
  * forçado no meio do culto.
  */
 
+import { isDesktop } from "./api";
+
 type UpdateListener = (updateAvailable: boolean) => void;
 
 const listeners = new Set<UpdateListener>();
@@ -48,6 +50,10 @@ export function isAppUpdateAvailable(): boolean {
  * desenvolvimento não registra (cache atrapalha o HMR), como antes.
  */
 export function registerServiceWorker(): void {
+  // Aplicativo Windows (Fase 20): os arquivos já moram no computador e
+  // a atualização é do instalador — service worker aqui só serviria
+  // versão velha depois de atualizar o app. Não registra.
+  if (isDesktop()) return;
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return;
   }

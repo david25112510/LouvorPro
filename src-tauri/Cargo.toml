@@ -1,0 +1,41 @@
+# Aplicativo Windows do LouvorPro (Fase 20, decisão D29).
+# A versão aqui, no package.json e no tauri.conf.json andam juntas —
+# tests/desktop.test.ts reprova divergência.
+[package]
+name = "louvorpro"
+version = "0.1.0"
+description = "LouvorPro — projeção de louvor para igrejas (aplicativo Windows)"
+authors = ["LouvorPro"]
+edition = "2021"
+
+[lib]
+name = "louvorpro_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+# Diálogos nativos de abrir/salvar (backup/importações).
+tauri-plugin-dialog = "2"
+# Leitura/escrita de texto só no arquivo que o operador escolheu no
+# diálogo (escopo concedido pela escolha; ver capabilities/).
+tauri-plugin-fs = "2"
+# Atalhos globais opcionais, desligados por padrão (opt-in na tela).
+tauri-plugin-global-shortcut = "2"
+# Uma instância só: abrir de novo foca o operador já aberto.
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+default = ["custom-protocol"]
+custom-protocol = ["tauri/custom-protocol"]
+
+# Perfil de release enxuto para o computador da igreja: binário menor
+# e sem símbolos de depuração no instalador.
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1

@@ -13,6 +13,10 @@ import {
   type OutputConnection,
   type ScreenInfo,
 } from "@/lib/outputs";
+import {
+  detectDesktopScreens,
+  isDesktop,
+} from "@/lib/platform/desktop";
 import type {
   OutputAlign,
   OutputAspect,
@@ -41,6 +45,7 @@ export function OutputsPanel({
   setSettings,
   outputConnections,
   onOpenOutput,
+  onCloseOutput,
   onProjectInPage,
   onForgetGeometry,
 }: {
@@ -48,6 +53,7 @@ export function OutputsPanel({
   setSettings: Dispatch<SetStateAction<Settings>>;
   outputConnections: Record<OutputRole, OutputConnection>;
   onOpenOutput: (role: OutputRole, screen?: ScreenInfo) => void;
+  onCloseOutput: (role: OutputRole) => void;
   onProjectInPage: () => void;
   onForgetGeometry: (role: OutputRole) => void;
 }) {
@@ -61,6 +67,25 @@ export function OutputsPanel({
     }));
 
   const detectScreens = async () => {
+    // Aplicativo Windows (Fase 20): monitores nativos, sem permissão
+    // de navegador. "Abrir telão nesta tela" posiciona + tela cheia.
+    if (isDesktop()) {
+      const found = await detectDesktopScreens();
+      if (found && found.length > 0) {
+        setScreens(found);
+        setScreenNotice(
+          found.length > 1
+            ? `${found.length} monitores detectados. Abra o telão direto no monitor do projetor/TV — ele entra em tela cheia lá.`
+            : "Só um monitor detectado neste computador. Conecte o projetor/TV e tente de novo.",
+        );
+        return;
+      }
+      setScreens(null);
+      setScreenNotice(
+        "Não consegui listar os monitores do aplicativo. Abra a saída e arraste a janela para o projetor/TV.",
+      );
+      return;
+    }
     const candidate = window as unknown as ScreenDetailsWindow;
     if (typeof candidate.getScreenDetails !== "function") {
       setScreens(null);
@@ -158,18 +183,28 @@ export function OutputsPanel({
                   pulsing={status === "conectada"}
                   label={OUTPUT_CONNECTION_LABELS[status]}
                 />
-                <Button
-                  size="sm"
-                  variant={attention ? "primary" : "secondary"}
-                  className="ml-auto"
-                  onClick={() => onOpenOutput(role)}
-                >
-                  {status === "conectada"
-                    ? "Focar janela"
-                    : attention
-                      ? "Reabrir saída"
-                      : "Abrir saída"}
-                </Button>
+                <span className="ml-auto flex gap-2">
+                  {status === "conectada" && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => onCloseOutput(role)}
+                    >
+                      Fechar
+                    </Button>
+                  )}
+                  <Button
+                    size="sm"
+                    variant={attention ? "primary" : "secondary"}
+                    onClick={() => onOpenOutput(role)}
+                  >
+                    {status === "conectada"
+                      ? "Focar janela"
+                      : attention
+                        ? "Reabrir saída"
+                        : "Abrir saída"}
+                  </Button>
+                </span>
               </div>
               <p className="mt-1 text-sm text-texto-suave">
                 {OUTPUT_DESCRIPTIONS[role]}

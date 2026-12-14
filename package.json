@@ -2,6 +2,10 @@
   "dependencies": {
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/plugin-dialog": "^2.9.0",
+    "@tauri-apps/plugin-fs": "^2.8.0",
+    "@tauri-apps/plugin-global-shortcut": "^2.4.1",
     "bcryptjs": "^3.0.3",
     "next": "16.5.0",
     "pg": "^8.23.1",
@@ -11,6 +15,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
+    "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20",
     "@types/pg": "^8.23.1",
     "@types/react": "^19",
@@ -36,7 +41,11 @@
     "db:dev": "prisma migrate dev",
     "db:check": "tsx scripts/db-check.ts",
     "db:seed:dev": "tsx scripts/seed-dev.ts",
-    "db:dump": "sh scripts/db-dump.sh"
+    "db:dump": "sh scripts/db-dump.sh",
+    "desktop:front": "node scripts/desktop-front.mjs",
+    "desktop:icons": "tauri icon public/icons/icon.svg",
+    "desktop:dev": "tauri dev",
+    "desktop:build": "npm run desktop:icons && tauri build"
   },
   "version": "0.1.0"
 }

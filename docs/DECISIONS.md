@@ -859,3 +859,49 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   com os dados do site/disco, nuvem desligada e migration sem teste
   contra PostgreSQL real, CI aguardando permissão de workflows e
   `npm audit` 403 neste ambiente.
+
+## D29 — Desktop é o mesmo front em casca Tauri, modo local completo, nuvem declarada
+
+- **Data:** 2026-12-14 (Fase 20 da evolução).
+- **Contexto:** a D1 prometeu Windows via Tauri depois da validação
+  web; as Fases 1–19 entregaram operador, saídas, Bíblia, temas,
+  offline e backup sobre adaptadores de plataforma (D11). Faltava o
+  programa instalável para o computador da igreja — offline de
+  verdade, segundo monitor sob controle e sem depender de navegador
+  aberto — sem reconstruir o produto nem regredir a web.
+- **Decisão:** Tauri v2 como casca do **mesmo front-end**:
+  exportação estática do Next só no build desktop
+  (`LOUVORPRO_DESKTOP=1` no `next.config.ts`; web idêntica, headers
+  só na web), montada por `scripts/desktop-front.mjs` a partir de
+  cópia temporária **sem `app/api/**` e sem `proxy.ts`** (não há
+  servidor local; nada é apagado no repositório). Desktop é **modo
+  local completo offline**; conta/sync/equipe/remoto dependem da
+  nuvem quando ela existir, pela base configurável
+  `NEXT_PUBLIC_LOUVORPRO_API_BASE` (sem segredo) com degradação
+  declarada na interface — e o limite do cookie de sessão
+  cross-origin documentado em vez de improvisado. Adaptador em
+  `lib/platform/desktop.ts` (lógica pura em `lib/desktop.ts`):
+  janelas nativas por saída (`projecao-*`), monitores/tela cheia,
+  diálogo nativo de arquivo no caminho de backup, atalhos globais
+  opt-in desligados por padrão; na web tudo degrada para o
+  comportamento atual. Canal entre janelas ganha transporte por
+  eventos do Tauri além de BroadcastChannel/reserva (deduplicado por
+  seq/sessão). Casca Rust mínima sem comando customizado, instância
+  única, identifier estável `app.louvorpro.desktop` (trocar orfana
+  dados), CSP restritiva com `connect-src` só `'self'`+`ipc:` e
+  capabilities mínimas por janela (projeção só canal de eventos).
+  Instalador NSIS por usuário em pt-BR + MSI, WebView2 via
+  `downloadBootstrapper` com trade-off declarado. **Sem updater
+  publicado, sem endpoint inventado, sem certificado pago e sem
+  loja** — assinatura/atualização são despesa e decisão do David.
+  Guia completo e checklist de homologação em `docs/DESKTOP.md`.
+- **Consequência:** a igreja ganha programa instalável offline com
+  projeção em janela nativa no monitor certo, e a web segue
+  intocada. Em troca, ficam declarados: sem Windows/Rust no
+  ambiente de implementação, instalador/WebView2/monitores/
+  desempenho/assinatura **não homologados** (Rust escrito pela API
+  do Tauri v2, sem compilar; checklist em `docs/DESKTOP.md` é o
+  critério de aceite), conta no desktop esperando a nuvem e o
+  desenho de sessão cross-origin, diálogo nativo só no backup por
+  enquanto, SmartScreen sem assinatura, CI Windows aguardando
+  permissão de workflows e `npm audit` 403 neste ambiente.

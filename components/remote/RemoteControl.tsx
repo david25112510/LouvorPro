@@ -16,6 +16,7 @@ import type {
   RemoteRole,
   RemoteStateSnapshot,
 } from "@/lib/types";
+import { apiUrl } from "@/lib/platform/api";
 
 /**
  * Controle remoto no celular (Fase 12, decisão D21) — mobile-first
@@ -114,7 +115,7 @@ export function RemoteControl() {
 
   const poll = useCallback(async (): Promise<boolean> => {
     try {
-      const response = await fetch("/api/remoto/sessao", {
+      const response = await fetch(apiUrl("/api/remoto/sessao"), {
         cache: "no-store",
       });
       if (response.status === 401) {
@@ -211,7 +212,7 @@ export function RemoteControl() {
     setPairing(true);
     setError(null);
     try {
-      const response = await fetch("/api/remoto/parear", {
+      const response = await fetch(apiUrl("/api/remoto/parear"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -237,7 +238,7 @@ export function RemoteControl() {
   };
 
   const disconnect = async () => {
-    await fetch("/api/remoto/sessao", { method: "DELETE" }).catch(
+    await fetch(apiUrl("/api/remoto/sessao"), { method: "DELETE" }).catch(
       () => undefined,
     );
     setSession(null);
@@ -264,7 +265,7 @@ export function RemoteControl() {
       // rede instável nunca avança duas vezes.
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
-          const response = await fetch("/api/remoto/comando", {
+          const response = await fetch(apiUrl("/api/remoto/comando"), {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({

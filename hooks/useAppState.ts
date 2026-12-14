@@ -32,6 +32,7 @@ import {
   precacheForOffline,
   subscribeAppUpdate,
 } from "@/lib/platform/sw-update";
+import { apiUrl, cloudStatus } from "@/lib/platform/api";
 import {
   createRestorePoint,
   loadInitialLocalState,
@@ -365,7 +366,7 @@ export function useAppState(onRemoteApplied: () => void) {
           const meta = getMeta();
           let response: Response;
           try {
-            response = await fetch("/api/state", {
+            response = await fetch(apiUrl("/api/state"), {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
@@ -814,7 +815,7 @@ export function useAppState(onRemoteApplied: () => void) {
       }
       saveSyncOwner(account.email);
       try {
-        const response = await fetch("/api/state");
+        const response = await fetch(apiUrl("/api/state"));
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as { snapshot?: unknown };
         const parsedRemote = parseStoredSnapshot(data.snapshot);
@@ -1097,8 +1098,16 @@ export function useAppState(onRemoteApplied: () => void) {
       }
     });
     void (async () => {
+      // Aplicativo Windows sem base de API (Fase 20): modo local
+      // declarado, sem tentar chamada que não existe neste aparelho.
+      if (!cloudStatus().available) {
+        setServerReachable(false);
+        setCloudConfigured(false);
+        hydratedRef.current = true;
+        return;
+      }
       try {
-        const response = await fetch("/api/auth/me");
+        const response = await fetch(apiUrl("/api/auth/me"));
         const data = (await response.json()) as {
           user: AccountUser | null;
           cloudConfigured: boolean;
