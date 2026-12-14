@@ -629,3 +629,54 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   de 2h offline e a homologação em aparelhos reais seguem para
   quando a nuvem for ligada e para o piloto; CI aguarda permissão de
   workflows e `npm audit` segue 403 neste ambiente.
+
+## D24 — Banco profissional: adapter do Prisma 7, isolamento auditado e multi-igreja preparado sem cobrança
+
+- **Data:** 2026-12-13 (Fase 15 da evolução).
+- **Contexto:** doze migrations escritas à mão (Fases 3–14) nunca
+  validadas contra banco real, nuvem desligada e o risco de ligar o
+  Neon e descobrir o problema no culto. A auditoria comparou schema
+  × migrations × consultas reais (`lib/server/*`, `app/api/*`) e
+  achou: (1) o Prisma 7 exige driver adapter — `new PrismaClient()`
+  sem `@prisma/adapter-pg` quebraria em runtime na primeira
+  consulta; (2) frases/itens gravavam um a um e o setlist fazia uma
+  consulta por música, dentro de transação com timeout padrão de
+  5 s — sincronizar a biblioteca inteira no Neon estouraria no
+  meio; (3) faltava unicidade de `clientId` dentro do pai e índices
+  de limpeza/retenção; (4) erro de banco vazava como 500 cru, sem
+  linguagem simples; (5) não havia health check, verificação de
+  integridade, seed seguro nem procedimento de backup do banco.
+  O histórico de migrations, em si, estava consistente: banco vazio
+  sobe do zero em ordem, sem divergência de tabela/coluna.
+- **Decisão:** núcleo puro em `lib/database.ts` (paginação, tradução
+  de erro para pt-BR sem vazar host/SQL, leitura segura da
+  DATABASE_URL, guarda do seed, auditoria saneada, health check,
+  resumo de integridade). Runtime com adapter `pg`, pool pequeno
+  com timeouts e pacotes externos ao bundle; escritas em lote
+  (`createMany`/`deleteMany`), transação do snapshot com 30 s,
+  paginação opt-in na biblioteca e erro amigável em todas as rotas
+  da API. Isolamento reforçado: escrita por id interno repete o
+  `userId` no filtro (defesa em profundidade), e a limpeza global
+  de retenção do remoto é declarada no código. Modelagem final:
+  `Church`/`ChurchMember` + `churchId` anulável em música/culto
+  como **preparação** multi-igreja — nenhuma consulta usa ainda,
+  isolamento continua por conta, sync/snapshot e clientes antigos
+  intactos, nenhuma cobrança (papéis são a Fase 16, planos a 22) — e
+  `AuditLog` de melhor esforço (nunca derruba a ação principal).
+  JSON continua onde o bloco é preferência versionada; sem `CHECK`
+  no banco (Prisma não expressa no schema; validação é na borda).
+  Operação: `GET /api/health`, `db:check` somente leitura
+  (contagens, órfãos, vazamento entre contas), seed só de
+  desenvolvimento com travas (recusa produção sempre), dump
+  PostgreSQL com procedimento de restauração, e guia completo de
+  ativação Neon/Vercel em `docs/DATABASE.md`. Migration nova
+  aditiva, sem reescrever histórico publicado nem apagar dado.
+- **Consequência:** ligar a nuvem vira seguir o guia e conferir com
+  health check + `db:check`, em vez de estrear código não auditado;
+  em troca, a validação contra PostgreSQL real continua pendente
+  (rede bloqueia `prisma generate`/`migrate` neste ambiente e não
+  há PostgreSQL descartável aqui) — primeira execução das
+  migrations e teste de restauração de dump acontecem ao ligar o
+  Neon, em banco de teste, declarados no guia. Retenção de backup
+  e restauração guiada fecham na Fase 19; CI aguarda permissão de
+  workflows e `npm audit` segue 403 neste ambiente.

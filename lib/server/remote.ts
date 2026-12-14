@@ -663,8 +663,10 @@ async function prismaStore(): Promise<RemoteStore> {
       const device = toDevice(row);
       const result = transitionDevice(device, transition, now);
       if (!result.ok) return result;
-      const updated = (await db.remoteDevice.update({
-        where: { id: deviceId },
+      // Escrita repetindo o dono no filtro (Fase 15): mesmo com o
+      // id interno, dispositivo de outra conta nunca é alterado.
+      await db.remoteDevice.updateMany({
+        where: { id: deviceId, userId: roomKey },
         data: {
           status: result.device.status,
           role: result.device.role,
@@ -675,6 +677,9 @@ async function prismaStore(): Promise<RemoteStore> {
             ? { approvedAt: new Date(now) }
             : {}),
         },
+      });
+      const updated = (await db.remoteDevice.findFirst({
+        where: { id: deviceId, userId: roomKey },
       })) as DeviceRow;
       return { ok: true, device: deviceView(toDevice(updated), now) };
     },
@@ -719,8 +724,8 @@ async function prismaStore(): Promise<RemoteStore> {
             expiresAt: new Date(commandExpiry(now)),
           },
         })) as CommandRow;
-        await db.remoteDevice.update({
-          where: { id: device.id },
+        await db.remoteDevice.updateMany({
+          where: { id: device.id, userId: device.roomKey },
           data: { lastClientSeq: command.clientSeq, lastSeenAt: new Date(now) },
         });
         return { ok: true, duplicate: false, command: toCommand(row) };
@@ -820,6 +825,9 @@ async function prismaStore(): Promise<RemoteStore> {
       });
     },
     async cleanup(now) {
+      // Limpeza global de retenção (sem userId de propósito): só
+      // apaga código usado/expirado, pendente velho e comando fora
+      // da retenção de auditoria — nenhum dado vigente é tocado.
       await db.remotePairingCode.deleteMany({
         where: {
           OR: [{ usedAt: { not: null } }, { expiresAt: { lte: new Date(now) } }],

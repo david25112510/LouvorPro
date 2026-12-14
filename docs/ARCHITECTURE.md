@@ -1,9 +1,9 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–11
-da evolução mergeadas, a Fase 11 no PR #15; Fase 12 da evolução —
-controle remoto — implementada em 2026-12-13, aguardando
-publicação/merge). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–14
+da evolução mergeadas, a Fase 14 no PR #18; Fase 15 da evolução —
+banco de dados profissional — implementada em 2026-12-13, aguardando
+publicação/merge; nuvem ainda desligada). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -43,7 +43,7 @@ flowchart LR
 | --- | --- | --- |
 | Front + API | Next.js 16.5 (App Router) + React 19 + TypeScript estrito | Uma aplicação só; rotas de API em `app/api/` |
 | Estilo | Tailwind CSS 4 | Fonte Archivo embutida no build via `next/font` (sem CDN no culto) |
-| Banco | PostgreSQL (Neon) + Prisma 7.10 | Nuvem ainda não ligada; modo local é o padrão atual |
+| Banco | PostgreSQL (Neon) + Prisma 7.10 + adapter `@prisma/adapter-pg` | Nuvem ainda não ligada; modo local é o padrão atual; guia em `docs/DATABASE.md` |
 | Autenticação | Própria: bcryptjs (12 rounds) + sessão httpOnly | Token no banco só como SHA-256; ver `SECURITY.md` |
 | Validação | zod nas rotas da API | Schemas em `lib/server/validation.ts` |
 | Tempo real local | BroadcastChannel + localStorage | Operador e projeção no mesmo navegador; zero infraestrutura |
@@ -188,10 +188,10 @@ navegador (outro aparelho é das Fases 12/13).
   é só a reserva para cliente antigo sem metadados. Conta nova com
   dados locais oferece importação. Detalhes na seção da Fase 14.
 - **Servidor:** `lib/server/data.ts` lê/escreve sempre filtrando pelo
-  `userId` da sessão. Modelo Prisma: `User`, `Session`, `Song` + `Phrase`,
-  `Setlist` + `SetlistItem`, `UserSettings`, `SyncState` (marca da última
-  escrita). Ids gerados no navegador (`clientId`) são preservados no banco
-  para o setlist e a sincronização continuarem apontando para a mesma música.
+  `userId` da sessão (escrita por id interno repete o dono). Modelo
+  Prisma completo e guia de operação em `docs/DATABASE.md`. Ids gerados
+  no navegador (`clientId`) são preservados no banco para o setlist e a
+  sincronização continuarem apontando para a mesma música.
 - **Sem banco configurado:** as rotas de conta respondem 503 explicado e o
   app segue em modo local. É o estado atual de produção.
 
@@ -217,7 +217,45 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Offline-first e sincronização (Fase 14, implementada, aguardando publicação/merge)
+## Banco de dados profissional (Fase 15, implementada, aguardando publicação/merge)
+
+Auditoria completa de schema, migrations, consultas e isolamento, sem
+ligar a nuvem (Neon/Vercel continuam passos do David; decisão D24,
+guia em `docs/DATABASE.md`):
+
+- **Runtime corrigido:** Prisma 7 exige driver adapter —
+  `@prisma/adapter-pg` + `pg` entram como dependências, cliente
+  cacheado no processo, pool pequeno com timeouts de conexão/consulta
+  e pacotes do banco externos ao bundle
+  (`serverExternalPackages`). Sem isso, ligar a nuvem quebraria na
+  primeira consulta.
+- **Modelagem:** preparação multi-igreja sem cobrança (`Church`,
+  `ChurchMember`, `churchId` anulável em música/culto — isolamento
+  continua por conta, sync/snapshot inalterados) e `AuditLog`
+  (conta criada, snapshot sincronizado, música excluída; metadados
+  saneados, melhor esforço). Unicidade de `clientId` dentro do pai
+  (frase/culto) e índices das consultas reais (listagem ordenada,
+  limpeza de expirados, retenção do remoto).
+- **Consultas:** sem N+1 nos caminhos críticos (`createMany`/
+  `deleteMany` em lote, setlist numa consulta só), transação do
+  snapshot com timeout de 30 s (o padrão de 5 s estouraria no Neon),
+  paginação opt-in em `GET /api/songs` e erro de banco traduzido
+  para pt-BR em todas as rotas da API, sem vazar detalhe interno e
+  sem derrubar o modo local.
+- **Operação:** `GET /api/health` (desligado/ok/erro, sem dado),
+  `npm run db:check` (somente leitura: conexão, contagens,
+  integridade e vazamento entre contas), seed somente de
+  desenvolvimento com travas (`npm run db:seed:dev`), dump
+  PostgreSQL (`npm run db:dump`) e procedimento de restauração
+  documentado. Núcleo puro em `lib/database.ts`, testado.
+- **Limites declarados:** migrations escritas à mão nunca rodaram
+  contra PostgreSQL real neste ambiente (rede bloqueia
+  `prisma generate`/`migrate`; sem PostgreSQL descartável aqui) —
+  primeira execução real é o passo a passo do `docs/DATABASE.md`
+  seguida do `db:check`; restauração de dump idem, a testar em
+  banco de teste ao ligar a nuvem (retenção/guiada é a Fase 19).
+
+## Offline-first e sincronização (Fase 14, mergeada no PR #18)
 
 O culto nunca depende da internet; a nuvem é sincronização, não
 requisito (decisão D23). Núcleo puro em `lib/offline.ts`, painel em

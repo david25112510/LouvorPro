@@ -1,5 +1,9 @@
-// LouvorPro — Fase 3 (conta, nuvem e offline)
-// PostgreSQL (Neon em produção). Veja .env.example e o README.
+// LouvorPro — banco de dados (Fase 15 da evolução, decisão D24)
+// PostgreSQL (Neon em produção; nuvem desligada até o David ligar —
+// passo a passo em docs/DATABASE.md). Modelagem: conta do usuário é
+// a fronteira de isolamento hoje; Igreja/equipe (Church/ChurchMember)
+// e AuditLog entram como preparação multi-igreja sem ativar cobrança
+// nem mudar o sync atual (churchId nulo = conta pessoal).
 
 generator client {
   provider = "prisma-client-js"
@@ -27,6 +31,9 @@ model User {
   remoteDevices      RemoteDevice[]
   remoteCommands     RemoteCommand[]
   remoteRoom         RemoteRoom?
+  // Fase 15: preparação multi-igreja e auditoria (sem cobrança).
+  churchMemberships  ChurchMember[]
+  auditLogs          AuditLog[]
 }
 
 model Session {
@@ -39,6 +46,7 @@ model Session {
   createdAt DateTime @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 model Song {
@@ -77,13 +85,19 @@ model Song {
   // Fase 8 da evolução (estúdio de temas): tema próprio da música
   // (id embutido ou personalizado; nulo = herda culto/padrão).
   themeId        String?
+  // Fase 15: igreja dona da música quando o multi-igreja ativar
+  // (Fase 16/22). Nulo = conta pessoal; o isolamento continua por
+  // userId e o sync/snapshot não muda.
+  churchId       String?
+  church         Church?         @relation(fields: [churchId], references: [id], onDelete: SetNull)
   phrases   Phrase[]
   setlistIn SetlistItem[]
   createdAt DateTime        @default(now())
   updatedAt DateTime        @updatedAt
 
   @@unique([userId, clientId])
-  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([churchId])
 }
 
 model Phrase {
@@ -97,6 +111,7 @@ model Phrase {
   custom   Boolean @default(false)
   position Int
 
+  @@unique([songId, clientId])
   @@index([songId, position])
 }
 
@@ -208,12 +223,16 @@ model Service {
   completedAt DateTime?
   // Fase 8: tema padrão do culto (nulo = padrão global).
   themeId     String?
+  // Fase 15: idem Song.churchId (preparação multi-igreja).
+  churchId    String?
+  church      Church?       @relation(fields: [churchId], references: [id], onDelete: SetNull)
   items       ServiceItem[]
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
   @@unique([userId, clientId])
-  @@index([userId])
+  @@index([userId, createdAt])
+  @@index([churchId])
 }
 
 /// Item do plano: música, versículo, aviso, mídia por referência,
@@ -244,6 +263,7 @@ model ServiceItem {
   countdownSec   Int?
   position       Int
 
+  @@unique([serviceId, clientId])
   @@index([serviceId, position])
 }
 
@@ -260,6 +280,7 @@ model RemotePairingCode {
   createdAt DateTime  @default(now())
 
   @@index([userId])
+  @@index([expiresAt])
 }
 
 /// Dispositivo remoto pareado (celular do voluntário/ministro).
@@ -286,6 +307,7 @@ model RemoteDevice {
   commands      RemoteCommand[]
 
   @@index([userId, status])
+  @@index([status, createdAt])
 }
 
 /// Comando remoto enfileirado para o operador principal aplicar.
@@ -313,6 +335,8 @@ model RemoteCommand {
 
   @@unique([deviceId, clientCommandId])
   @@index([userId, status, serverSeq])
+  @@index([deviceId, serverSeq])
+  @@index([createdAt])
 }
 
 /// Sala remota da conta: operador principal (aba que aplica os
@@ -326,4 +350,61 @@ model RemoteRoom {
   state               Json      @default(dbgenerated("'{}'::jsonb"))
   stateUpdatedAt      DateTime?
   updatedAt           DateTime  @updatedAt
+}
+
+/// Igreja/equipe (Fase 15: preparação multi-igreja, SEM cobrança).
+/// Hoje nenhuma consulta usa Church: o isolamento é por conta
+/// (userId) e churchId nas músicas/cultos nasce nulo. A Fase 16
+/// (autenticação e permissões) ativa papéis/convites sobre esta
+/// base; a Fase 22 decide planos/cobrança. Nada aqui guarda dado
+/// financeiro.
+model Church {
+  id        String         @id @default(cuid())
+  name      String
+  // Identificador legível e único (ex.: "igreja-central").
+  slug      String         @unique
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+  members   ChurchMember[]
+  songs     Song[]
+  services  Service[]
+  auditLogs AuditLog[]
+}
+
+/// Vínculo usuário ↔ igreja com papel. Papéis previstos (Fase 16):
+/// administrador | operador | leitura. Um vínculo por par.
+model ChurchMember {
+  id        String   @id @default(cuid())
+  churchId  String
+  church    Church   @relation(fields: [churchId], references: [id], onDelete: Cascade)
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      String   @default("operador")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([churchId, userId])
+  @@index([userId])
+}
+
+/// Auditoria de ações relevantes na nuvem (quem/quando/o quê).
+/// userId/churchId com SetNull: excluir a conta/igreja não apaga o
+/// registro histórico. Metadados saneados na escrita
+/// (lib/database.ts) — nunca senha, token ou hash. A auditoria do
+/// controle remoto continua na tabela RemoteCommand (Fase 12).
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  churchId  String?
+  church    Church?  @relation(fields: [churchId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  metadata  Json     @default(dbgenerated("'{}'::jsonb"))
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@index([churchId, createdAt])
+  @@index([action, createdAt])
 }

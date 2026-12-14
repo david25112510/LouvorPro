@@ -10,3 +10,7 @@ dist/
 .DS_Store
 next-env.d.ts
 *.tsbuildinfo
+
+# Backups do banco (scripts/db-dump.sh) — nunca commitar
+backups/
+*.dump

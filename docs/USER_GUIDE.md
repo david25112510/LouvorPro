@@ -982,3 +982,15 @@ comum do navegador, com migração automática sem perda. Se o painel
 avisar que o espaço está perto do limite, exporte um backup (aba
 Músicas) e use **Limpar caches antigos** — ele apaga só caches velhos
 do próprio LouvorPro, nunca suas músicas, cultos ou temas.
+
+### Se a nuvem cair (banco fora do ar)
+
+Nada muda no culto: biblioteca, plano, Bíblia e projeção seguem neste
+computador, e as alterações ficam na fila para sincronizar depois.
+Se a conta mostrar um erro como "a nuvem está indisponível agora" ou
+"demorou demais para responder", é o banco da nuvem que não
+respondeu — não é a sua internet nem os seus dados. Aguarde alguns
+minutos e use **Sincronizar agora**; se repetir fora do culto, quem
+cuida do servidor pode conferir em `docs/DATABASE.md` (seção
+"Problemas comuns"). Nunca é preciso apagar dado local por causa de
+erro de nuvem.

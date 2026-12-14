@@ -36,6 +36,9 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
+  // Fase 15: Prisma 7 + adapter pg rodam fora do bundle (o cliente
+  // é gerado no build e o pool é do processo do servidor).
+  serverExternalPackages: ["@prisma/client", "@prisma/adapter-pg", "pg"],
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];
   },

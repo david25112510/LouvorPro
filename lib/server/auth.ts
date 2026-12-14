@@ -57,6 +57,11 @@ export async function createSession(userId: string): Promise<void> {
   await db.session.create({
     data: { userId, tokenHash: hashToken(token), expiresAt },
   });
+  // Limpeza oportunista das sessões vencidas desta conta (Fase 15):
+  // a tabela não cresce sem fim e nenhum acesso vigente é cortado.
+  await db.session
+    .deleteMany({ where: { userId, expiresAt: { lt: new Date() } } })
+    .catch(() => undefined);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, {
     httpOnly: true,

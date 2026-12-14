@@ -9,7 +9,43 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Fase 14 da evolução — offline-first e sincronização)
+### Adicionado (Fase 15 da evolução — banco de dados profissional)
+
+- **Auditoria completa do banco** (schema, migrations, consultas e
+  isolamento por conta) sem ligar a nuvem: o histórico de migrations
+  estava consistente (banco vazio sobe do zero), mas o runtime
+  quebraria ao ligar o Neon — o **Prisma 7 exige driver adapter** e
+  ele não estava instalado. Entram `@prisma/adapter-pg` + `pg`, pool
+  pequeno com timeouts e cliente reaproveitado entre invocações.
+- **Sincronização sem estourar no meio:** frases/itens e exclusões em
+  lote, setlist resolvido numa consulta só e transação do snapshot
+  com timeout de 30 s (o padrão de 5 s não aguentaria a biblioteca
+  inteira com a latência do Neon). Biblioteca pagina sob demanda
+  (`GET /api/songs?limit=&offset=`); cliente antigo segue recebendo
+  tudo.
+- **Isolamento reforçado e erro em linguagem simples:** escrita por
+  id interno repete o dono no filtro; erro de banco em qualquer rota
+  da API vira mensagem em pt-BR sem vazar host/SQL, e o modo
+  local/offline nunca cai por causa da nuvem.
+- **Preparação multi-igreja sem cobrança:** tabelas de igreja/equipe
+  e vínculo com papel, `churchId` anulável em música/culto (isolamento
+  continua por conta; sync inalterado) e **auditoria** de ações na
+  nuvem (conta criada, sincronização, exclusão) com metadados
+  saneados. Unicidade de frase/item dentro do pai e índices de
+  listagem, limpeza de expirados e retenção do remoto.
+- **Operação pronta para ligar a nuvem:** guia passo a passo em
+  `docs/DATABASE.md` (Neon gratuito, variáveis na Vercel, migrations,
+  conferência, backup/restauração), `GET /api/health`,
+  `npm run db:check` somente leitura (contagens, integridade,
+  vazamento entre contas), seed somente de desenvolvimento com
+  travas que recusam produção, `npm run db:dump` e `.env.example`
+  completo e comentado. Decisão D24.
+- Limites declarados: migrations escritas à mão ainda não rodaram
+  contra PostgreSQL real neste ambiente (rede bloqueia o Prisma e
+  não há banco descartável aqui); primeira execução e teste de
+  restauração acontecem ao ligar o Neon, em banco de teste.
+
+### Adicionado (Fase 14 da evolução — offline-first e sincronização, mergeada no PR #18)
 
 - **Culto inteiro sem internet** depois do preparo: biblioteca, plano,
   Bíblia, temas, projeção nas quatro saídas, retorno, transmissão

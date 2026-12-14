@@ -4,12 +4,18 @@ import { DEFAULT_SETTINGS } from "../repository";
 import { clampSettings, parseServices } from "../schemas";
 import { activeService, deriveSetlist, ensureServices } from "../service-plan";
 import { decideServerSync, itemFingerprints } from "../offline";
-import { getDb, type Db } from "./db";
+import type { Pagination } from "../database";
+import { recordAudit } from "./audit";
+import { DB_TRANSACTION_OPTIONS, getDb, type Db } from "./db";
 
 /**
  * Dados da nuvem, sempre isolados por usuário: toda consulta carrega o
  * `userId` da sessão. Um usuário nunca lê nem altera dados de outro —
- * ids de música são resolvidos dentro do escopo do dono.
+ * ids de música são resolvidos dentro do escopo do dono, e as
+ * escritas por id interno repetem o `userId` no filtro (defesa em
+ * profundidade da auditoria da Fase 15). Escritas em lote usam
+ * createMany/deleteMany: sincronizar a biblioteca inteira não pode
+ * virar milhares de idas ao Neon dentro da transação.
  */
 
 interface SongRow {
@@ -112,14 +118,27 @@ function toSong(row: SongRow): Song {
   };
 }
 
-export async function listSongs(userId: string): Promise<Song[]> {
+export async function listSongs(
+  userId: string,
+  pagination?: Pagination | null,
+): Promise<Song[]> {
   const db = await getDb();
   const rows = (await db.song.findMany({
     where: { userId },
-    include: { phrases: true },
-    orderBy: { createdAt: "asc" },
+    include: { phrases: { orderBy: { position: "asc" } } },
+    // Ordem estável também entre músicas criadas no mesmo instante
+    // (paginação não pode repetir nem pular item).
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    ...(pagination
+      ? { skip: pagination.offset, take: pagination.limit }
+      : {}),
   })) as SongRow[];
   return rows.map(toSong);
+}
+
+export async function countSongs(userId: string): Promise<number> {
+  const db = await getDb();
+  return db.song.count({ where: { userId } });
 }
 
 async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
@@ -156,7 +175,9 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
   };
   const createdAt = new Date(song.createdAt);
   const row = (existing
-    ? await db.song.update({ where: { id: existing.id }, data })
+    ? await db.song
+        .updateMany({ where: { id: existing.id, userId }, data })
+        .then(() => existing)
     : await db.song.create({
         data: {
           ...data,
@@ -169,16 +190,16 @@ async function upsertSong(db: Db, userId: string, song: Song): Promise<string> {
     id: string;
   };
   await db.phrase.deleteMany({ where: { songId: row.id } });
-  for (const [position, phrase] of song.phrases.entries()) {
-    await db.phrase.create({
-      data: {
+  if (song.phrases.length > 0) {
+    await db.phrase.createMany({
+      data: song.phrases.map((phrase, position) => ({
         songId: row.id,
         clientId: phrase.id,
         text: phrase.text,
         section: phrase.section ?? null,
         custom: phrase.custom === true,
         position,
-      },
+      })),
     });
   }
   return row.id;
@@ -189,7 +210,7 @@ export async function saveSong(userId: string, song: Song): Promise<Song> {
   await db.$transaction(async (tx) => {
     await upsertSong(tx, userId, song);
     await touchSync(tx, userId);
-  });
+  }, DB_TRANSACTION_OPTIONS);
   return song;
 }
 
@@ -201,8 +222,14 @@ export async function deleteSong(userId: string, clientId: string): Promise<bool
   })) as { id: string } | null;
   if (!existing) return false;
   await db.$transaction(async (tx) => {
-    await tx.song.delete({ where: { id: existing.id } });
+    await tx.song.deleteMany({ where: { id: existing.id, userId } });
     await touchSync(tx, userId);
+  }, DB_TRANSACTION_OPTIONS);
+  await recordAudit({
+    userId,
+    action: "musica.excluir",
+    entity: "Song",
+    entityId: clientId,
   });
   return true;
 }
@@ -225,17 +252,25 @@ async function replaceSetlist(db: Db, userId: string, clientIds: string[]): Prom
     update: {},
   })) as { id: string };
   await db.setlistItem.deleteMany({ where: { setlistId: setlist.id } });
-  let position = 0;
-  for (const clientId of clientIds) {
-    const song = (await db.song.findFirst({
-      where: { userId, clientId },
-      select: { id: true },
-    })) as { id: string } | null;
-    if (!song) continue; // id que não é do usuário (ou não existe) é ignorado
-    await db.setlistItem.create({
-      data: { setlistId: setlist.id, songId: song.id, position },
-    });
-    position += 1;
+  // Uma consulta só resolve todos os ids dentro do escopo do dono;
+  // id que não é do usuário (ou não existe) é ignorado, e repetido
+  // entra uma vez (unicidade setlist+música).
+  const uniqueClientIds = [...new Set(clientIds)];
+  if (uniqueClientIds.length === 0) return;
+  const songs = (await db.song.findMany({
+    where: { userId, clientId: { in: uniqueClientIds } },
+    select: { id: true, clientId: true },
+  })) as { id: string; clientId: string }[];
+  const byClientId = new Map(songs.map((song) => [song.clientId, song.id]));
+  const items = uniqueClientIds
+    .filter((clientId) => byClientId.has(clientId))
+    .map((clientId, position) => ({
+      setlistId: setlist.id,
+      songId: byClientId.get(clientId)!,
+      position,
+    }));
+  if (items.length > 0) {
+    await db.setlistItem.createMany({ data: items });
   }
 }
 
@@ -244,7 +279,7 @@ export async function saveSetlist(userId: string, clientIds: string[]): Promise<
   await db.$transaction(async (tx) => {
     await replaceSetlist(tx, userId, clientIds);
     await touchSync(tx, userId);
-  });
+  }, DB_TRANSACTION_OPTIONS);
   return getSetlist(userId);
 }
 
@@ -313,7 +348,7 @@ export async function saveSettings(userId: string, settings: Settings): Promise<
   await db.$transaction(async (tx) => {
     await replaceSettings(tx, userId, settings);
     await touchSync(tx, userId);
-  });
+  }, DB_TRANSACTION_OPTIONS);
   return settings;
 }
 
@@ -406,8 +441,8 @@ export async function listServices(userId: string): Promise<ServicePlan[]> {
   const db = await getDb();
   const rows = (await db.service.findMany({
     where: { userId },
-    include: { items: true },
-    orderBy: { createdAt: "asc" },
+    include: { items: { orderBy: { position: "asc" } } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
   })) as ServiceRow[];
   return rows.map(toService).filter(Boolean);
 }
@@ -434,7 +469,9 @@ async function upsertService(
   };
   const createdAt = new Date(service.createdAt);
   const row = (existing
-    ? await db.service.update({ where: { id: existing.id }, data })
+    ? await db.service
+        .updateMany({ where: { id: existing.id, userId }, data })
+        .then(() => existing)
     : await db.service.create({
         data: {
           ...data,
@@ -444,9 +481,9 @@ async function upsertService(
         },
       })) as { id: string };
   await db.serviceItem.deleteMany({ where: { serviceId: row.id } });
-  for (const [position, item] of service.items.entries()) {
-    await db.serviceItem.create({
-      data: {
+  if (service.items.length > 0) {
+    await db.serviceItem.createMany({
+      data: service.items.map((item, position) => ({
         serviceId: row.id,
         clientId: item.id,
         type: item.type,
@@ -465,7 +502,7 @@ async function upsertService(
         mediaRef: item.mediaRef ?? null,
         countdownSec: item.countdownSec ?? null,
         position,
-      },
+      })),
     });
   }
 }
@@ -481,10 +518,13 @@ async function replaceServices(
     where: { userId },
     select: { id: true, clientId: true },
   })) as { id: string; clientId: string }[];
-  for (const row of existing) {
-    if (!keep.has(row.clientId)) {
-      await db.service.delete({ where: { id: row.id } });
-    }
+  const removedIds = existing
+    .filter((row) => !keep.has(row.clientId))
+    .map((row) => row.id);
+  if (removedIds.length > 0) {
+    await db.service.deleteMany({
+      where: { id: { in: removedIds }, userId },
+    });
   }
   for (const service of services) {
     await upsertService(db, userId, service);
@@ -642,10 +682,13 @@ export async function replaceSnapshot(
       where: { userId },
       select: { id: true, clientId: true },
     })) as { id: string; clientId: string }[];
-    for (const row of existing) {
-      if (!keep.has(row.clientId)) {
-        await tx.song.delete({ where: { id: row.id } });
-      }
+    const removedIds = existing
+      .filter((row) => !keep.has(row.clientId))
+      .map((row) => row.id);
+    if (removedIds.length > 0) {
+      await tx.song.deleteMany({
+        where: { id: { in: removedIds }, userId },
+      });
     }
     for (const song of snapshot.songs) {
       await upsertSong(tx, userId, song);
@@ -669,6 +712,16 @@ export async function replaceSnapshot(
       operationId: snapshot.syncOperationId,
       deviceId: snapshot.syncMeta?.deviceId,
     });
+  }, DB_TRANSACTION_OPTIONS);
+  await recordAudit({
+    userId,
+    action: "sync.snapshot",
+    entity: "SyncState",
+    metadata: {
+      musicas: snapshot.songs.length,
+      cultos: snapshot.services?.length ?? 0,
+      versaoServidor: syncRow.version,
+    },
   });
   const updatedAt = syncRow.updatedAt.toISOString();
   return {
