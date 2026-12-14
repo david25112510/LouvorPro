@@ -720,7 +720,7 @@ test("aba antiga sem sync sinaliza syncAbsent na mensagem entre abas", () => {
   assert.equal(message?.syncAbsent, true);
 });
 
-test("backup v10 carrega a preferência de sync; v9 sinaliza ausência", () => {
+test("backup atual carrega a preferência de sync; v9 sinaliza ausência", () => {
   const settings = {
     ...DEFAULT_SETTINGS,
     sync: { autoSync: false, historyLimit: 120 },
@@ -733,7 +733,7 @@ test("backup v10 carrega a preferência de sync; v9 sinaliza ausência", () => {
     activeServiceId: null,
   });
   const file = JSON.parse(text) as { version: number };
-  assert.equal(file.version, 10);
+  assert.equal(file.version, 11); // Fase 19: backup v11
   // Fila/histórico/metadados são do aparelho: nunca entram no backup.
   assert.ok(!text.includes("syncOperationId"));
   assert.ok(!text.includes("baseFingerprints"));
@@ -748,6 +748,10 @@ test("backup v10 carrega a preferência de sync; v9 sinaliza ausência", () => {
   }
   const old = JSON.parse(text) as Record<string, unknown>;
   old.version = 9;
+  // Arquivo antigo de verdade não tinha soma/origem/tipo (Fase 19).
+  delete old.checksum;
+  delete old.origin;
+  delete old.kind;
   delete (old.settings as Record<string, unknown>).sync;
   const oldParsed = parseBackup(JSON.stringify(old));
   assert.equal(oldParsed.ok, true);

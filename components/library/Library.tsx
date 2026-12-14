@@ -88,6 +88,7 @@ export function Library({
   setSettings,
   themeMedia,
   onThemeMediaChange,
+  onBeforeDestructive,
 }: {
   songs: Song[];
   onChange: (songs: Song[]) => void;
@@ -98,6 +99,11 @@ export function Library({
   setSettings: Dispatch<SetStateAction<Settings>>;
   themeMedia: ThemeMediaMap;
   onThemeMediaChange: () => void;
+  /**
+   * Fase 19: cria ponto de restauração antes de exclusão definitiva
+   * (esvaziar lixeira); false = operador desistiu sem rede local.
+   */
+  onBeforeDestructive?: () => boolean;
 }) {
   const [studioOpen, setStudioOpen] = useState(false);
   const [search, setSearch] = useState("");
@@ -362,11 +368,14 @@ export function Library({
                 onClick={() => {
                   if (
                     window.confirm(
-                      `Esvaziar a lixeira? ${trashCount} música(s) serão apagadas definitivamente.`,
-                    )
+                      `Esvaziar a lixeira? ${trashCount} música(s) serão apagadas definitivamente. Um ponto de restauração local guarda o estado atual antes.`,
+                    ) &&
+                    (onBeforeDestructive?.() ?? true)
                   ) {
                     onChange(emptyTrash(songs));
-                    setFeedback("Lixeira esvaziada.");
+                    setFeedback(
+                      "Lixeira esvaziada. Se foi engano, restaure o ponto de restauração no painel de backup.",
+                    );
                   }
                 }}
               >

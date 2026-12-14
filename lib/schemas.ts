@@ -32,6 +32,10 @@ import {
 } from "./stream";
 import { normalizePerformanceTier } from "./performance";
 import {
+  defaultBackupSettings,
+  normalizeBackupSettings,
+} from "./recovery";
+import {
   defaultSyncSettings,
   normalizeSyncMeta,
   normalizeSyncSettings,
@@ -95,6 +99,8 @@ export const DEFAULT_SETTINGS: Settings = {
   stream: defaultStreamSettings(),
   // Fase 14: offline/sincronização (automática, histórico no painel).
   sync: defaultSyncSettings(),
+  // Fase 19: backup/recuperação (lembrete mensal, 5 pontos locais).
+  backup: defaultBackupSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -579,6 +585,17 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeSyncSettings(value),
     ),
+  // Fase 19 — backup/recuperação (lembrete/retenção). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva a preferência gravada em vez de apagar, e o clamp
+  // local ganha os padrões. Último backup, pontos de restauração e
+  // sessão interrompida são do aparelho e nunca viajam.
+  backup: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeBackupSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -884,6 +901,11 @@ export interface LocalStateMessage {
    * quem recebe preserva a configuração atual em vez de apagar.
    */
   syncAbsent?: boolean;
+  /**
+   * Fase 19: a aba que enviou é antiga e não conhece
+   * backup/recuperação — quem recebe preserva a atual.
+   */
+  backupAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -1007,6 +1029,12 @@ export function clampSettings(
     // Fase 14: ausente/quebrado ganha padrões (sync automática);
     // campo errado saneia sozinho, sem desligar a sync por acidente.
     sync: normalizeSyncSettings(raw.sync ?? defaults.sync, defaults.sync),
+    // Fase 19: ausente/quebrado ganha padrões (lembrete mensal);
+    // campo errado saneia sozinho, sem desligar o lembrete à toa.
+    backup: normalizeBackupSettings(
+      raw.backup ?? defaults.backup,
+      defaults.backup,
+    ),
   };
 }
 
@@ -1075,6 +1103,8 @@ export interface ParsedSnapshot {
   streamAbsent?: boolean;
   /** Fase 14: snapshot antigo sem offline/sync (preservar o local). */
   syncAbsent?: boolean;
+  /** Fase 19: snapshot antigo sem backup/recuperação (preservar o local). */
+  backupAbsent?: boolean;
   /** Fase 14: metadados de sync saneados, quando presentes. */
   syncMeta?: import("./types").SyncMeta;
   syncOperationId?: string;
@@ -1104,6 +1134,7 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     remoteAbsent: !(rawSettings && "remote" in rawSettings),
     streamAbsent: !(rawSettings && "stream" in rawSettings),
     syncAbsent: !(rawSettings && "sync" in rawSettings),
+    backupAbsent: !(rawSettings && "backup" in rawSettings),
     syncMeta: normalizeSyncMeta(raw.syncMeta) ?? undefined,
     syncOperationId:
       typeof raw.syncOperationId === "string" &&
@@ -1235,6 +1266,11 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "sync" in (rawSettings as Record<string, unknown>)
   );
+  const backupAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "backup" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
@@ -1243,6 +1279,7 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     remoteAbsent,
     streamAbsent,
     syncAbsent,
+    backupAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     sentAt: parsed.data.sentAt,

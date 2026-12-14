@@ -1,9 +1,9 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–17
-da evolução mergeadas, a Fase 17 no PR #21; Fase 18 da evolução —
-performance e acessibilidade — implementada em 2026-12-13, aguardando
-publicação/merge; nuvem ainda desligada). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–18
+da evolução mergeadas, a Fase 18 no PR #22; Fase 19 da evolução —
+backup, exportação e recuperação — implementada em 2026-12-14,
+aguardando publicação/merge; nuvem ainda desligada). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -82,7 +82,7 @@ components/
   library/Library.tsx   Biblioteca: busca/filtros/visões, ações, exportação
   library/SongEditor.tsx      Editor completo (cadastro, frases, arranjo, histórico)
   library/ImportPanel.tsx     Importar texto/.txt/.json com prévia e duplicadas
-  library/BackupPanel.tsx     Exportar/importar backup JSON
+  library/BackupPanel.tsx     Backup completo/parcial, prévia, mesclar×substituir, pontos locais (Fase 19)
   setlist/ServicePlanEditor.tsx  Cultos/modelos/histórico e itens do plano
   setlist/PrintablePlan.tsx      Plano imprimível
   setlist/SetlistEditor.tsx      Compatibilidade (reexporta o editor do plano)
@@ -112,7 +112,8 @@ lib/
   setlist.ts            Podar/reordenar setlist legado (puro, testado)
   service-plan.ts       Plano do culto: migração, itens, duração, exportação (puro, testado)
   outputs.ts            Saídas: papéis, configuração/clamp, proporção/área segura/escala, presença, geometria/telas (puro, testado)
-  backup.ts             Serializar/validar backup (puro, testado)
+  backup.ts             Backup completo v11: soma, prévia, substituir×mesclar (puro, testado — Fase 19)
+  recovery.ts           Lembrete, retenção de pontos, sessão interrompida, soma canônica (puro, testado — Fase 19)
   schemas.ts            Validação zod de tudo que vem de fora
   themes.ts             Os 5 temas originais
   repository.ts         Persistência local + espelho IndexedDB + fila/metadados/histórico
@@ -217,7 +218,60 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Performance e acessibilidade (Fase 18, implementada, aguardando publicação/merge)
+## Backup, exportação e recuperação (Fase 19, implementada, aguardando publicação/merge)
+
+Nenhum culto perdido por disco, conta ou atualização — e nenhuma
+restauração sem volta (decisão D28; formato, procedimentos e
+recuperação de desastre em `docs/BACKUP.md`):
+
+- **Backup completo v11** (`lib/backup.ts`): biblioteca, cultos,
+  temas, preferências e dados da Bíblia num JSON aberto com
+  `kind`, versão, data, origem e **soma de verificação** FNV-1a 64
+  sobre JSON canônico (`lib/recovery.ts`). Soma errada/ausente na
+  v11 = arquivo recusado sem tocar nos dados; v1–v10 importam com
+  aviso e migração tolerante (`backupAbsent` preserva a preferência
+  local, como as áreas das Fases 10–14). Senha/token/dispositivo,
+  fila de sync, pontos locais e sessão nunca entram no arquivo.
+- **Pré-visualização + substituir × mesclar**: importar mostra
+  conteúdo/data/versão/soma e avisos antes de qualquer troca;
+  mesclar é união sem duplicar (id igual fica com a versão mais
+  nova, duplicada por título+intérprete não repete e itens são
+  remapeados, Bíblia une por id, preferência local continua).
+  Núcleo puro `applyBackup` — a tela simula a mesclagem para
+  mostrar os números e só aplica após confirmação.
+- **Pontos de restauração locais** (`lib/repository.ts`,
+  `louvorpro.restore-points.v1` + espelho IndexedDB): backup
+  completo serializado criado antes de importar/restaurar, esvaziar
+  lixeira, excluir culto e atualizar o app, além do manual.
+  Retenção por quantidade configurável (padrão 5) e teto de
+  tamanho (~3 MB), sem duplicar estado igual; restaurar passa pela
+  mesma validação/prévia do arquivo.
+- **Lembrete configurável** (`Settings.backup`, coluna JSON
+  `backup` + migration aditiva; cliente antigo preserva): intervalo
+  7–90 dias, banner fora do modo culto, adiamento de 3 dias. Último
+  export/adiamento são metadados locais
+  (`louvorpro.backup-meta.v1`) — nunca viajam. Sem serviço pago e
+  sem enviar dado a lugar nenhum: exportar é ação do usuário.
+- **Sessão interrompida** (`louvorpro.operator-session.v1`, só
+  local): culto/item/música/frase regravados a cada mudança;
+  reabrir em até 12h volta ao mesmo lugar com aviso e saída;
+  sessão velha/órfã é ignorada.
+- **Portabilidade**: parciais existentes (biblioteca, culto, tema)
+  ganham soma de verificação e o pacote **só temas**
+  (`kind: "temas"`) entra no painel, mesclando sem sobrescrever.
+  Alinhado sem duplicar caminho: exportação LGPD (Fase 17) é do
+  titular, dump do banco (Fase 15, `docs/DATABASE.md`) é do
+  mantenedor, backup do app é do operador.
+- **Testes:** `tests/backup-recovery.test.ts` (ida e volta idêntica,
+  adulterado recusado, mescla sem duplicação, versão antiga, ponto
+  antes do destrutivo/retenção, sessão interrompida, parciais) —
+  397 testes no total. Limites declarados: sem backup automático
+  para nuvem externa (depende de serviço que o David escolher),
+  soma não é assinatura/criptografia, ponto local não sobrevive a
+  limpar dados do site, nuvem desligada/migration sem PostgreSQL
+  real, CI aguardando workflows, `npm audit` 403 aqui.
+
+## Performance e acessibilidade (Fase 18, mergeada no PR #22)
 
 Rápido no computador da igreja e usável por todo mundo (decisão D27;
 números antes/depois em `docs/PERFORMANCE.md`, alvo WCAG 2.2 AA e

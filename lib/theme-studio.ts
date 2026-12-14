@@ -1,6 +1,7 @@
 import { normalizeReactionSettings } from "./beat-detector";
 import { newId } from "./lyrics";
 import { normalizeTransition } from "./operator";
+import { verifyFileChecksum, withFileChecksum } from "./recovery";
 import { defaultOutputConfig } from "./outputs";
 import {
   BUILTIN_THEMES,
@@ -814,6 +815,8 @@ export interface ThemePackage {
   theme: ResolvedTheme;
   /** true quando o tema usa arquivo local que ficou neste computador. */
   mediaOmitted: boolean;
+  /** Soma de verificação do arquivo (Fase 19; ausente em arquivo antigo). */
+  checksum: string;
 }
 
 /** JSON versionado do tema, importável em outro computador. */
@@ -821,14 +824,14 @@ export function serializeThemePackage(
   theme: ResolvedTheme,
   exportedAt: string = new Date().toISOString(),
 ): string {
-  const file: ThemePackage = {
+  const file = withFileChecksum({
     app: THEME_PACKAGE_APP,
     kind: THEME_PACKAGE_KIND,
     version: THEME_PACKAGE_VERSION,
     exportedAt,
     theme: stripThemeMedia(theme),
     mediaOmitted: themeHasLocalMedia(theme),
-  };
+  }) as ThemePackage;
   return JSON.stringify(file, null, 2);
 }
 
@@ -885,6 +888,13 @@ export function parseThemePackage(
     return {
       ok: false,
       error: `Versão de tema não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,
+    };
+  }
+  if (verifyFileChecksum(raw) === false) {
+    return {
+      ok: false,
+      error:
+        "A soma de verificação deste tema não confere: o arquivo está corrompido ou foi alterado depois de exportado. Nada foi alterado.",
     };
   }
   const theme = normalizeResolvedTheme(raw.theme);
@@ -963,4 +973,136 @@ export function prepareImportedTheme(
     now,
   });
   return copy;
+}
+
+// ------------------------------------------- pacote de temas (Fase 19)
+
+/**
+ * Exportação parcial "só temas": todos os temas personalizados da
+ * igreja num arquivo só, mesmo formato aberto/soma do pacote de um
+ * tema. Importar mescla sem duplicar: id livre entra como está;
+ * id/nome em conflito vira cópia "(importado)" — nunca sobrescreve.
+ * Mídia local continua fora (só o nome viaja).
+ */
+export const THEMES_PACKAGE_KIND = "temas";
+export const THEMES_PACKAGE_VERSION = 1;
+
+export interface ThemesPackage {
+  app: typeof THEME_PACKAGE_APP;
+  kind: typeof THEMES_PACKAGE_KIND;
+  version: typeof THEMES_PACKAGE_VERSION;
+  exportedAt: string;
+  themes: CustomTheme[];
+  /** Quantos temas usam arquivo local que ficou neste computador. */
+  mediaOmittedCount: number;
+  checksum: string;
+}
+
+export function serializeThemesPackage(
+  themes: readonly CustomTheme[],
+  exportedAt: string = new Date().toISOString(),
+): string {
+  const clean = normalizeCustomThemes(themes.map((theme) => stripThemeMedia(theme)));
+  const file = withFileChecksum({
+    app: THEME_PACKAGE_APP,
+    kind: THEMES_PACKAGE_KIND,
+    version: THEMES_PACKAGE_VERSION,
+    exportedAt,
+    themes: clean,
+    mediaOmittedCount: clean.filter((theme) => themeHasLocalMedia(theme)).length,
+  }) as ThemesPackage;
+  return JSON.stringify(file, null, 2);
+}
+
+export type ThemesPackageParseResult =
+  | {
+      ok: true;
+      /** Temas prontos para acrescentar (ids/nomes já sem conflito). */
+      themes: CustomTheme[];
+      exportedAt: string;
+      mediaOmittedCount: number;
+      warnings: string[];
+    }
+  | { ok: false; error: string };
+
+export function parseThemesPackage(
+  input: string | unknown,
+  existingCustomThemes: readonly CustomTheme[] = [],
+  now: string = new Date().toISOString(),
+): ThemesPackageParseResult {
+  let value: unknown = input;
+  if (typeof input === "string") {
+    try {
+      value = JSON.parse(input);
+    } catch {
+      return {
+        ok: false,
+        error: "Este arquivo não é um pacote de temas do LouvorPro (JSON ilegível).",
+      };
+    }
+  }
+  if (!value || typeof value !== "object") {
+    return { ok: false, error: "Este arquivo não é um pacote de temas do LouvorPro." };
+  }
+  const raw = value as Record<string, unknown>;
+  if (raw.app !== THEME_PACKAGE_APP || raw.kind !== THEMES_PACKAGE_KIND) {
+    return { ok: false, error: "Este arquivo não é um pacote de temas do LouvorPro." };
+  }
+  if (raw.version !== THEMES_PACKAGE_VERSION) {
+    return {
+      ok: false,
+      error: `Versão de pacote de temas não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,
+    };
+  }
+  if (verifyFileChecksum(raw) === false) {
+    return {
+      ok: false,
+      error:
+        "A soma de verificação deste pacote não confere: o arquivo está corrompido ou foi alterado depois de exportado. Nada foi alterado.",
+    };
+  }
+  const incoming = normalizeCustomThemes(raw.themes);
+  if (!Array.isArray(raw.themes) || incoming.length === 0) {
+    return {
+      ok: false,
+      error: "O pacote não contém nenhum tema válido. Nada foi alterado.",
+    };
+  }
+  const warnings: string[] = [];
+  const mediaOmittedCount =
+    typeof raw.mediaOmittedCount === "number"
+      ? Math.max(0, Math.round(raw.mediaOmittedCount))
+      : incoming.filter((theme) => themeHasLocalMedia(theme)).length;
+  if (mediaOmittedCount > 0) {
+    warnings.push(
+      `${mediaOmittedCount} tema(s) usam arquivo de fundo local, que não viaja no pacote: envie o arquivo de novo no estúdio depois de importar.`,
+    );
+  }
+  const prepared: CustomTheme[] = [];
+  const taken = [...existingCustomThemes];
+  for (const theme of incoming) {
+    const copy = prepareImportedTheme(theme, taken, now);
+    // Preserva as datas originais quando o id entrou livre (mesmo
+    // tema em outro computador continua sendo o mesmo tema).
+    prepared.push(
+      copy.id === theme.id
+        ? { ...copy, createdAt: theme.createdAt, updatedAt: theme.updatedAt }
+        : copy,
+    );
+    taken.push(prepared[prepared.length - 1]);
+  }
+  const room = THEME_LIMITS.customThemes.max - existingCustomThemes.length;
+  if (prepared.length > room) {
+    warnings.push(
+      `Só cabem ${Math.max(0, room)} tema(s) novos (teto de ${THEME_LIMITS.customThemes.max} personalizados); o restante não foi importado.`,
+    );
+  }
+  return {
+    ok: true,
+    themes: prepared.slice(0, Math.max(0, room)),
+    exportedAt:
+      typeof raw.exportedAt === "string" ? raw.exportedAt : new Date(0).toISOString(),
+    mediaOmittedCount,
+    warnings,
+  };
 }

@@ -268,11 +268,11 @@ test("migrations: banco vazio sobe do zero (toda tabela é criada)", () => {
       `migration criando ${table}`,
     );
   }
-  // Histórico ordenado e terminando na Fase 17.
+  // Histórico ordenado e terminando na Fase 19 (backup/recuperação).
   assert.equal(migrationDirs[0], "20261212210000_fase3_conta_nuvem");
   assert.equal(
     migrationDirs[migrationDirs.length - 1],
-    "20261213130000_fase17_seguranca_privacidade",
+    "20261214060000_fase19_backup_recuperacao",
   );
   assert.deepEqual(migrationDirs, [...migrationDirs].sort());
 });

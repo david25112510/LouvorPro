@@ -30,6 +30,8 @@ export interface SyncSnapshot {
   streamAbsent?: boolean;
   /** Fase 14: snapshot antigo sem offline/sync (preservar o local). */
   syncAbsent?: boolean;
+  /** Fase 19: snapshot antigo sem backup/recuperação (preservar o local). */
+  backupAbsent?: boolean;
   /**
    * Fase 14: metadados de sincronização (aparelho, base comum,
    * impressões digitais). Opcional: cliente antigo não envia nem lê.

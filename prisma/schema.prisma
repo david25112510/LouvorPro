@@ -242,6 +242,11 @@ model UserSettings {
   // leitura. Fila pendente, histórico, metadados e modo culto são
   // do aparelho do operador e nunca sobem.
   sync           Json   @default(dbgenerated("'{}'::jsonb"))
+  // Fase 19 da evolução (backup e recuperação): preferência de
+  // lembrete/retenção em JSON, saneada na leitura. Último backup
+  // exportado, pontos de restauração locais e sessão do operador
+  // são do aparelho e nunca sobem.
+  backup         Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 

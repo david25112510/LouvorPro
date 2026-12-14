@@ -520,7 +520,7 @@ test("backup v5 preserva áudio; backup v4 sem áudio importa com padrões", () 
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 10); // Fase 14: backup v10
+  assert.equal(file.version, 11); // Fase 19: backup v11
   const restored = parseBackup(serializeBackup({
     songs: [],
     setlist: [],
@@ -537,6 +537,10 @@ test("backup v5 preserva áudio; backup v4 sem áudio importa com padrões", () 
 
   const oldFile = JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
   oldFile.version = 4;
+  // Arquivo antigo de verdade não tinha soma/origem/tipo (Fase 19).
+  delete oldFile.checksum;
+  delete oldFile.origin;
+  delete oldFile.kind;
   const oldSettings = oldFile.settings as Record<string, unknown>;
   delete oldSettings.audio;
   const oldRestored = parseBackup(oldFile);

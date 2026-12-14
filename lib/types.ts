@@ -965,6 +965,26 @@ export interface SyncMeta {
   serverVersion?: number;
 }
 
+/**
+ * Backup, exportação e recuperação (Fase 19 da evolução, decisão
+ * D28). A preferência (lembrete e retenção dos pontos de
+ * restauração) mora em `Settings.backup` — viaja em backup/nuvem/
+ * abas com migração tolerante (`backupAbsent`, lib/recovery.ts).
+ * O que é deste aparelho NUNCA viaja: data do último backup
+ * exportado, adiamento do lembrete, os pontos de restauração e a
+ * sessão do operador interrompida são locais deste navegador —
+ * restaurar um backup antigo não pode fingir que este computador
+ * já fez backup, nem trazer pontos de outro computador.
+ */
+export interface BackupSettings {
+  /** Lembrar de exportar backup quando vencer o intervalo. */
+  reminderEnabled: boolean;
+  /** Dias entre lembretes de backup (1–365; padrão 30). */
+  reminderIntervalDays: number;
+  /** Quantos pontos de restauração locais guardar (1–10; padrão 5). */
+  restorePointLimit: number;
+}
+
 export interface Settings {
   /**
    * Índice legado do tema embutido (0–20): espelho do tema padrão
@@ -1004,6 +1024,8 @@ export interface Settings {
   stream: StreamSettings;
   /** Offline/sincronização (Fase 14); ausente em dado antigo ganha padrões. */
   sync: SyncSettings;
+  /** Backup/recuperação (Fase 19); ausente em dado antigo ganha padrões. */
+  backup: BackupSettings;
 }
 
 /**

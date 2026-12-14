@@ -33,6 +33,7 @@ import {
   subscribeAppUpdate,
 } from "@/lib/platform/sw-update";
 import {
+  createRestorePoint,
   loadInitialLocalState,
   loadLocalSnapshot,
   loadLocalUpdatedAt,
@@ -257,13 +258,15 @@ export function useAppState(onRemoteApplied: () => void) {
       const pruned: SyncSnapshot = {
         ...snapshot,
         // Snapshot antigo sem uma área não apaga a configuração local
-        // dela (Fases 10–14: Bíblia, palco, remoto, transmissão, sync).
+        // dela (Fases 10–19: Bíblia, palco, remoto, transmissão, sync,
+        // backup/recuperação).
         settings:
           snapshot.bibleAbsent ||
           snapshot.stageAbsent ||
           snapshot.remoteAbsent ||
           snapshot.streamAbsent ||
-          snapshot.syncAbsent
+          snapshot.syncAbsent ||
+          snapshot.backupAbsent
             ? {
                 ...snapshot.settings,
                 ...(snapshot.bibleAbsent
@@ -280,6 +283,9 @@ export function useAppState(onRemoteApplied: () => void) {
                   : {}),
                 ...(snapshot.syncAbsent
                   ? { sync: currentSettings.sync }
+                  : {}),
+                ...(snapshot.backupAbsent
+                  ? { backup: currentSettings.backup }
                   : {}),
               }
             : snapshot.settings,
@@ -602,7 +608,8 @@ export function useAppState(onRemoteApplied: () => void) {
           state.stageAbsent ||
           state.remoteAbsent ||
           state.streamAbsent ||
-          state.syncAbsent
+          state.syncAbsent ||
+          state.backupAbsent
             ? {
                 ...state.settings,
                 ...(state.themesAbsent
@@ -627,6 +634,9 @@ export function useAppState(onRemoteApplied: () => void) {
                   ? { stream: current.settings.stream }
                   : {}),
                 ...(state.syncAbsent ? { sync: current.settings.sync } : {}),
+                ...(state.backupAbsent
+                  ? { backup: current.settings.backup }
+                  : {}),
               }
             : state.settings,
         services: ensured.services,
@@ -750,6 +760,7 @@ export function useAppState(onRemoteApplied: () => void) {
           remoteAbsent: true,
           streamAbsent: true,
           syncAbsent: true,
+          backupAbsent: true,
         };
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
@@ -760,6 +771,7 @@ export function useAppState(onRemoteApplied: () => void) {
           absent.remoteAbsent = !("remote" in raw);
           absent.streamAbsent = !("stream" in raw);
           absent.syncAbsent = !("sync" in raw);
+          absent.backupAbsent = !("backup" in raw);
         } catch {
           // Mantém tudo ausente: preserva as configurações atuais.
         }
@@ -1135,9 +1147,27 @@ export function useAppState(onRemoteApplied: () => void) {
     if (!enabled) checkForAppUpdate();
   }, []);
 
-  /** Aplica a atualização do app — só com confirmação e fora do culto. */
+  /**
+   * Aplica a atualização do app — só com confirmação e fora do culto.
+   * Fase 19: antes, guarda um ponto de restauração local do estado
+   * atual; se a versão nova estranhar algum dado, o operador volta
+   * pelo painel de backup. Falha ao guardar o ponto não trava a
+   * atualização (os dados locais não são apagados por atualizar),
+   * mas fica registrada no histórico.
+   */
   const applyUpdate = useCallback(() => {
     if (serviceModeRef.current) return false;
+    const point = createRestorePoint(
+      stateRef.current,
+      "antes-de-atualizar",
+      stateRef.current.settings.backup.restorePointLimit,
+    );
+    if (!point.ok) {
+      recordHistory(
+        "armazenamento",
+        "Não consegui guardar o ponto de restauração antes de atualizar (armazenamento cheio). Exporte um backup na aba Músicas quando puder.",
+      );
+    }
     const applied = applyAppUpdate();
     if (applied) {
       recordHistory(

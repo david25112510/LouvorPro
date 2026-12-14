@@ -364,6 +364,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // preferência de sincronização na nuvem. Fila/histórico/modo
     // culto são do aparelho e nunca sobem por aqui.
     sync: settings.sync,
+    // Fase 19: cliente antigo não envia backup — undefined preserva
+    // a preferência de lembrete/retenção na nuvem. Último backup,
+    // pontos de restauração e sessão são do aparelho e nunca sobem.
+    backup: settings.backup,
   };
   await db.userSettings.upsert({
     where: { userId },

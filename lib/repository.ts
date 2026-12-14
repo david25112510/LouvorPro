@@ -1,4 +1,23 @@
-import { parseLyrics } from "./lyrics";
+import {
+  backupContentChecksum,
+  serializeBackup,
+  type BackupData,
+} from "./backup";
+import { newId, parseLyrics } from "./lyrics";
+import {
+  addRestorePoint,
+  normalizeBackupReminderState,
+  normalizeOperatorSession,
+  normalizeRestorePoints,
+  pruneRestorePoints,
+  recordBackupExport,
+  restorePointBytes,
+  snoozeBackupReminder,
+  type BackupReminderState,
+  type OperatorSession,
+  type RestorePoint,
+  type RestorePointReason,
+} from "./recovery";
 import {
   clampSettings,
   DEFAULT_SETTINGS,
@@ -122,6 +141,13 @@ export const STORAGE_KEYS = {
   // Modo de desempenho (Fase 18): é do hardware DESTE computador —
   // fora de Settings, nuvem e backup, como a geometria das janelas.
   performanceMode: "louvorpro.performance-mode.v1",
+  // Fase 19: pontos de restauração locais, metadados do lembrete de
+  // backup e sessão do operador interrompida. Tudo só neste
+  // navegador — nunca sobe para nuvem/backup/exportação (restaurar
+  // em outro computador não traz ponto nem finge backup feito aqui).
+  restorePoints: "louvorpro.restore-points.v1",
+  backupMeta: "louvorpro.backup-meta.v1",
+  operatorSession: "louvorpro.operator-session.v1",
 } as const;
 
 /**
@@ -142,6 +168,10 @@ export const MIRRORED_STORAGE_KEYS: readonly string[] = [
   STORAGE_KEYS.syncMeta,
   STORAGE_KEYS.syncHistory,
   STORAGE_KEYS.updatedAt,
+  // Fase 19: pontos de restauração são grandes e precisam sobreviver
+  // à limpeza do armazenamento síncrono, como a biblioteca.
+  STORAGE_KEYS.restorePoints,
+  STORAGE_KEYS.operatorSession,
 ];
 
 const KEYS = STORAGE_KEYS;
@@ -838,6 +868,8 @@ export interface LocalState {
   streamAbsent?: boolean;
   /** Aba antiga sem offline/sync: preservar o atual (Fase 14). */
   syncAbsent?: boolean;
+  /** Aba antiga sem backup/recuperação: preservar o atual (Fase 19). */
+  backupAbsent?: boolean;
 }
 
 /**
@@ -892,6 +924,7 @@ export function subscribeLocalState(
       remoteAbsent: message.remoteAbsent,
       streamAbsent: message.streamAbsent,
       syncAbsent: message.syncAbsent,
+      backupAbsent: message.backupAbsent,
     });
   });
 }
@@ -1072,4 +1105,119 @@ export function removeImportedBibleText(translationId: string): boolean {
   if (!(translationId in texts)) return true;
   delete texts[translationId];
   return writeLocal(KEYS.bibleTranslations, texts);
+}
+
+// ---- Fase 19: pontos de restauração, lembrete e sessão do operador ----
+
+/** Pontos de restauração guardados neste navegador (mais novo primeiro). */
+export function loadRestorePoints(): RestorePoint[] {
+  return normalizeRestorePoints(readJson(KEYS.restorePoints)).sort((a, b) =>
+    a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : 0,
+  );
+}
+
+export function saveRestorePoints(points: readonly RestorePoint[]): boolean {
+  return writeLocal(KEYS.restorePoints, [...points]);
+}
+
+export interface CreateRestorePointResult {
+  /** Ponto guardado (ou já existia um igual ao estado atual). */
+  ok: boolean;
+  /** false = estado idêntico ao ponto mais recente, nada duplicado. */
+  added: boolean;
+  points: RestorePoint[];
+}
+
+/**
+ * Cria um ponto de restauração do estado atual ANTES de uma operação
+ * destrutiva (importar/restaurar, exclusão definitiva, atualizar o
+ * app) ou manualmente pelo painel. Retenção por quantidade
+ * (preferência) e tamanho total (lib/recovery.ts); se o
+ * armazenamento estiver cheio, tenta guardar só o ponto novo antes
+ * de desistir — e devolve `ok: false` para a tela avisar em vez de
+ * fingir que há rede de segurança.
+ */
+export function createRestorePoint(
+  data: BackupData,
+  reason: RestorePointReason,
+  limit: number,
+  now: Date = new Date(),
+): CreateRestorePointResult {
+  const createdAt = now.toISOString();
+  const backupText = serializeBackup(data, createdAt, reason);
+  const point: RestorePoint = {
+    id: newId("ponto"),
+    createdAt,
+    reason,
+    summary: {
+      songs: data.songs.length,
+      services: data.services.length,
+      customThemes: data.settings.customThemes.length,
+    },
+    bytes: restorePointBytes(backupText),
+    backupText,
+    contentChecksum: backupContentChecksum(data),
+  };
+  const { points, added } = addRestorePoint(loadRestorePoints(), point, limit);
+  if (!added) return { ok: true, added, points };
+  if (saveRestorePoints(points)) return { ok: true, added, points };
+  // Armazenamento cheio: um ponto só (o novo) vale mais que nenhum.
+  const onlyNewest = pruneRestorePoints(points, 1);
+  if (saveRestorePoints(onlyNewest)) {
+    return { ok: true, added, points: onlyNewest };
+  }
+  return { ok: false, added: false, points: loadRestorePoints() };
+}
+
+/** Exclui um ponto escolhido pelo operador (os demais ficam). */
+export function deleteRestorePoint(id: string): RestorePoint[] {
+  const points = loadRestorePoints().filter((point) => point.id !== id);
+  saveRestorePoints(points);
+  return points;
+}
+
+/** Metadados locais do lembrete de backup (último export/adiamento). */
+export function loadBackupReminderState(): BackupReminderState {
+  return normalizeBackupReminderState(readJson(KEYS.backupMeta));
+}
+
+export function saveBackupReminderState(
+  state: BackupReminderState,
+): boolean {
+  return writeLocal(KEYS.backupMeta, state);
+}
+
+/** Registra que um backup completo foi exportado agora neste aparelho. */
+export function recordBackupExportNow(
+  nowMs: number = Date.now(),
+): BackupReminderState {
+  const state = recordBackupExport(loadBackupReminderState(), nowMs);
+  saveBackupReminderState(state);
+  return state;
+}
+
+/** Adia o lembrete de backup ("lembrar depois"). */
+export function snoozeBackupReminderNow(
+  nowMs: number = Date.now(),
+): BackupReminderState {
+  const state = snoozeBackupReminder(loadBackupReminderState(), nowMs);
+  saveBackupReminderState(state);
+  return state;
+}
+
+/**
+ * Sessão do operador (culto/item/música/frase) para recuperar após
+ * fechamento inesperado. Só neste navegador; validade e conferência
+ * contra os dados atuais em lib/recovery.ts.
+ */
+export function loadOperatorSession(): OperatorSession | null {
+  return normalizeOperatorSession(readJson(KEYS.operatorSession));
+}
+
+export function saveOperatorSession(session: OperatorSession): boolean {
+  return writeLocal(KEYS.operatorSession, session);
+}
+
+export function clearOperatorSession(): boolean {
+  return removeLocal(KEYS.operatorSession);
 }
