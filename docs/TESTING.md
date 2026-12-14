@@ -88,8 +88,13 @@ escrita por id interno sempre com o dono — Fase 15) e
 tokens/convites de uso único com expiração, política de senha nova
 × login com senha antiga, bloqueio progressivo, configuração do
 provedor de e-mail sem vazar chave, isolamento pessoal × igreja e
-permissão conferida em toda rota de igreja — Fase 16; 326 testes
-no total. Banco real e e-mail real não são testáveis aqui:
+permissão conferida em toda rota de igreja — Fase 16),
+`tests/security.test.ts` (headers/CSP por classe de rota, rate
+limit, CSRF, link de e-mail sem Host forjado, log redigido, XSS em
+importações/temas/mídia e auditoria estática de autorização e
+segredos) e `tests/privacy.test.ts` (inventário LGPD completo,
+exportação sem segredo, exclusão com graça, consentimento e
+autorização negativa — Fase 17; 355 testes no total. Banco real e e-mail real não são testáveis aqui:
 migrations validam ao ligar o Neon, com `npm run db:check`
 somente leitura — ver `docs/DATABASE.md`).
 Sincronização real entre aparelhos, IndexedDB/service worker em

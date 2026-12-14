@@ -1,4 +1,4 @@
-// LouvorPro — banco de dados (Fase 16 da evolução, decisão D25)
+// LouvorPro — banco de dados (Fase 17 da evolução, decisão D26)
 // PostgreSQL (Neon em produção; nuvem desligada até o David ligar —
 // passo a passo em docs/DATABASE.md). Modelagem: a conta pessoal é
 // uma fronteira de isolamento (churchId nulo) e a igreja/equipe é
@@ -30,6 +30,14 @@ model User {
   failedLoginCount Int       @default(0)
   lockedUntil      DateTime?
   passwordChangedAt DateTime?
+  // Fase 17: aceite da política de privacidade (quando + versão;
+  // conta antiga nasce sem aceite e a tela pede sem travar) e
+  // exclusão de conta agendada com prazo de graça cancelável
+  // (30 dias; purga preguiçosa no login/sessão após o prazo).
+  privacyAcceptedAt    DateTime?
+  privacyVersion       String?
+  deletionRequestedAt  DateTime?
+  deletionScheduledFor DateTime?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     Session[]
@@ -52,6 +60,7 @@ model User {
   invitesUsed        ChurchInvite[] @relation("InviteUsedBy")
 
   @@index([pendingEmail])
+  @@index([deletionScheduledFor])
 }
 
 model Session {
@@ -478,5 +487,21 @@ model ChurchInvite {
   createdAt       DateTime  @default(now())
 
   @@index([churchId, createdAt])
+  @@index([expiresAt])
+}
+
+/// Balde do rate limit distribuído (Fase 17): janela fixa com
+/// incremento atômico no PostgreSQL, valendo entre instâncias
+/// serverless. A chave é SHA-256 da chave lógica (ação +
+/// IP/e-mail/conta) — nenhum IP nem e-mail em claro é gravado.
+/// Baldes vencidos são limpos oportunisticamente; sem banco, vale
+/// a reserva em memória do processo (lib/security.ts).
+model RateLimitBucket {
+  keyHash         String   @id
+  count           Int      @default(0)
+  windowStartedAt DateTime
+  expiresAt       DateTime
+  updatedAt       DateTime @default(now()) @updatedAt
+
   @@index([expiresAt])
 }

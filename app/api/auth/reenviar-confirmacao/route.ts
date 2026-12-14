@@ -3,12 +3,13 @@ import {
   clientIp,
   createAccountToken,
   currentUser,
-  rateLimited,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import {
   appBaseUrl,
   confirmationEmail,
+  EMAIL_LINK_NOT_CONFIGURED,
   emailChangeEmail,
   isEmailConfigured,
   sendAccountEmail,
@@ -23,18 +24,22 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para reenviar a confirmação.");
-    if (!isEmailConfigured()) {
+    const base = appBaseUrl(request);
+    if (isEmailConfigured() && !base) {
+      return jsonError(503, EMAIL_LINK_NOT_CONFIGURED);
+    }
+    if (!isEmailConfigured() || !base) {
       return jsonError(
         503,
         "O envio de e-mail ainda não foi configurado neste servidor, então não há link para reenviar. A conta continua funcionando normalmente.",
       );
     }
-    if (rateLimited(`reenviar:${clientIp(request)}:${user.id}`, 3)) {
+    if ((await checkRateLimit(`reenviar:${clientIp(request)}:${user.id}`, "reenvioConfirmacao")).limited) {
       return jsonError(429, "Muitos reenvios. Aguarde alguns minutos e tente de novo.");
     }
     if (user.pendingEmail) {
       const token = await createAccountToken(user.id, "trocar-email", user.pendingEmail);
-      const link = `${appBaseUrl(request)}/conta/confirmar?token=${token}`;
+      const link = `${base}/conta/confirmar?token=${token}`;
       const result = await sendAccountEmail({
         to: user.pendingEmail,
         ...emailChangeEmail(link),
@@ -48,7 +53,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true, alreadyVerified: true });
     }
     const token = await createAccountToken(user.id, "confirmar-email");
-    const link = `${appBaseUrl(request)}/conta/confirmar?token=${token}`;
+    const link = `${base}/conta/confirmar?token=${token}`;
     const result = await sendAccountEmail({
       to: user.email,
       ...confirmationEmail(link),

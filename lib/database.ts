@@ -381,6 +381,8 @@ export const EXPECTED_TABLES = [
   // Fase 16: tokens de conta e convites de equipe.
   "AccountToken",
   "ChurchInvite",
+  // Fase 17: rate limit distribuído.
+  "RateLimitBucket",
 ] as const;
 
 export interface IntegrityCheckResult {

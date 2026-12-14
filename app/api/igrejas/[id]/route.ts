@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { permissionsOf } from "@/lib/accounts";
 import { recordAudit } from "@/lib/server/audit";
 import { currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
   listChurchMembers,
   requireChurchPermission,
@@ -54,6 +55,9 @@ export async function PATCH(
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para editar a igreja.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escrita")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const { id } = await params;
     const access = await requireChurchPermission(user, id, "igreja.editar");
     if (!access.ok) return jsonError(access.status, access.error);

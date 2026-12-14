@@ -1,8 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–14
-da evolução mergeadas, a Fase 14 no PR #18; Fase 15 da evolução —
-banco de dados profissional — implementada em 2026-12-13, aguardando
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–16
+da evolução mergeadas, a Fase 16 no PR #20; Fase 17 da evolução —
+segurança e privacidade — implementada em 2026-12-13, aguardando
 publicação/merge; nuvem ainda desligada). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
@@ -217,7 +217,46 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Autenticação, contas e permissões (Fase 16, implementada, aguardando publicação/merge)
+## Segurança e privacidade (Fase 17, implementada, aguardando publicação/merge)
+
+Auditoria OWASP/LGPD completa sem achado crítico/alto (tabela de
+achados em `SECURITY.md`; decisão D26; privacidade em
+`docs/PRIVACY.md` e na página `/privacidade`):
+
+- **Núcleos puros** `lib/security.ts` (headers/CSP por classe de
+  rota, políticas de rate limit, guarda CSRF/teto de corpo, IP
+  validado, base segura de link de e-mail, redação de log,
+  inatividade de sessão) e `lib/privacy.ts` (inventário de dados,
+  retenção, consentimento versionado, exportação sem segredo,
+  exclusão com graça) — testados em `tests/security.test.ts` e
+  `tests/privacy.test.ts`, incluindo auditoria estática de
+  autorização rota a rota e XSS em importações.
+- **Headers por rota** (`next.config.ts`): administrativo não
+  emoldurável; projeção incorporável só pela própria origem
+  (captura OBS/vMix é navegação de topo); API sem cache e CSP
+  fechada. CSP aceita mídia externa https/http informada pelo
+  operador e nenhum script de terceiro.
+- **Proxy** (`proxy.ts`) nas mutações `/api/*`: Origin de outro
+  host, corpo não-JSON e corpo gigante são recusados antes da rota.
+- **Rate limit distribuído** (`lib/server/rate-limit.ts`): tabela
+  `RateLimitBucket` no PostgreSQL com incremento atômico e chave
+  hasheada (sem IP/e-mail em claro), reserva em memória sem banco;
+  cobre autenticação, pareamento, convites, escrita, exportação e
+  exclusão. Migration aditiva; guardião schema × migrations verde.
+- **Direitos LGPD** (`lib/server/privacy.ts`, `app/api/conta/*`):
+  exportação JSON completa, exclusão com senha + confirmação
+  digitada e 30 dias de graça cancelável (purga preguiçosa
+  preserva a equipe: compartilhado passa para a administração),
+  aceite da política registrado, encarregado por ambiente
+  (`PRIVACY_DPO_EMAIL`/`PRIVACY_CONTROLLER_NAME`), retenção com
+  limpeza oportunista. Cache do PWA `louvorpro-v8` (link com token
+  nunca entra no cache).
+- **Limites declarados:** nuvem desligada (migration não rodou
+  contra PostgreSQL real), `npm audit` 403 neste ambiente, sem
+  pentest externo, CI aguardando permissão de workflows; checklist
+  jurídico pré-lançamento em `docs/PRIVACY.md`.
+
+## Autenticação, contas e permissões (Fase 16, mergeada no PR #20)
 
 Conta completa e igreja/equipe com papéis, sem ligar a nuvem nem
 contratar serviço (decisão D25; guia em `docs/USER_GUIDE.md`,

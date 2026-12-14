@@ -12,6 +12,10 @@ import {
   CONNECTION_LABELS,
   type ConnectionState,
 } from "@/lib/offline";
+import {
+  PRIVACY_POLICY_VERSION,
+  privacyAcceptanceCurrent,
+} from "@/lib/privacy";
 import { TeamPanel } from "./TeamPanel";
 
 export interface AccountUser {
@@ -22,6 +26,10 @@ export interface AccountUser {
   emailVerified?: boolean;
   /** Fase 16: novo e-mail aguardando confirmação. */
   pendingEmail?: string | null;
+  /** Fase 17: aceite da política e exclusão agendada. */
+  privacyAcceptedAt?: string | null;
+  privacyVersion?: string | null;
+  deletionScheduledFor?: string | null;
 }
 
 interface SessionView {
@@ -78,6 +86,9 @@ export function AccountPanel({
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [deletePassword, setDeletePassword] = useState("");
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
 
   const refreshEmailConfig = useCallback(async () => {
     try {
@@ -150,7 +161,14 @@ export function AccountPanel({
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: name || undefined, email, password }),
+          body: JSON.stringify({
+          name: name || undefined,
+          email,
+          password,
+          ...(mode === "register"
+            ? { aceitePrivacidade: privacyAccepted }
+            : {}),
+        }),
         },
       );
       const data = (await response.json().catch(() => null)) as {
@@ -292,6 +310,74 @@ export function AccountPanel({
     if (ok) void loadSessions();
   };
 
+  const exportData = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/conta/exportar");
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        setError(data?.error ?? "Não foi possível exportar agora.");
+        return;
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "louvorpro-meus-dados.json";
+      link.click();
+      URL.revokeObjectURL(url);
+      setNotice("Arquivo com os dados da conta baixado (JSON).");
+    } catch {
+      setError("Sem conexão com o servidor. Tente de novo quando a internet voltar.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const scheduleDeletion = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const ok = await accountAction(
+      "/api/conta/excluir",
+      {
+        method: "POST",
+        body: JSON.stringify({
+          password: deletePassword,
+          confirmacao: deleteConfirmation,
+        }),
+      },
+      "Exclusão agendada para daqui a 30 dias. Até lá dá para cancelar aqui mesmo — nada foi apagado ainda.",
+    );
+    if (ok) {
+      setDeletePassword("");
+      setDeleteConfirmation("");
+      void refreshEmailConfig();
+    }
+  };
+
+  const cancelDeletion = async () => {
+    const ok = await accountAction(
+      "/api/conta/excluir/cancelar",
+      { method: "POST", body: JSON.stringify({}) },
+      "Exclusão cancelada. Sua conta continua como estava.",
+    );
+    if (ok) void refreshEmailConfig();
+  };
+
+  const acceptPrivacy = async () => {
+    const ok = await accountAction(
+      "/api/conta/consentimento",
+      {
+        method: "POST",
+        body: JSON.stringify({ version: PRIVACY_POLICY_VERSION }),
+      },
+      "Aceite da política de privacidade registrado.",
+    );
+    if (ok) void refreshEmailConfig();
+  };
+
   const needsConfirmation =
     user && user.emailVerified === false && emailConfigured === true;
 
@@ -384,6 +470,46 @@ export function AccountPanel({
           confirmar por lá, o login continua em {user.email}.
         </Alert>
       )}
+
+      {user?.deletionScheduledFor && (
+        <Alert
+          tone="perigo"
+          className="mt-4"
+          title="Exclusão da conta agendada."
+          actions={
+            <Button size="sm" loading={busy} onClick={() => void cancelDeletion()}>
+              Cancelar exclusão
+            </Button>
+          }
+        >
+          A conta e os dados da nuvem serão apagados em{" "}
+          {new Date(user.deletionScheduledFor).toLocaleDateString("pt-BR")}.
+          Até lá, cancelar desfaz o pedido e nada é apagado. Exporte seus
+          dados antes, se quiser guardar uma cópia.
+        </Alert>
+      )}
+      {user &&
+        !privacyAcceptanceCurrent({
+          privacyAcceptedAt: user.privacyAcceptedAt,
+          privacyVersion: user.privacyVersion,
+        }) && (
+          <Alert
+            tone="info"
+            className="mt-4"
+            title="Política de privacidade atualizada."
+            actions={
+              <Button size="sm" loading={busy} onClick={() => void acceptPrivacy()}>
+                Li e aceito
+              </Button>
+            }
+          >
+            Leia como tratamos seus dados na{" "}
+            <a className="font-medium underline" href="/privacidade">
+              página de privacidade
+            </a>{" "}
+            e registre o aceite quando puder — o uso não fica travado.
+          </Alert>
+        )}
 
       {user && importOffer && (
         <Alert
@@ -505,6 +631,60 @@ export function AccountPanel({
             )}
           </div>
 
+          <div className="grid gap-3">
+            <h3 className="text-sm font-semibold text-texto">
+              Privacidade e seus dados
+            </h3>
+            <p className="text-sm leading-relaxed text-texto-suave">
+              Veja a{" "}
+              <a className="font-medium underline" href="/privacidade">
+                política de privacidade
+              </a>{" "}
+              (quais dados, para quê e por quanto tempo) ou baixe tudo o
+              que a nuvem guarda sobre a sua conta em JSON.
+            </p>
+            <div>
+              <Button size="sm" loading={busy} onClick={() => void exportData()}>
+                Exportar meus dados (JSON)
+              </Button>
+            </div>
+            {!user.deletionScheduledFor && (
+              <form onSubmit={scheduleDeletion} className="grid gap-3">
+                <p className="text-sm leading-relaxed text-texto-suave">
+                  <strong className="text-texto">Excluir a conta:</strong>{" "}
+                  agenda a exclusão para daqui a 30 dias, com cancelamento
+                  livre até lá e os outros aparelhos desconectados na hora.
+                  Conteúdo compartilhado da igreja passa para a
+                  administração da equipe. Nada é apagado na hora.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Input
+                    label="Sua senha"
+                    type="password"
+                    required
+                    value={deletePassword}
+                    onChange={(event) => setDeletePassword(event.target.value)}
+                    autoComplete="current-password"
+                  />
+                  <Input
+                    label="Digite EXCLUIR para confirmar"
+                    required
+                    value={deleteConfirmation}
+                    onChange={(event) =>
+                      setDeleteConfirmation(event.target.value)
+                    }
+                    autoComplete="off"
+                  />
+                </div>
+                <div>
+                  <Button type="submit" size="sm" loading={busy}>
+                    Agendar exclusão da conta
+                  </Button>
+                </div>
+              </form>
+            )}
+          </div>
+
           <TeamPanel />
         </div>
       )}
@@ -592,6 +772,25 @@ export function AccountPanel({
             <Alert tone="perigo" className="sm:col-span-2">
               {error}
             </Alert>
+          )}
+          {mode === "register" && (
+            <label className="flex items-start gap-2 text-sm text-texto-secundario sm:col-span-2">
+              <input
+                type="checkbox"
+                required
+                checked={privacyAccepted}
+                onChange={(event) => setPrivacyAccepted(event.target.checked)}
+                className="mt-1"
+              />
+              <span>
+                Li e aceito a{" "}
+                <a className="font-medium underline" href="/privacidade">
+                  política de privacidade
+                </a>{" "}
+                (quais dados a conta guarda, para quê e como exportar ou
+                excluir tudo).
+              </span>
+            </label>
           )}
           <p className="text-sm leading-relaxed text-texto-suave sm:col-span-2">
             Sem conta, tudo continua salvo neste navegador. Com conta, suas

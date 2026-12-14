@@ -3,8 +3,8 @@ import {
   clientIp,
   createAccountToken,
   findUserByEmail,
-  rateLimited,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import {
   appBaseUrl,
@@ -30,17 +30,18 @@ export async function POST(request: Request) {
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
     const { email } = parsed.data;
     if (
-      rateLimited(`recuperar:${clientIp(request)}:${email}`, 5) ||
-      rateLimited(`recuperar-email:${email}`, 5)
+      (await checkRateLimit(`recuperar:${clientIp(request)}:${email}`, "recuperacao")).limited ||
+      (await checkRateLimit(`recuperar-email:${email}`, "recuperacao")).limited
     ) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
-    const emailConfigured = isEmailConfigured();
-    if (emailConfigured) {
+    const base = appBaseUrl(request);
+    const emailConfigured = isEmailConfigured() && Boolean(base);
+    if (emailConfigured && base) {
       const user = await findUserByEmail(email);
       if (user) {
         const token = await createAccountToken(user.id, "recuperar-senha");
-        const link = `${appBaseUrl(request)}/conta/redefinir?token=${token}`;
+        const link = `${base}/conta/redefinir?token=${token}`;
         await sendAccountEmail({ to: email, ...passwordResetEmail(link) });
         await recordAudit({
           userId: user.id,

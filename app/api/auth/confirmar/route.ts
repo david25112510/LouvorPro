@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { consumeAccountToken, findUserByEmail } from "@/lib/server/auth";
+import { clientIp, consumeAccountToken, findUserByEmail } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import {
@@ -18,6 +19,12 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const parsed = confirmTokenSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
+    if (
+      (await checkRateLimit(`confirmar:${clientIp(request)}`, "confirmacao"))
+        .limited
+    ) {
+      return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
+    }
     const consumed = await consumeAccountToken(parsed.data.token, [
       "confirmar-email",
       "trocar-email",

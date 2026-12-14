@@ -5,10 +5,10 @@ import {
   currentSession,
   findUserById,
   hashPassword,
-  rateLimited,
   revokeSessions,
   verifyPassword,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import {
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     if (!session) return jsonError(401, "Faça login para trocar a senha.");
     const parsed = changePasswordSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
-    if (rateLimited(`trocar-senha:${clientIp(request)}:${session.user.id}`, 5)) {
+    if ((await checkRateLimit(`trocar-senha:${clientIp(request)}:${session.user.id}`, "trocaSenha")).limited) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
     const user = await findUserById(session.user.id);

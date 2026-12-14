@@ -20,7 +20,7 @@
  * O nome do cache espelha APP_CACHE_NAME em lib/offline.ts (teste
  * confere os dois lados).
  */
-const CACHE = "louvorpro-v7";
+const CACHE = "louvorpro-v8";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",
@@ -69,7 +69,12 @@ self.addEventListener("message", (event) => {
   if (data.type === "PRECACHE_OFFLINE" && Array.isArray(data.urls)) {
     // Preparo antes do culto: baixa shell + Bíblia para o cache.
     const urls = data.urls.filter(
-      (url) => typeof url === "string" && url.startsWith("/") && !url.startsWith("/api/"),
+      (url) =>
+        typeof url === "string" &&
+        url.startsWith("/") &&
+        !url.startsWith("//") &&
+        !url.startsWith("/api/") &&
+        !url.includes("token="),
     );
     event.waitUntil(
       caches.open(CACHE).then((cache) =>
@@ -107,6 +112,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  // Link com token (confirmar/redefinir/convite) nunca entra no
+  // cache: a chave guardaria o token no Cache Storage (Fase 17).
+  if (url.searchParams.has("token") || url.searchParams.has("codigo")) return;
 
   const cacheFirst =
     url.pathname.startsWith("/_next/static/") ||

@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { PAIRING_RATE_LIMIT } from "@/lib/remote";
 import { databaseErrorResponse, jsonError, readJson } from "@/lib/server/http";
 import {
   clientIp,
@@ -7,10 +6,10 @@ import {
   isHttpsRequest,
   isSameOrigin,
   newRemoteToken,
-  remoteRateLimited,
   remoteStore,
   setRemoteCookie,
 } from "@/lib/server/remote";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { firstZodError, remotePairRequestSchema } from "@/lib/server/validation";
 
 /**
@@ -25,9 +24,11 @@ export async function POST(request: Request) {
   try {
     if (!isSameOrigin(request)) return jsonError(403, "Origem não permitida.");
     const now = Date.now();
-    const limit = remoteRateLimited(
+    // Limite distribuído quando há nuvem; reserva em memória no
+    // servidor local da igreja (Fase 17).
+    const limit = await checkRateLimit(
       `parear:${clientIp(request)}`,
-      PAIRING_RATE_LIMIT,
+      "pareamento",
       now,
     );
     if (limit.limited) {

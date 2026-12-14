@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { paginationMeta, parsePaginationParams } from "@/lib/database";
 import { currentUser } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { countSongs, listSongs, saveSong } from "@/lib/server/data";
 import {
   databaseErrorResponse,
@@ -45,6 +46,9 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Faça login para salvar músicas.");
+    if ((await checkRateLimit(`escrita:${user.id}`, "escrita")).limited) {
+      return jsonError(429, "Muitas alterações em pouco tempo. Aguarde um instante e tente de novo.");
+    }
     const parsed = songSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
     return NextResponse.json(

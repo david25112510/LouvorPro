@@ -2,8 +2,8 @@ import { NextResponse } from "next/server";
 import {
   clientIp,
   currentUser,
-  rateLimited,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { refuseInvite } from "@/lib/server/churches";
 import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const user = await currentUser();
     if (!user) return jsonError(401, "Entre na sua conta para recusar o convite.");
-    if (rateLimited(`convite-recusar:${clientIp(request)}:${user.id}`, 20)) {
+    if ((await checkRateLimit(`convite-recusar:${clientIp(request)}:${user.id}`, "conviteAceitar")).limited) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos.");
     }
     const parsed = acceptInviteSchema.safeParse(await readJson(request));

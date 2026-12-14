@@ -255,7 +255,7 @@ const migrationsSql = migrationDirs
   .map((dir) => readFileSync(`prisma/migrations/${dir}/migration.sql`, "utf8"))
   .join("\n");
 
-test("schema: modelos são exatamente as tabelas esperadas da Fase 16", () => {
+test("schema: modelos são exatamente as tabelas esperadas da Fase 17", () => {
   const models = [...schema.matchAll(/^model (\w+) \{/gm)].map((m) => m[1]);
   assert.deepEqual([...models].sort(), [...EXPECTED_TABLES].sort());
 });
@@ -268,11 +268,11 @@ test("migrations: banco vazio sobe do zero (toda tabela é criada)", () => {
       `migration criando ${table}`,
     );
   }
-  // Histórico ordenado e terminando na Fase 16.
+  // Histórico ordenado e terminando na Fase 17.
   assert.equal(migrationDirs[0], "20261212210000_fase3_conta_nuvem");
   assert.equal(
     migrationDirs[migrationDirs.length - 1],
-    "20261213120000_fase16_contas_permissoes",
+    "20261213130000_fase17_seguranca_privacidade",
   );
   assert.deepEqual(migrationDirs, [...migrationDirs].sort());
 });

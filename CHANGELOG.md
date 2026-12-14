@@ -9,7 +9,36 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Fase 16 da evolução — autenticação, contas e permissões)
+### Adicionado (Fase 17 da evolução — segurança e privacidade)
+
+- **Auditoria OWASP/LGPD completa** sem achado crítico/alto
+  (achados médios/baixos e correções em `SECURITY.md`): headers e
+  CSP por classe de rota — telas administrativas não emolduráveis,
+  projeção incorporável só pela própria origem (captura OBS/vMix
+  intacta), API sem cache —, HSTS e Permissions-Policy completa.
+- **CSRF e abuso:** proxy nas mutações da API (origem, tipo JSON,
+  teto de 10 MB) e **rate limit distribuído no PostgreSQL**
+  (chave hasheada, sem IP/e-mail em claro) com reserva em memória
+  sem banco, cobrindo login, cadastro, recuperação, confirmação,
+  pareamento, convites, escrita, exportação e exclusão.
+- **Links de e-mail seguros:** só sobre `APP_URL` configurada ou
+  rede local — Host forjado não vira link com token; webhook de
+  e-mail só https. Logs redigidos, sessão morre por inatividade
+  longa e link com token nunca entra no cache do PWA
+  (`louvorpro-v8`).
+- **LGPD de verdade:** página `/privacidade` em pt-BR claro com
+  inventário de dados e finalidade, **exportação completa** da
+  conta em JSON, **exclusão com confirmação forte e 30 dias de
+  graça cancelável** (conteúdo da equipe é preservado), retenção
+  definida para auditoria/sessões/dispositivos, aceite versionado
+  da política e canal do encarregado configurável por ambiente.
+  Checklist jurídico pré-lançamento em `docs/PRIVACY.md`.
+  Decisão D26, migration aditiva, nenhuma dependência nova.
+- Limites declarados: nuvem desligada (migration sem teste contra
+  PostgreSQL real), `npm audit` 403 neste ambiente, sem teste de
+  penetração externo, CI aguardando permissão de workflows.
+
+### Adicionado (Fase 16 da evolução — autenticação, contas e permissões, mergeada no PR #20)
 
 - **Conta completa:** confirmação de e-mail por link de uso único
   (48h), recuperação de senha (1h, resposta que não enumera

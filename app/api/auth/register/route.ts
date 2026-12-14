@@ -1,13 +1,14 @@
 import { NextResponse } from "next/server";
 import { verificationRequired } from "@/lib/accounts";
+import { PRIVACY_POLICY_VERSION } from "@/lib/privacy";
 import {
   clientIp,
   createAccountToken,
   createSession,
   findUserByEmail,
   hashPassword,
-  rateLimited,
 } from "@/lib/server/auth";
+import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { getDb } from "@/lib/server/db";
 import {
@@ -34,10 +35,10 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const parsed = registerSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
-    const { name, email, password } = parsed.data;
+    const { name, email, password, aceitePrivacidade } = parsed.data;
     if (
-      rateLimited(`register:${clientIp(request)}:${email}`) ||
-      rateLimited(`register-email:${email}`)
+      (await checkRateLimit(`register:${clientIp(request)}:${email}`, "cadastro")).limited ||
+      (await checkRateLimit(`register-email:${email}`, "cadastro")).limited
     ) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
@@ -46,7 +47,19 @@ export async function POST(request: Request) {
     }
     const db = await getDb();
     const user = (await db.user.create({
-      data: { name: name || null, email, passwordHash: await hashPassword(password) },
+      data: {
+        name: name || null,
+        email,
+        passwordHash: await hashPassword(password),
+        // Aceite da política registrado quando a tela envia
+        // (cliente antigo sem o campo não quebra; a tela pede depois).
+        ...(aceitePrivacidade
+          ? {
+              privacyAcceptedAt: new Date(),
+              privacyVersion: PRIVACY_POLICY_VERSION,
+            }
+          : {}),
+      },
       select: { id: true, name: true, email: true },
     })) as { id: string; name: string | null; email: string };
     await recordAudit({
@@ -56,9 +69,10 @@ export async function POST(request: Request) {
       entityId: user.id,
     });
     let confirmationSent = false;
-    if (isEmailConfigured()) {
+    const base = appBaseUrl(request);
+    if (isEmailConfigured() && base) {
       const token = await createAccountToken(user.id, "confirmar-email");
-      const link = `${appBaseUrl(request)}/conta/confirmar?token=${token}`;
+      const link = `${base}/conta/confirmar?token=${token}`;
       const result = await sendAccountEmail({
         to: email,
         ...confirmationEmail(link),
@@ -68,7 +82,14 @@ export async function POST(request: Request) {
     await createSession(user.id, request);
     return NextResponse.json(
       {
-        user: { ...user, emailVerified: false, pendingEmail: null },
+        user: {
+          ...user,
+          emailVerified: false,
+          pendingEmail: null,
+          privacyAcceptedAt: aceitePrivacidade ? new Date().toISOString() : null,
+          privacyVersion: aceitePrivacidade ? PRIVACY_POLICY_VERSION : null,
+          deletionScheduledFor: null,
+        },
         emailConfigured: isEmailConfigured(),
         verificationRequired: verificationRequired(process.env),
         confirmationSent,
