@@ -99,7 +99,9 @@ autorização negativa — Fase 17) e
 auto/manual, estado v11, busca em 2.000 músicas com teto de tempo
 generoso, contraste AA calculado da interface e dos temas, guarda
 de atalhos, regra de cache sem token, code splitting e presença de
-skip link/aria-live/foco por análise estática — Fase 18; 375 testes
+skip link/aria-live/foco por análise estática — Fase 18; backup v11
+com soma, mescla sem duplicação, pontos de restauração e sessão
+interrompida — Fase 19; 397 testes
 no total. Leitor de tela, teclado de ponta a ponta e hardware fraco
 reais homologam no piloto — checklist em `docs/ACCESSIBILITY.md`). Banco real e e-mail real não são testáveis aqui:
 migrations validam ao ligar o Neon, com `npm run db:check`

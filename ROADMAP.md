@@ -584,7 +584,7 @@ SaaS (22).
   workflows e checklist jurídico pré-lançamento como decisão do
   David.
 
-### Fase 18 — Performance e acessibilidade · implementada, aguardando publicação/merge
+### Fase 18 — Performance e acessibilidade · mergeada no PR #22
 
 - **Objetivo:** rápido no computador da igreja e usável por todo mundo.
 - **Escopo:** orçamento de performance (carregamento, animação), redução de
@@ -592,8 +592,8 @@ SaaS (22).
   `prefers-reduced-motion`), testes em hardware modesto.
 - **Critérios de aceite:** métricas registradas antes/depois; operação
   completa só por teclado; animação fluida no computador modesto de teste.
-- **Estado:** implementada em 2026-12-13 no staging local, aguardando
-  publicação/merge. Medido antes/depois (`docs/PERFORMANCE.md`):
+- **Estado:** mergeada no PR #22 (merge `20d15898`). Medido
+  antes/depois (`docs/PERFORMANCE.md`):
   chunk do operador 255.506 → 102.360 B (−60%), busca em 2.000
   músicas ~110 ms → ~1 ms quente; painéis pesados sob demanda com
   preparo offline pré-carregando tudo (cache `louvorpro-v9`, regra
@@ -611,7 +611,7 @@ SaaS (22).
   nuvem desligada, CI aguardando permissão de workflows,
   `npm audit` 403 aqui.
 
-### Fase 19 — Backup e recuperação · planejada
+### Fase 19 — Backup e recuperação · implementada, aguardando publicação/merge
 
 - **Objetivo:** nenhum culto perdido por falha de disco, conta ou atualização.
 - **Escopo:** backup local exportável (biblioteca, cultos, temas,
@@ -620,6 +620,22 @@ SaaS (22).
 - **Critérios de aceite:** restaurar um backup real em instalação limpa e
   conferir os dados; backup corrompido é detectado e recusado sem apagar o
   estado atual.
+- **Estado:** implementada em 2026-12-14 no staging local, aguardando
+  publicação/merge. Backup completo v11 com origem e soma de
+  verificação (v1–v10 importáveis com aviso), pré-visualização com
+  mesclar sem duplicar × substituir, pontos de restauração locais
+  automáticos antes de importar/restaurar/excluir/atualizar com
+  retenção configurável e teto de tamanho, lembrete de backup fora
+  do modo culto, recuperação de sessão interrompida (culto/item/
+  frase, 12h), exportações parciais com soma (biblioteca/culto/
+  temas) e guia de desastre em `docs/BACKUP.md` alinhado ao dump
+  (Fase 15) e à exportação LGPD (Fase 17). Decisão D28, migration
+  aditiva, 397 testes. Limites declarados: sem backup automático
+  para nuvem externa (depende de serviço que o David escolher),
+  soma não é assinatura, ponto local não sobrevive a limpar dados
+  do site, nuvem desligada/migration sem PostgreSQL real, CI
+  aguardando permissão de workflows, `npm audit` 403 aqui;
+  restauração em instalação limpa real fica para o piloto.
 
 ### Fase 20 — Aplicativo Windows (Tauri) · planejada
 

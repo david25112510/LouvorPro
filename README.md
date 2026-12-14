@@ -450,6 +450,8 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
   direção modular da refatoração.
 - [`docs/DATABASE.md`](docs/DATABASE.md) — banco de dados: ligar a
   nuvem (Neon/Vercel), migrations, verificação, backup/restauração.
+- [`docs/BACKUP.md`](docs/BACKUP.md) — backup completo/parcial,
+  pontos de restauração, lembrete e recuperação de desastre.
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — identidade visual,
   tokens, componentes e regras de UX (vitrine em `/design-system`).

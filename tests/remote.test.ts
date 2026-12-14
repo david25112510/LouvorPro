@@ -627,7 +627,7 @@ test("backup v8 carrega a preferência; backup antigo sinaliza ausência", () =>
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 10); // Fase 14: backup v10
+  assert.equal(file.version, 11); // Fase 19: backup v11
   // Dispositivo/token nunca entram no backup.
   assert.ok(!JSON.stringify(file).includes("tokenHash"));
   const parsed = parseBackup(JSON.stringify(file));
@@ -639,6 +639,10 @@ test("backup v8 carrega a preferência; backup antigo sinaliza ausência", () =>
   // Backup v7 (sem remote) continua importável e sinaliza ausência.
   const old = JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
   old.version = 7;
+  // Arquivo antigo de verdade não tinha soma/origem/tipo (Fase 19).
+  delete old.checksum;
+  delete old.origin;
+  delete old.kind;
   delete (old.settings as Record<string, unknown>).remote;
   const oldParsed = parseBackup(old);
   assert.ok(oldParsed.ok);

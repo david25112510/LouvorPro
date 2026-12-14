@@ -1,6 +1,7 @@
 import { isActiveSong } from "./library";
 import { moveItem, newId } from "./lyrics";
 import { parseServices, resolveActiveServiceId } from "./schemas";
+import { verifyFileChecksum, withFileChecksum } from "./recovery";
 import { pruneSetlist } from "./setlist";
 import type {
   PlanItem,
@@ -543,6 +544,8 @@ export interface ServicePlanExport {
   version: typeof SERVICE_PLAN_EXPORT_VERSION;
   exportedAt: string;
   service: ServicePlan;
+  /** Soma de verificação do arquivo (Fase 19; ausente em arquivo antigo). */
+  checksum: string;
 }
 
 /** JSON versionado do plano (importável de volta, ids remapeados). */
@@ -550,13 +553,13 @@ export function serializeServicePlan(
   service: ServicePlan,
   exportedAt: string = new Date().toISOString(),
 ): string {
-  const file: ServicePlanExport = {
+  const file = withFileChecksum({
     app: SERVICE_PLAN_EXPORT_APP,
     kind: SERVICE_PLAN_EXPORT_KIND,
     version: SERVICE_PLAN_EXPORT_VERSION,
     exportedAt,
     service,
-  };
+  }) as ServicePlanExport;
   return JSON.stringify(file, null, 2);
 }
 
@@ -592,6 +595,13 @@ export function parseServicePlanExport(
     return {
       ok: false,
       error: `Versão de plano não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,
+    };
+  }
+  if (verifyFileChecksum(raw) === false) {
+    return {
+      ok: false,
+      error:
+        "A soma de verificação deste plano não confere: o arquivo está corrompido ou foi alterado depois de exportado. Nada foi alterado.",
     };
   }
   const [service] = parseServices([raw.service]);

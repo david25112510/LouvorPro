@@ -89,6 +89,7 @@ export function ServicePlanEditor({
   onChange,
   onStart,
   customThemes,
+  onBeforeDestructive,
 }: {
   songs: Song[];
   services: ServicePlan[];
@@ -97,6 +98,11 @@ export function ServicePlanEditor({
   onStart: (serviceId: string, itemId: string | null) => void;
   /** Fase 8: temas da igreja para culto/item. */
   customThemes: readonly CustomTheme[];
+  /**
+   * Fase 19: cria ponto de restauração antes de excluir o culto;
+   * false = operador desistiu sem rede local.
+   */
+  onBeforeDestructive?: () => boolean;
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");
   const [selectedId, setSelectedId] = useState<string | null>(activeServiceId);
@@ -177,9 +183,10 @@ export function ServicePlanEditor({
   const deleteSelected = () => {
     if (!selected) return;
     const confirmed = window.confirm(
-      `Excluir o culto “${selected.name}” e seus ${selected.items.length} item(ns)?\n\nPara guardar uma cópia, exporte o plano em JSON ou salve como modelo antes.`,
+      `Excluir o culto “${selected.name}” e seus ${selected.items.length} item(ns)?\n\nUm ponto de restauração local guarda o estado atual antes; para uma cópia fora daqui, exporte o plano em JSON ou salve como modelo.`,
     );
     if (!confirmed) return;
+    if (!(onBeforeDestructive?.() ?? true)) return;
     const remaining = services.filter((service) => service.id !== selected.id);
     const nextActive =
       activeServiceId === selected.id

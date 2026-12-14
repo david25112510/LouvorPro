@@ -633,7 +633,7 @@ test("backup atual carrega a transmissão; backup antigo sinaliza ausência", ()
     activeServiceId: null,
   });
   const file = JSON.parse(text) as { version: number };
-  assert.equal(file.version, 10); // Fase 14: backup v10
+  assert.equal(file.version, 11); // Fase 19: backup v11
   const parsed = parseBackup(text);
   assert.equal(parsed.ok, true);
   if (parsed.ok) {
@@ -645,6 +645,10 @@ test("backup atual carrega a transmissão; backup antigo sinaliza ausência", ()
   // Backup v8 (sem stream nas preferências) continua importável.
   const old = JSON.parse(text) as Record<string, unknown>;
   old.version = 8;
+  // Arquivo antigo de verdade não tinha soma/origem/tipo (Fase 19).
+  delete old.checksum;
+  delete old.origin;
+  delete old.kind;
   const oldSettings = { ...(old.settings as Record<string, unknown>) };
   delete oldSettings.stream;
   old.settings = oldSettings;

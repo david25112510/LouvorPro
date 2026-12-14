@@ -100,7 +100,7 @@ por id interno repete o dono/igreja no filtro.
 | `Song`, `Phrase` | Biblioteca e frases; `clientId` é o id do navegador, único por conta/música |
 | `Service`, `ServiceItem` | Cultos do plano e itens; item de música referencia o `clientId` (sobrevive no histórico) |
 | `Setlist`, `SetlistItem` | Espelho legado do culto ativo (clientes antigos) |
-| `UserSettings` | Preferências; blocos evolutivos (saídas, temas, áudio, Bíblia, palco, remoto, transmissão, sync) em colunas JSON saneadas na leitura — cliente antigo não apaga bloco que não conhece |
+| `UserSettings` | Preferências; blocos evolutivos (saídas, temas, áudio, Bíblia, palco, remoto, transmissão, sync, backup) em colunas JSON saneadas na leitura — cliente antigo não apaga bloco que não conhece |
 | `SyncState` | Marca da sincronização: versão monotônica, última operação (idempotência), aparelho |
 | `RemotePairingCode`, `RemoteDevice`, `RemoteCommand`, `RemoteRoom` | Controle remoto: código/token só como SHA-256, comando idempotente por dispositivo, auditoria com retenção curta |
 | `Church`, `ChurchMember` | **Igreja/equipe ativa (Fase 16), sem cobrança:** vínculo com papel (administrador/operador/editor/leitura) e matriz de permissões no servidor |
@@ -215,12 +215,16 @@ Nenhum dado fictício entra em produção por aqui.
 
 ## 6. Backup e restauração do banco
 
-Três camadas, da mais simples à mais completa (detalhe de retenção e
-restauração guiada é da Fase 19):
+Três camadas, da mais simples à mais completa (guia do operador,
+formato, retenção e recuperação de desastre em `docs/BACKUP.md`,
+Fase 19):
 
-1. **Backup JSON do app** (já existe): exporta biblioteca, cultos,
-   temas e preferências pelo próprio LouvorPro. É o backup do
-   operador; guarde uma cópia fora do computador da igreja.
+1. **Backup JSON do app** (v11, com soma de verificação): exporta
+   biblioteca, cultos, temas, preferências e dados da Bíblia pelo
+   próprio LouvorPro, com pré-visualização e mesclar/substituir ao
+   restaurar. É o backup do operador; guarde uma cópia fora do
+   computador da igreja. Pontos de restauração locais protegem
+   contra engano neste navegador, não contra perder o disco.
 2. **Recuperação do Neon**: o Neon mantém histórico/branches do
    banco (restauração para um ponto no tempo conforme o plano).
    Confira no painel o período de retenção do plano em uso.

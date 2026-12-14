@@ -80,16 +80,31 @@ import { usePerformanceMode } from "@/hooks/usePerformanceMode";
 import { liveAnnouncement } from "@/lib/accessibility";
 import type { RemoteQueuedCommand } from "@/lib/remote";
 import type { StreamImmediate } from "@/lib/stream";
-import type { BackupData } from "@/lib/backup";
+import {
+  backupFileName,
+  serializeBackup,
+  type BackupData,
+} from "@/lib/backup";
+import {
+  backupReminderDecision,
+  resolveOperatorSession,
+} from "@/lib/recovery";
+import { downloadTextFile } from "@/components/library/download";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
+  createRestorePoint,
+  loadBackupReminderState,
   loadChurchLogo,
+  loadOperatorSession,
   loadOutputWindowGeometries,
   loadThemeMedia,
   markSeeded,
+  recordBackupExportNow,
   removeChurchLogo,
   removeOutputWindowGeometry,
   saveChurchLogo,
+  saveOperatorSession,
+  snoozeBackupReminderNow,
   STORAGE_KEYS,
   type ThemeMediaMap,
 } from "@/lib/repository";
@@ -258,6 +273,23 @@ export function LouvorApp() {
     ),
   );
   const [biblePlanNotice, setBiblePlanNotice] = useState<string | null>(null);
+  // Fase 19: lembrete de backup (metadado local) e aviso de sessão
+  // do operador recuperada após fechamento inesperado.
+  const [backupReminderState, setBackupReminderState] = useState(
+    loadBackupReminderState,
+  );
+  const [sessionRecovered, setSessionRecovered] = useState(false);
+  const [mountedAtMs] = useState(() => Date.now());
+  const sessionReadyRef = useRef(false);
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === STORAGE_KEYS.backupMeta) {
+        setBackupReminderState(loadBackupReminderState());
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, []);
   // Fase 18: desempenho deste computador (auto/manual, só local).
   const performance = usePerformanceMode();
   const controls = useAutoHideControls(inPageProjection);
@@ -353,6 +385,55 @@ export function LouvorApp() {
     ? Math.min(phraseIndex, Math.max(0, currentPhrases.length - 1))
     : 0;
   const currentPhrase = currentPhrases[safePhraseIndex] ?? null;
+
+  // Fase 19: recuperação após fechamento inesperado. Na abertura,
+  // se a sessão guardada é recente (<12h) e o culto/item/música
+  // ainda existem, volta ao mesmo item/frase e avisa com saída para
+  // o início. Depois disso, cada mudança de item/frase regrava a
+  // sessão local (debounce curto; nunca sai deste navegador).
+  useEffect(() => {
+    if (sessionReadyRef.current) return;
+    sessionReadyRef.current = true;
+    const resolved = resolveOperatorSession(
+      loadOperatorSession(),
+      { songs, services },
+      Date.now(),
+    );
+    if (!resolved) return;
+    // Sistema externo (sessão guardada no navegador) sincronizando
+    // para o estado na abertura — uma vez só, com aviso e saída.
+    /* eslint-disable react-hooks/set-state-in-effect -- restauração da sessão interrompida */
+    if (resolved.activeServiceId) {
+      setActiveServiceId(resolved.activeServiceId);
+    }
+    if (resolved.planItemId) {
+      setPlanSelection({ mode: "plan", itemId: resolved.planItemId });
+    } else if (resolved.currentSongId) {
+      setPlanSelection({ mode: "adhoc" });
+    }
+    if (resolved.currentSongId) setCurrentSongId(resolved.currentSongId);
+    setPhraseIndex(resolved.phraseIndex);
+    setSessionRecovered(true);
+    /* eslint-enable react-hooks/set-state-in-effect */
+    // Só na abertura: songs/services iniciais são a referência certa.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  const sessionPlanItemId = currentPlanItem?.id ?? null;
+  const sessionSongId = currentSong?.id ?? null;
+  useEffect(() => {
+    if (!sessionReadyRef.current) return;
+    const timer = window.setTimeout(() => {
+      saveOperatorSession({
+        version: 1,
+        savedAt: Date.now(),
+        activeServiceId,
+        planItemId: sessionPlanItemId,
+        currentSongId: sessionSongId,
+        phraseIndex: safePhraseIndex,
+      });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [activeServiceId, safePhraseIndex, sessionPlanItemId, sessionSongId]);
 
   const nextPhraseText = useMemo(() => {
     if (currentSong) {
@@ -1438,37 +1519,53 @@ export function LouvorApp() {
     setTab("operador");
   };
 
-  /** Backup importado e confirmado: substitui tudo (cultos incluídos). */
-  const handleImportBackup = (data: BackupData) => {
+  /**
+   * Backup aplicado pelo painel (Fase 19): substituir/mesclar e a
+   * preservação de área ausente já foram calculados em lib/backup.ts
+   * e o ponto de restauração do estado anterior já foi criado lá.
+   */
+  const handleApplyBackup = (data: BackupData) => {
     markSeeded();
     setSongs(data.songs);
     setServices(data.services);
     setActiveServiceId(data.activeServiceId);
-    // Backup antigo sem dados da Bíblia/retorno do palco/remoto/
-    // transmissão/offline não apaga favoritos/listas, layout/
-    // mensagens prontas, a preferência do controle remoto, a
-    // configuração da live nem a de sincronização atuais.
-    setSettings(
-      data.bibleAbsent ||
-        data.stageAbsent ||
-        data.remoteAbsent ||
-        data.streamAbsent ||
-        data.syncAbsent
-        ? {
-            ...data.settings,
-            ...(data.bibleAbsent ? { bible: settings.bible } : {}),
-            ...(data.stageAbsent
-              ? { stageMonitor: settings.stageMonitor }
-              : {}),
-            ...(data.remoteAbsent ? { remote: settings.remote } : {}),
-            ...(data.streamAbsent ? { stream: settings.stream } : {}),
-            ...(data.syncAbsent ? { sync: settings.sync } : {}),
-          }
-        : data.settings,
-    );
+    setSettings(data.settings);
     resetCurrent();
     resetLive();
     bible.stopProjecting();
+  };
+
+  /**
+   * Ponto de restauração antes de exclusão definitiva (esvaziar
+   * lixeira, excluir culto). Falha de armazenamento pede confirmação
+   * explícita para seguir sem rede de segurança.
+   */
+  const ensureDestructiveRestorePoint = useCallback((): boolean => {
+    const result = createRestorePoint(
+      { songs, setlist, settings, services, activeServiceId },
+      "antes-de-excluir",
+      settings.backup.restorePointLimit,
+    );
+    if (result.ok) return true;
+    return window.confirm(
+      "Não consegui guardar o ponto de restauração do estado atual (armazenamento cheio neste navegador).\n\nExcluir mesmo assim, sem rede de segurança local?",
+    );
+  }, [activeServiceId, services, setlist, settings, songs]);
+
+  const backupReminder = backupReminderDecision({
+    settings: settings.backup,
+    state: backupReminderState,
+    hasData: songs.length > 0 || services.length > 0,
+    nowMs: mountedAtMs,
+  });
+
+  const exportBackupFromBanner = () => {
+    const ok = downloadTextFile(
+      backupFileName(),
+      serializeBackup({ songs, setlist, settings, services, activeServiceId }),
+      "application/json",
+    );
+    if (ok) setBackupReminderState(recordBackupExportNow());
   };
 
   if (inPageProjection) {
@@ -1650,6 +1747,55 @@ export function LouvorApp() {
           {biblePlanNotice}
         </Alert>
       )}
+      {sessionRecovered && (
+        <Alert
+          tone="info"
+          className="mb-4"
+          actions={
+            <Button
+              size="sm"
+              onClick={() => {
+                resetCurrent();
+                setSessionRecovered(false);
+              }}
+            >
+              Voltar ao início
+            </Button>
+          }
+          onDismiss={() => setSessionRecovered(false)}
+          dismissLabel="Continuar daqui"
+        >
+          Recuperei onde o operador parou (culto, item e frase da última
+          sessão neste computador). Se foi fechamento inesperado no meio do
+          culto, é só seguir daqui.
+        </Alert>
+      )}
+      {backupReminder.due &&
+        shouldShowNotice("lembrete-backup", app.serviceMode) && (
+          <Alert
+            tone="alerta"
+            className="mb-4"
+            actions={
+              <>
+                <Button size="sm" variant="primary" onClick={exportBackupFromBanner}>
+                  Exportar backup agora
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    setBackupReminderState(snoozeBackupReminderNow())
+                  }
+                >
+                  Lembrar depois
+                </Button>
+              </>
+            }
+          >
+            {backupReminder.daysSinceExport === null
+              ? "Você ainda não exportou um backup neste computador. Guarde uma cópia fora daqui (pendrive ou sua nuvem pessoal) para não perder a biblioteca se o disco ou o navegador falhar."
+              : `Faz ${backupReminder.daysSinceExport} dia(s) desde o último backup exportado neste computador.`}
+          </Alert>
+        )}
       {app.crossTabNotice &&
         shouldShowNotice("outra-aba", app.serviceMode) && (
         <Alert tone="info" className="mb-4 text-sm">
@@ -1794,10 +1940,12 @@ export function LouvorApp() {
             setSettings={setSettings}
             themeMedia={themeMedia}
             onThemeMediaChange={reloadThemeMedia}
+            onBeforeDestructive={ensureDestructiveRestorePoint}
           />
           <BackupPanel
             data={{ songs, setlist, settings, services, activeServiceId }}
-            onImport={handleImportBackup}
+            onApply={handleApplyBackup}
+            setSettings={setSettings}
           />
         </div>
       )}
@@ -1815,6 +1963,7 @@ export function LouvorApp() {
           onChange={handleServicesChange}
             onStart={startPlan}
             customThemes={settings.customThemes}
+            onBeforeDestructive={ensureDestructiveRestorePoint}
           />
         </div>
       )}

@@ -306,7 +306,7 @@ test("backup v8 carrega o retorno; backup antigo sinaliza ausência", () => {
     services: [],
     activeServiceId: null,
   });
-  assert.equal(file.version, 10); // Fase 14: backup v10
+  assert.equal(file.version, 11); // Fase 19: backup v11
   const parsed = parseBackup(JSON.stringify(file));
   assert.ok(parsed.ok);
   if (parsed.ok) {
@@ -319,6 +319,10 @@ test("backup v8 carrega o retorno; backup antigo sinaliza ausência", () => {
   // Backup v6 (sem stageMonitor) continua importável e sinaliza.
   const old = JSON.parse(JSON.stringify(file)) as Record<string, unknown>;
   old.version = 6;
+  // Arquivo antigo de verdade não tinha soma/origem/tipo (Fase 19).
+  delete old.checksum;
+  delete old.origin;
+  delete old.kind;
   delete (old.settings as Record<string, unknown>).stageMonitor;
   const oldParsed = parseBackup(old);
   assert.ok(oldParsed.ok);

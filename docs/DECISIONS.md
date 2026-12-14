@@ -813,3 +813,49 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   navegador (a escolha manual sempre vence) e fluidez/leitor de
   tela reais só homologam no piloto — checklist manual registrado,
   sem afirmar o que não foi testado.
+
+## D28 — Backup é do operador, ponto local é rede contra engano, nada sai sem ação dele
+
+- **Data:** 2026-12-14 (Fase 19 da evolução).
+- **Contexto:** o backup JSON manual e a lixeira já existiam, mas
+  importar substituía tudo com um `confirm` genérico, sem
+  pré-visualização, sem soma de verificação (arquivo truncado no
+  pendrive só era descoberto na restauração), sem mesclagem, sem
+  lembrete e sem rede de segurança antes de operação destrutiva.
+  Fechar o navegador no meio do culto perdia item/frase. A Fase 15
+  documentou o dump do banco e a Fase 17 a exportação LGPD — três
+  camadas que não podiam virar três caminhos duplicados.
+- **Decisão:** backup completo **v11** em JSON aberto com `kind`,
+  versão, data, origem e soma FNV-1a 64 sobre JSON canônico
+  (integridade contra corrupção/adulteração acidental — declarada
+  como não-assinatura e não-criptografia); v1–v10 importam com
+  aviso e migração tolerante (`backupAbsent`, mesmo padrão das
+  Fases 10–14, coluna JSON `backup` com migration aditiva).
+  Importar/restaurar tem **pré-visualização** e escolha
+  **mesclar sem duplicar** (versão mais nova vence, duplicada por
+  título+intérprete não repete, remapeamento de itens, Bíblia une
+  por id, preferência local continua) ou **substituir**. Antes de
+  importar/restaurar, esvaziar lixeira, excluir culto e atualizar
+  o app, nasce um **ponto de restauração local** (backup completo
+  serializado, retenção por quantidade configurável + teto de
+  tamanho, sem duplicar estado igual, espelho IndexedDB).
+  **Lembrete configurável** fora do modo culto, com adiamento;
+  último export, pontos e **sessão do operador interrompida**
+  (culto/item/música/frase, validade 12h) são só deste navegador e
+  nunca entram em backup/nuvem — restaurar não finge backup feito
+  aqui nem traz ponto de outro computador. Parciais (biblioteca,
+  culto, tema) ganham soma e entra o pacote **só temas**, sempre
+  mesclando sem sobrescrever. Guia único em `docs/BACKUP.md`
+  alinhando backup do operador × exportação LGPD do titular × dump
+  do mantenedor, sem duplicar caminho. Nenhuma dependência nova,
+  nenhum serviço pago, nenhum dado enviado sem ação do usuário.
+- **Consequência:** o operador exporta num clique com lembrete,
+  confere o arquivo antes de trocar qualquer coisa, mescla sem
+  duplicar, volta atrás de engano pelo ponto local e retoma o
+  culto interrompido onde parou. Em troca, ficam declarados: sem
+  backup automático para nuvem externa (depende de serviço que o
+  David escolher/configurar), soma não prova autoria nem esconde o
+  conteúdo (arquivo legível pede lugar seguro), ponto local morre
+  com os dados do site/disco, nuvem desligada e migration sem teste
+  contra PostgreSQL real, CI aguardando permissão de workflows e
+  `npm audit` 403 neste ambiente.

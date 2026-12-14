@@ -10,6 +10,7 @@ import {
   withHistory,
 } from "./library";
 import { newId, parseLyrics, phrasesToLyrics } from "./lyrics";
+import { verifyFileChecksum, withFileChecksum } from "./recovery";
 import { parseSongs, songsSchema } from "./schemas";
 import type { Song } from "./types";
 
@@ -33,6 +34,8 @@ export interface SongFile {
   version: typeof SONG_FILE_VERSION;
   exportedAt: string;
   songs: Song[];
+  /** Soma de verificação do arquivo (Fase 19; ausente em arquivo antigo). */
+  checksum: string;
 }
 
 const songFileSchema = z.object({
@@ -48,13 +51,13 @@ export function createSongFile(
   kind: SongFile["kind"],
   exportedAt: string = new Date().toISOString(),
 ): SongFile {
-  return {
+  return withFileChecksum({
     app: SONG_FILE_APP,
     kind,
     version: SONG_FILE_VERSION,
     exportedAt,
     songs: parseSongs([...songs]),
-  };
+  }) as SongFile;
 }
 
 export function serializeSongFile(
@@ -98,6 +101,14 @@ export function parseSongFile(input: string | unknown): SongImportResult {
     return {
       ok: false,
       error: `Versão de arquivo não suportada (${String(raw.version)}). Atualize o LouvorPro e tente de novo.`,
+    };
+  }
+  // Fase 19: soma presente e errada = arquivo adulterado/corrompido.
+  if (verifyFileChecksum(raw) === false) {
+    return {
+      ok: false,
+      error:
+        "A soma de verificação deste arquivo não confere: ele está corrompido ou foi alterado depois de exportado. Nada foi importado.",
     };
   }
   const parsed = songFileSchema.safeParse(value);

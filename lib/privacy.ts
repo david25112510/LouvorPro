@@ -159,7 +159,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataCategory[] = [
     id: "local",
     categoria: "Dados só no navegador",
     dados:
-      "Biblioteca, planos, preferências, fila offline e mídia de tema enviada do arquivo local (localStorage/IndexedDB)",
+      "Biblioteca, planos, preferências, fila offline, mídia de tema enviada do arquivo local, pontos de restauração locais, data do último backup exportado e sessão do operador interrompida (localStorage/IndexedDB)",
     finalidade: "Funcionar sem conta e sem internet durante o culto",
     baseLegal: "Execução do serviço no próprio aparelho (art. 7º, V)",
     onde: "Somente no navegador do operador — não sobe para servidor nenhum",
@@ -322,7 +322,7 @@ export function buildDataExport(input: DataExportInput): Record<string, unknown>
     auditoriaTruncada: input.auditTruncated,
     observacoes: [
       "Senha, tokens e códigos nunca são exportados: no servidor eles existem só como hash.",
-      "Dados guardados só neste navegador (modo local, fila offline, mídia de tema local) não estão neste arquivo — use o backup do app para essa parte.",
+      "Dados guardados só neste navegador (modo local, fila offline, mídia de tema local, pontos de restauração locais) não estão neste arquivo — use o backup do app para essa parte.",
       "Conteúdo compartilhado da igreja pertence à equipe; aqui vão seus vínculos e o que você criou, não a biblioteca inteira das igrejas.",
     ],
   }) as Record<string, unknown>;

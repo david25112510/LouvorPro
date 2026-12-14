@@ -700,6 +700,7 @@ export const CONNECTION_LABELS: Record<
 // ---- Modo culto ----
 
 export type NoticeKind =
+  | "lembrete-backup"
   | "atualizacao-app"
   | "conflito-sync"
   | "erro-sync"

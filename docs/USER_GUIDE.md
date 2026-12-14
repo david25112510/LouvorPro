@@ -203,11 +203,49 @@ conteúdo que você fornecer; o LouvorPro não baixa letras de sites.
 
 Exportação: botões **JSON**/**Texto** em cada música e **Exportar
 JSON/texto** para a biblioteca inteira (sem a lixeira). O JSON é o
-formato próprio versionado (volta pela importação sem perda); o texto
-é legível e também importa de volta. Para guardar tudo (setlist e
-preferências juntos), continue usando o **Backup** — ele agora é
-versão 3 (com os cultos) e backups antigos (v1/v2) continuam
-importáveis; o setlist de um backup antigo vira um culto sem data.
+formato próprio versionado, com soma de verificação (volta pela
+importação sem perda; arquivo alterado é recusado); o texto é
+legível e também importa de volta. Para guardar tudo junto
+(biblioteca, cultos, temas, preferências e dados da Bíblia), use o
+**Backup completo** da seção seguinte.
+
+## Backup e recuperação (aba Músicas)
+
+No fim da aba **Músicas**, o painel **Backup e recuperação** é a rede
+de segurança da igreja. Guia completo, com formato do arquivo e
+passo a passo de desastre, em `docs/BACKUP.md`; aqui vai o essencial:
+
+- **Exportar backup completo** (um clique) baixa um arquivo com
+  biblioteca, cultos, temas, preferências e dados da Bíblia
+  (favoritos, notas, listas/planos de leitura). Guarde **fora** deste
+  computador — pendrive ou sua nuvem pessoal. Nada é enviado a
+  serviço nenhum; o arquivo fica onde você guardar. Arquivo de fundo
+  local de tema e texto de tradução importada não vão (a tela avisa
+  para enviar/importar de novo no destino).
+- **Lembrete configurável** (intervalo e liga/desliga no painel,
+  padrão 30 dias): quando vence, um aviso no topo oferece
+  **Exportar backup agora** ou **Lembrar depois**. Nunca aparece
+  durante o modo culto.
+- **Importar backup…** mostra a **pré-visualização** antes de mudar
+  qualquer coisa: de quando é, versão, se a soma de verificação
+  confere, quantas músicas/cultos/temas e o que existe hoje aqui.
+  Aí você escolhe **Mesclar sem duplicar** (recomendado: novo entra,
+  repetido não duplica, versão mais nova vence) ou **Substituir
+  tudo**. Arquivo corrompido/adulterado é recusado sem tocar nos
+  dados. Backups antigos (desde a v1) continuam importáveis.
+- **Pontos de restauração locais**: cópias automáticas do estado
+  neste navegador, criadas antes de importar/restaurar, de esvaziar
+  a lixeira, de excluir um culto e de atualizar o app (dá para criar
+  manualmente também). Se algo der errado, **Restaurar…** volta ao
+  estado guardado, pela mesma pré-visualização. Guardamos poucos e
+  com teto de tamanho — e eles moram neste computador, então não
+  substituem o backup exportado.
+- **Exportações parciais**: só a biblioteca, só um culto (escolha na
+  lista) ou só os temas, cada um voltando pela importação da própria
+  área sem sobrescrever nada.
+- **Fechou no meio do culto?** Ao reabrir em até 12 horas, o app
+  volta ao culto/item/frase onde parou e avisa, com **Voltar ao
+  início** se não for o caso.
 
 ## Plano do culto (aba Plano do culto)
 

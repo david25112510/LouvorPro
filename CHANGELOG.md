@@ -9,7 +9,42 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Fase 18 da evolução — performance e acessibilidade)
+### Adicionado (Fase 19 da evolução — backup, exportação e recuperação)
+
+- **Backup completo v11 com soma de verificação:** biblioteca,
+  cultos, temas, preferências e dados da Bíblia (favoritos, notas,
+  listas/planos de leitura) num JSON aberto com versão, data, origem
+  e soma FNV-1a 64 — arquivo corrompido/adulterado é **recusado sem
+  tocar nos dados**; backups v1–v10 continuam importáveis com aviso.
+  Exportar é um clique e nada é enviado a serviço nenhum.
+- **Pré-visualização e mesclar × substituir:** importar mostra o
+  conteúdo (quantidades, data, versão, soma, avisos) antes de mudar
+  qualquer coisa; mesclar une sem duplicar (versão mais nova vence,
+  duplicada não repete, Bíblia une por id) com os números exatos na
+  prévia, substituir troca tudo preservando área ausente de backup
+  antigo.
+- **Pontos de restauração locais automáticos** antes de
+  importar/restaurar, esvaziar a lixeira, excluir culto e atualizar
+  o app (e manuais), com retenção configurável e teto de tamanho —
+  restaurar passa pela mesma pré-visualização. **Lembrete de backup
+  configurável** fora do modo culto, com adiamento.
+- **Recuperação de culto interrompido:** fechar o navegador no meio
+  e reabrir em até 12h volta ao culto/item/frase onde parou, com
+  aviso e saída para o início.
+- **Portabilidade:** exportações parciais (só biblioteca, só um
+  culto, só os temas — novo pacote) com soma de verificação,
+  voltando pela importação da própria área sem sobrescrever.
+  Guia completo de formato/procedimentos/desastre em
+  `docs/BACKUP.md`, alinhado ao dump do banco (Fase 15) e à
+  exportação LGPD (Fase 17) sem duplicar caminho. Decisão D28,
+  migration aditiva, 397 testes.
+- Limites declarados: sem backup automático para nuvem externa
+  (depende de serviço que o David escolher/configurar), soma não é
+  assinatura/criptografia, ponto local não sobrevive a limpar os
+  dados do site, nuvem desligada (migration sem PostgreSQL real),
+  CI aguardando permissão de workflows, `npm audit` 403 aqui.
+
+### Adicionado (Fase 18 da evolução — performance e acessibilidade, mergeada no PR #22)
 
 - **Operador abre leve:** Bíblia, biblioteca, plano, estúdio de
   temas, transmissão, palco, remoto, saídas, ajustes e equipe
