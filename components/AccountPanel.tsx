@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   Alert,
   Button,
@@ -12,20 +12,36 @@ import {
   CONNECTION_LABELS,
   type ConnectionState,
 } from "@/lib/offline";
+import { TeamPanel } from "./TeamPanel";
 
 export interface AccountUser {
   id: string;
   name: string | null;
   email: string;
+  /** Fase 16: e-mail confirmado (ausente em cliente/resposta antiga). */
+  emailVerified?: boolean;
+  /** Fase 16: novo e-mail aguardando confirmação. */
+  pendingEmail?: string | null;
+}
+
+interface SessionView {
+  id: string;
+  deviceLabel: string;
+  createdAt: string;
+  lastSeenAt: string | null;
+  expiresAt: string;
+  current: boolean;
 }
 
 /**
- * Conta e sincronização (Fase 3, estado honesto na Fase 14).
- * Deslogado, o app funciona em modo local como sempre; logado,
- * músicas/cultos/preferências sincronizam com a nuvem. Online,
- * offline, servidor inacessível e nuvem desligada são estados
- * diferentes e aparecem como são — nuvem desligada não é culpa da
- * internet da igreja.
+ * Conta e sincronização (Fase 3, estado honesto na Fase 14;
+ * conta completa e equipe na Fase 16). Deslogado, o app funciona
+ * em modo local como sempre; logado, músicas/cultos/preferências
+ * sincronizam com a nuvem. Online, offline, servidor inacessível
+ * e nuvem desligada são estados diferentes e aparecem como são —
+ * nuvem desligada não é culpa da internet da igreja. Sem
+ * provedor de e-mail configurado, confirmação/recuperação são
+ * declaradas indisponíveis e nada trava.
  */
 export function AccountPanel({
   user,
@@ -48,19 +64,87 @@ export function AccountPanel({
   onImportLocal: () => void;
   onDismissImport: () => void;
 }) {
-  const [mode, setMode] = useState<"login" | "register">("login");
+  const [mode, setMode] = useState<"login" | "register" | "forgot">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [emailConfigured, setEmailConfigured] = useState<boolean | null>(null);
+  const [sessions, setSessions] = useState<SessionView[]>([]);
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [newEmail, setNewEmail] = useState("");
+
+  const refreshEmailConfig = useCallback(async () => {
+    try {
+      const response = await fetch("/api/auth/me");
+      const data = (await response.json().catch(() => null)) as {
+        emailConfigured?: boolean;
+        user?: AccountUser | null;
+      } | null;
+      if (typeof data?.emailConfigured === "boolean") {
+        setEmailConfigured(data.emailConfigured);
+      }
+      if (data?.user) onAuth(data.user);
+    } catch {
+      // Sem rede, o estado conhecido continua valendo.
+    }
+  }, [onAuth]);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- busca estado da conta ao logar
+    if (user) void refreshEmailConfig();
+    // Só na entrada da conta: onAuth muda a cada render do pai.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id]);
+
+  const loadSessions = useCallback(async () => {
+    try {
+      const response = await fetch("/api/auth/sessoes");
+      const data = (await response.json().catch(() => null)) as {
+        sessions?: SessionView[];
+      } | null;
+      if (response.ok && data?.sessions) setSessions(data.sessions);
+    } catch {
+      // Lista de sessões é informativa; sem rede, fica a anterior.
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- carrega sessões ao abrir o painel
+    if (settingsOpen && user) void loadSessions();
+  }, [settingsOpen, user, loadSessions]);
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy(true);
     setError(null);
+    setNotice(null);
     try {
+      if (mode === "forgot") {
+        const response = await fetch("/api/auth/recuperar", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = (await response.json().catch(() => null)) as {
+          message?: string;
+          error?: string;
+        } | null;
+        if (!response.ok) {
+          setError(data?.error ?? "Não foi possível pedir a recuperação agora.");
+          return;
+        }
+        setNotice(
+          data?.message ??
+            "Se existir uma conta com este e-mail, o link de recuperação chega em alguns minutos.",
+        );
+        return;
+      }
       const response = await fetch(
         mode === "register" ? "/api/auth/register" : "/api/auth/login",
         {
@@ -72,6 +156,8 @@ export function AccountPanel({
       const data = (await response.json().catch(() => null)) as {
         user?: AccountUser;
         error?: string;
+        emailConfigured?: boolean;
+        confirmationSent?: boolean;
       } | null;
       if (!response.ok || !data?.user) {
         setError(data?.error ?? "Não foi possível entrar. Tente de novo.");
@@ -79,6 +165,15 @@ export function AccountPanel({
       }
       setPassword("");
       setOpen(false);
+      if (mode === "register") {
+        setNotice(
+          data.confirmationSent
+            ? "Conta criada. Enviamos o link de confirmação para o seu e-mail (vale 48 horas)."
+            : data.emailConfigured === false
+              ? "Conta criada. O envio de e-mail ainda não foi configurado neste servidor, então a confirmação por link está indisponível — a conta funciona normalmente."
+              : "Conta criada.",
+        );
+      }
       onAuth(data.user);
     } catch {
       setError("Sem conexão com o servidor. O modo local continua funcionando.");
@@ -95,9 +190,110 @@ export function AccountPanel({
       // Logout local mesmo sem rede: a sessão expira no servidor.
     } finally {
       setBusy(false);
+      setSettingsOpen(false);
       onAuth(null);
     }
   };
+
+  const accountAction = async (
+    path: string,
+    init: RequestInit,
+    success: string,
+  ) => {
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const response = await fetch(path, {
+        ...init,
+        headers: { "Content-Type": "application/json" },
+      });
+      const data = (await response.json().catch(() => null)) as {
+        error?: string;
+        pendingEmail?: string;
+        sentTo?: string;
+      } | null;
+      if (!response.ok) {
+        setError(data?.error ?? "Não foi possível concluir agora. Tente de novo.");
+        return false;
+      }
+      setNotice(success);
+      return true;
+    } catch {
+      setError("Sem conexão com o servidor. Tente de novo quando a internet voltar.");
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const resendConfirmation = async () => {
+    const ok = await accountAction(
+      "/api/auth/reenviar-confirmacao",
+      { method: "POST" },
+      "Link de confirmação reenviado. Confira a caixa de entrada (e o spam).",
+    );
+    if (ok) void refreshEmailConfig();
+  };
+
+  const changePassword = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const ok = await accountAction(
+      "/api/auth/senha",
+      {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newPassword }),
+      },
+      "Senha trocada. Os outros aparelhos foram desconectados.",
+    );
+    if (ok) {
+      setCurrentPassword("");
+      setNewPassword("");
+      void loadSessions();
+    }
+  };
+
+  const changeEmail = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const ok = await accountAction(
+      "/api/auth/email",
+      {
+        method: "POST",
+        body: JSON.stringify({ currentPassword, newEmail }),
+      },
+      `Enviamos o link de confirmação para ${newEmail}. O login só muda depois que você confirmar por lá.`,
+    );
+    if (ok) {
+      setNewEmail("");
+      void refreshEmailConfig();
+    }
+  };
+
+  const revokeSession = async (session: SessionView) => {
+    const ok = await accountAction(
+      `/api/auth/sessoes/${session.id}`,
+      { method: "DELETE" },
+      session.current
+        ? "Esta sessão foi encerrada."
+        : "Aparelho desconectado.",
+    );
+    if (ok) {
+      if (session.current) onAuth(null);
+      else void loadSessions();
+    }
+  };
+
+  const revokeAll = async () => {
+    const ok = await accountAction(
+      "/api/auth/sessoes/revogar-todas",
+      { method: "POST", body: JSON.stringify({}) },
+      "Todos os outros aparelhos foram desconectados. Este continua logado.",
+    );
+    if (ok) void loadSessions();
+  };
+
+  const needsConfirmation =
+    user && user.emailVerified === false && emailConfigured === true;
 
   return (
     <Card className="mb-6 px-5 py-4">
@@ -133,9 +329,18 @@ export function AccountPanel({
           )}
         </p>
         {user ? (
-          <Button size="sm" onClick={logout} loading={busy}>
-            Sair
-          </Button>
+          <>
+            <Button
+              size="sm"
+              aria-expanded={settingsOpen}
+              onClick={() => setSettingsOpen((value) => !value)}
+            >
+              {settingsOpen ? "Fechar conta e equipe" : "Conta e equipe"}
+            </Button>
+            <Button size="sm" onClick={logout} loading={busy}>
+              Sair
+            </Button>
+          </>
         ) : (
           <Button
             size="sm"
@@ -146,6 +351,39 @@ export function AccountPanel({
           </Button>
         )}
       </div>
+
+      {notice && (
+        <Alert tone="sucesso" className="mt-4">
+          {notice}
+        </Alert>
+      )}
+      {error && user && (
+        <Alert tone="perigo" className="mt-4">
+          {error}
+        </Alert>
+      )}
+
+      {needsConfirmation && (
+        <Alert
+          tone="alerta"
+          className="mt-4"
+          title="Confirme o e-mail da conta."
+          actions={
+            <Button size="sm" loading={busy} onClick={() => void resendConfirmation()}>
+              Reenviar link
+            </Button>
+          }
+        >
+          Enviamos um link para {user.email}. A conta já sincroniza; a
+          confirmação é necessária para criar igreja e convidar a equipe.
+        </Alert>
+      )}
+      {user?.pendingEmail && (
+        <Alert tone="info" className="mt-4">
+          Troca de e-mail aguardando confirmação em {user.pendingEmail}. Até
+          confirmar por lá, o login continua em {user.email}.
+        </Alert>
+      )}
 
       {user && importOffer && (
         <Alert
@@ -168,6 +406,109 @@ export function AccountPanel({
         </Alert>
       )}
 
+      {user && settingsOpen && (
+        <div className="mt-4 grid gap-5 border-t border-linha pt-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <form onSubmit={changePassword} className="grid content-start gap-3">
+              <h3 className="text-sm font-semibold text-texto">Trocar a senha</h3>
+              <Input
+                label="Senha atual"
+                type="password"
+                required
+                value={currentPassword}
+                onChange={(event) => setCurrentPassword(event.target.value)}
+                autoComplete="current-password"
+              />
+              <Input
+                label="Senha nova"
+                hint="Pelo menos 10 caracteres, com letras e números."
+                type="password"
+                required
+                value={newPassword}
+                onChange={(event) => setNewPassword(event.target.value)}
+                autoComplete="new-password"
+              />
+              <div>
+                <Button type="submit" size="sm" variant="primary" loading={busy}>
+                  Trocar senha
+                </Button>
+              </div>
+            </form>
+            <form onSubmit={changeEmail} className="grid content-start gap-3">
+              <h3 className="text-sm font-semibold text-texto">Trocar o e-mail</h3>
+              <p className="text-sm leading-relaxed text-texto-suave">
+                {emailConfigured === false
+                  ? "O envio de e-mail ainda não foi configurado neste servidor, então a troca com reverificação está indisponível. O e-mail atual continua valendo."
+                  : "Mandamos um link de confirmação para o endereço novo; o login só muda depois da confirmação. Use a senha atual do formulário ao lado."}
+              </p>
+              <Input
+                label="E-mail novo"
+                type="email"
+                required
+                placeholder="voce@igreja.org"
+                value={newEmail}
+                onChange={(event) => setNewEmail(event.target.value)}
+                autoComplete="email"
+              />
+              <div>
+                <Button
+                  type="submit"
+                  size="sm"
+                  loading={busy}
+                  disabled={emailConfigured === false}
+                >
+                  Enviar confirmação
+                </Button>
+              </div>
+            </form>
+          </div>
+
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="flex-1 text-sm font-semibold text-texto">
+                Aparelhos logados ({sessions.length})
+              </h3>
+              <Button size="sm" loading={busy} onClick={() => void revokeAll()}>
+                Sair de todos os outros aparelhos
+              </Button>
+            </div>
+            {sessions.length === 0 ? (
+              <p className="mt-2 text-sm text-texto-suave">
+                Nenhuma sessão listada agora (sem conexão, a lista pode não carregar).
+              </p>
+            ) : (
+              <ul className="mt-2 grid gap-2">
+                {sessions.map((session) => (
+                  <li
+                    key={session.id}
+                    className="flex flex-wrap items-center gap-2 text-sm text-texto-secundario"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <strong className="text-texto">{session.deviceLabel}</strong>
+                      {session.current ? " (este aparelho)" : ""}
+                      {" · entrou em "}
+                      {new Date(session.createdAt).toLocaleDateString("pt-BR")}
+                      {session.lastSeenAt
+                        ? ` · último uso em ${new Date(session.lastSeenAt).toLocaleDateString("pt-BR")}`
+                        : ""}
+                    </span>
+                    <Button
+                      size="sm"
+                      loading={busy}
+                      onClick={() => void revokeSession(session)}
+                    >
+                      {session.current ? "Encerrar esta sessão" : "Desconectar"}
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          <TeamPanel />
+        </div>
+      )}
+
       {!user && open && (
         <form onSubmit={submit} className="mt-4 grid gap-3 sm:grid-cols-2">
           {mode === "register" && (
@@ -188,33 +529,64 @@ export function AccountPanel({
             onChange={(event) => setEmail(event.target.value)}
             autoComplete="email"
           />
-          <Input
-            label="Senha"
-            hint="Mínimo de 8 caracteres."
-            type="password"
-            required
-            minLength={8}
-            placeholder="Sua senha"
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            autoComplete={mode === "register" ? "new-password" : "current-password"}
-          />
+          {mode !== "forgot" && (
+            <Input
+              label="Senha"
+              hint={
+                mode === "register"
+                  ? "Pelo menos 10 caracteres, com letras e números."
+                  : undefined
+              }
+              type="password"
+              required
+              minLength={mode === "register" ? 10 : undefined}
+              placeholder="Sua senha"
+              value={password}
+              onChange={(event) => setPassword(event.target.value)}
+              autoComplete={mode === "register" ? "new-password" : "current-password"}
+            />
+          )}
           <div className="flex flex-wrap items-center gap-2 self-end">
             <Button type="submit" variant="primary" loading={busy}>
               {busy
                 ? "Aguarde…"
                 : mode === "register"
                   ? "Criar conta"
-                  : "Entrar"}
+                  : mode === "forgot"
+                    ? "Enviar link de recuperação"
+                    : "Entrar"}
             </Button>
-            <Button
-              onClick={() => {
-                setMode(mode === "register" ? "login" : "register");
-                setError(null);
-              }}
-            >
-              {mode === "register" ? "Já tenho conta" : "Criar conta"}
-            </Button>
+            {mode !== "forgot" ? (
+              <Button
+                onClick={() => {
+                  setMode(mode === "register" ? "login" : "register");
+                  setError(null);
+                }}
+              >
+                {mode === "register" ? "Já tenho conta" : "Criar conta"}
+              </Button>
+            ) : (
+              <Button
+                onClick={() => {
+                  setMode("login");
+                  setError(null);
+                  setNotice(null);
+                }}
+              >
+                Voltar para entrar
+              </Button>
+            )}
+            {mode === "login" && (
+              <Button
+                onClick={() => {
+                  setMode("forgot");
+                  setError(null);
+                  setNotice(null);
+                }}
+              >
+                Esqueci a senha
+              </Button>
+            )}
           </div>
           {error && (
             <Alert tone="perigo" className="sm:col-span-2">
@@ -225,6 +597,9 @@ export function AccountPanel({
             Sem conta, tudo continua salvo neste navegador. Com conta, suas
             músicas, cultos e preferências sincronizam na nuvem — e o culto
             continua funcionando offline depois de carregado.
+            {mode === "forgot"
+              ? " O link de recuperação vale por 1 hora e encerra as sessões abertas."
+              : ""}
           </p>
         </form>
       )}

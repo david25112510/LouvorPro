@@ -1,9 +1,7 @@
-import { z } from "zod";
-
 /**
  * Validação do servidor. Os schemas de domínio vivem em lib/schemas.ts e
  * são os mesmos usados no cliente (localStorage, backup, projeção) —
- * aqui só reexportamos e mantemos o que é exclusivo da API (credenciais).
+ * aqui só reexportamos (credenciais/equipe vivem em lib/accounts.ts).
  */
 export {
   bibleHistorySchema,
@@ -32,11 +30,22 @@ export {
   remoteStateSnapshotSchema,
 } from "../remote";
 
-export const credentialsSchema = z.object({
-  name: z.string().trim().max(120).optional(),
-  email: z.string().trim().toLowerCase().email("E-mail inválido."),
-  password: z
-    .string()
-    .min(8, "A senha precisa de pelo menos 8 caracteres.")
-    .max(72, "A senha pode ter no máximo 72 caracteres."),
-});
+/** @deprecated Fase 16: use registerSchema/loginSchema (lib/accounts.ts). */
+export { registerSchema as credentialsSchema } from "../accounts";
+
+// Fase 16: schemas de conta/equipe (mesmos do cliente, lib/accounts.ts).
+export {
+  acceptInviteSchema,
+  changeEmailSchema,
+  changePasswordSchema,
+  confirmTokenSchema,
+  createChurchSchema,
+  createInviteSchema,
+  forgotPasswordSchema,
+  loginSchema,
+  memberRoleSchema,
+  registerSchema,
+  renameChurchSchema,
+  resetPasswordSchema,
+  transferAdminSchema,
+} from "../accounts";

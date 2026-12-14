@@ -1,0 +1,139 @@
+import { emailProviderConfig } from "../accounts";
+
+/**
+ * Envio de e-mail da conta (Fase 16, decisão D25).
+ *
+ * Nenhum serviço é contratado nem conta criada pelo app: o David
+ * configura um provedor por variáveis de ambiente quando quiser
+ * (guia em `.env.example` e `docs/DATABASE.md`):
+ *
+ * - `EMAIL_PROVIDER=resend` + `RESEND_API_KEY` + `EMAIL_FROM`
+ *   (API HTTP do Resend, sem dependência nova);
+ * - `EMAIL_PROVIDER=webhook` + `EMAIL_WEBHOOK_URL` (+
+ *   `EMAIL_WEBHOOK_TOKEN` opcional): POST JSON para um serviço
+ *   próprio/ponte SMTP que ele já tenha.
+ *
+ * Sem provedor, `sendAccountEmail` devolve `enviado: false` com o
+ * motivo e quem chamou declara o limite na tela — a conta e o
+ * modo local continuam funcionando, ninguém fica trancado fora.
+ * O conteúdo é texto simples em pt-BR, sem rastreamento, e o link
+ * carrega o token de uso único (no banco fica só o hash).
+ */
+
+export interface AccountEmail {
+  to: string;
+  subject: string;
+  text: string;
+}
+
+export type SendEmailResult =
+  | { enviado: true; provedor: "resend" | "webhook" }
+  | { enviado: false; motivo: "sem-provedor" | "falha-provedor" };
+
+export function isEmailConfigured(): boolean {
+  return emailProviderConfig(process.env).kind !== "nenhum";
+}
+
+/** Base dos links do e-mail: APP_URL ou a origem da requisição. */
+export function appBaseUrl(request?: Request): string {
+  const configured = emailProviderConfig(process.env).appUrl;
+  if (configured) return configured;
+  if (request) {
+    try {
+      return new URL(request.url).origin;
+    } catch {
+      // Cai para o vazio: link relativo ainda funciona colado no app.
+    }
+  }
+  return "";
+}
+
+export async function sendAccountEmail(
+  email: AccountEmail,
+): Promise<SendEmailResult> {
+  const config = emailProviderConfig(process.env);
+  if (config.kind === "nenhum") return { enviado: false, motivo: "sem-provedor" };
+  try {
+    if (config.kind === "resend") {
+      const response = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          from: config.from,
+          to: [email.to],
+          subject: email.subject,
+          text: email.text,
+        }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!response.ok) {
+        console.error(
+          `[louvorpro] provedor de e-mail recusou o envio (HTTP ${response.status}).`,
+        );
+        return { enviado: false, motivo: "falha-provedor" };
+      }
+      return { enviado: true, provedor: "resend" };
+    }
+    const token = process.env.EMAIL_WEBHOOK_TOKEN?.trim();
+    const response = await fetch(process.env.EMAIL_WEBHOOK_URL as string, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        from: config.from,
+        to: email.to,
+        subject: email.subject,
+        text: email.text,
+      }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) {
+      console.error(
+        `[louvorpro] webhook de e-mail recusou o envio (HTTP ${response.status}).`,
+      );
+      return { enviado: false, motivo: "falha-provedor" };
+    }
+    return { enviado: true, provedor: "webhook" };
+  } catch (error) {
+    console.error(
+      "[louvorpro] falha ao enviar e-mail da conta:",
+      error instanceof Error ? error.message : error,
+    );
+    return { enviado: false, motivo: "falha-provedor" };
+  }
+}
+
+const ASSINATURA =
+  "\n\n— LouvorPro\nSe você não pediu isto, ignore este e-mail: nada muda na sua conta.";
+
+export function confirmationEmail(link: string): Omit<AccountEmail, "to"> {
+  return {
+    subject: "Confirme o e-mail da sua conta no LouvorPro",
+    text:
+      `Olá!\n\nConfirme o e-mail da sua conta no LouvorPro abrindo este link (vale por 48 horas e só pode ser usado uma vez):\n\n${link}` +
+      ASSINATURA,
+  };
+}
+
+export function passwordResetEmail(link: string): Omit<AccountEmail, "to"> {
+  return {
+    subject: "Recuperação de senha do LouvorPro",
+    text:
+      `Olá!\n\nAlguém pediu para redefinir a senha da sua conta no LouvorPro. Se foi você, abra este link (vale por 1 hora e só pode ser usado uma vez):\n\n${link}\n\nAo redefinir, todas as sessões abertas são encerradas.` +
+      ASSINATURA,
+  };
+}
+
+export function emailChangeEmail(link: string): Omit<AccountEmail, "to"> {
+  return {
+    subject: "Confirme o novo e-mail da sua conta no LouvorPro",
+    text:
+      `Olá!\n\nConfirme que este é o novo e-mail da sua conta no LouvorPro abrindo este link (vale por 48 horas e só pode ser usado uma vez):\n\n${link}\n\nAté a confirmação, o login continua no e-mail anterior.` +
+      ASSINATURA,
+  };
+}

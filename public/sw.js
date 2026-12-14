@@ -20,7 +20,7 @@
  * O nome do cache espelha APP_CACHE_NAME em lib/offline.ts (teste
  * confere os dois lados).
  */
-const CACHE = "louvorpro-v6";
+const CACHE = "louvorpro-v7";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",

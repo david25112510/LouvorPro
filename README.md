@@ -305,7 +305,7 @@ máquina.
   no painel. Guia completo em `docs/USER_GUIDE.md` (“Controle
   remoto”); decisão D21.
 
-## Conta, nuvem e offline (Fase 3)
+## Conta, nuvem e offline (Fases 3, 14, 15 e 16)
 
 - **Modo local (sem conta):** tudo continua salvo no navegador
   (localStorage), como nas fases anteriores. Sem banco configurado, o app
@@ -324,7 +324,17 @@ máquina.
   segura e modo culto.
 - **Isolamento:** toda consulta da API carrega o usuário da sessão; uma
   conta nunca acessa dados de outra.
-- Sem confirmação de e-mail nem recuperação de senha nesta etapa.
+- **Conta completa e equipe (Fase 16):** confirmação de e-mail,
+  recuperação de senha, troca de senha/e-mail com reverificação e
+  sessões revogáveis por aparelho; igreja/equipe com papéis
+  (administrador/operador/editor de biblioteca/somente leitura),
+  convites de uso único e permissões conferidas no servidor —
+  biblioteca/plano compartilhados isolados da conta pessoal e de
+  outras igrejas. O e-mail sai só pelo provedor que o mantenedor
+  configurar por variáveis de ambiente (Resend/webhook); sem
+  provedor, o limite é declarado e nada trava. Contas antigas
+  nascem verificadas. Guia em `docs/USER_GUIDE.md` ("Conta e
+  equipe"); decisão D25.
 
 ### Ligando a nuvem (Neon + Vercel)
 

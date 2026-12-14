@@ -41,6 +41,8 @@ const DELEGATES: Record<(typeof EXPECTED_TABLES)[number], keyof Db> = {
   RemoteCommand: "remoteCommand",
   RemoteRoom: "remoteRoom",
   AuditLog: "auditLog",
+  AccountToken: "accountToken",
+  ChurchInvite: "churchInvite",
 };
 
 const INTEGRITY_SQL: { name: string; severity: "erro" | "aviso"; sql: string }[] = [
@@ -105,6 +107,27 @@ const INTEGRITY_SQL: { name: string; severity: "erro" | "aviso"; sql: string }[]
     severity: "aviso",
     sql: `SELECT COUNT(*)::int AS count FROM "Session"
           WHERE "expiresAt" < NOW()`,
+  },
+  {
+    name: "Igreja sem nenhum administrador (equipe trancada)",
+    severity: "erro",
+    sql: `SELECT COUNT(*)::int AS count FROM "Church" c
+          WHERE NOT EXISTS (
+            SELECT 1 FROM "ChurchMember" m
+            WHERE m."churchId" = c."id" AND m."role" = 'administrador'
+          )`,
+  },
+  {
+    name: "Tokens de conta/convites usados ou expirados aguardando limpeza",
+    severity: "aviso",
+    sql: `SELECT (
+            (SELECT COUNT(*) FROM "AccountToken"
+              WHERE "usedAt" IS NOT NULL OR "expiresAt" < NOW())
+            +
+            (SELECT COUNT(*) FROM "ChurchInvite"
+              WHERE "usedAt" IS NOT NULL OR "revokedAt" IS NOT NULL
+                 OR "expiresAt" < NOW())
+          )::int AS count`,
   },
   {
     name: "Códigos de pareamento usados/expirados aguardando limpeza",

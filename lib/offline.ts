@@ -40,7 +40,7 @@ import type { SyncSnapshot } from "./sync";
  * versão em segundo plano — ela só assume com confirmação do usuário
  * (ou na próxima abertura fora do culto), nunca no meio do culto.
  */
-export const APP_CACHE_NAME = "louvorpro-v6";
+export const APP_CACHE_NAME = "louvorpro-v7";
 export const APP_CACHE_PREFIX = "louvorpro-";
 
 /** Rotas do app que precisam abrir sem rede (shell do PWA). */

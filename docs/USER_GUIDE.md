@@ -994,3 +994,100 @@ minutos e use **Sincronizar agora**; se repetir fora do culto, quem
 cuida do servidor pode conferir em `docs/DATABASE.md` (seção
 "Problemas comuns"). Nunca é preciso apagar dado local por causa de
 erro de nuvem.
+
+## Conta e equipe (igreja com papéis)
+
+A conta continua **opcional**: sem conta, tudo funciona em modo
+local neste navegador, como sempre. Com conta, suas músicas,
+cultos e preferências sincronizam entre computadores. A equipe
+da igreja é um passo a mais: várias contas compartilham a
+biblioteca e o plano da igreja, cada uma com um papel.
+
+### Confirmar o e-mail, recuperar e trocar a senha
+
+- Ao criar a conta, se o servidor tiver envio de e-mail
+  configurado, chega um **link de confirmação** (vale 48 horas,
+  uma única vez). A conta já entra e sincroniza antes de
+  confirmar; a confirmação é pedida para **criar igreja e
+  convidar a equipe**. Não chegou? No painel da conta, use
+  **Reenviar link** (confira também o spam).
+- **Esqueci a senha:** na tela de entrada, **Esqueci a senha**
+  envia o link de recuperação (vale 1 hora). Ao redefinir, todas
+  as sessões abertas são encerradas — entre com a senha nova.
+- **Trocar a senha** (logado): em **Conta e equipe**, informe a
+  senha atual e a nova (pelo menos 10 caracteres, com letras e
+  números — uma frase que só você sabe funciona bem). Os outros
+  aparelhos são desconectados.
+- **Trocar o e-mail:** informe o endereço novo (com a senha
+  atual no formulário ao lado). Mandamos a confirmação para o
+  endereço **novo**; o login só muda depois que você confirmar
+  por lá. Até lá, o e-mail antigo continua valendo.
+- Se o servidor **não** tiver envio de e-mail configurado, a
+  tela avisa: confirmação/recuperação/troca por link ficam
+  indisponíveis, mas a conta e o modo local funcionam
+  normalmente. Quem cuida do servidor configura o provedor
+  quando quiser (guia em `docs/DATABASE.md`).
+- Conta criada antes desta versão **não precisa confirmar nada**
+  e a senha antiga continua entrando; a política nova só vale
+  para senha nova.
+
+### Aparelhos logados
+
+Em **Conta e equipe**, a lista de **aparelhos logados** mostra
+onde a conta está aberta (ex.: "Chrome no Windows", "Safari no
+iPhone/iPad") e quando entrou/foi usada. **Desconectar** corta
+aquele aparelho na hora — útil se um computador da igreja ficou
+logado. **Sair de todos os outros aparelhos** mantém só este.
+
+Depois de várias senhas erradas seguidas, o login espera alguns
+minutos (bloqueio progressivo) — é proteção contra tentativa de
+invasão, não erro do app. Aguarde ou recupere a senha pelo
+e-mail.
+
+### Criar a igreja e convidar a equipe
+
+1. Logado (e com e-mail confirmado, se o servidor envia e-mail),
+   abra **Conta e equipe** e crie a igreja pelo nome. Você nasce
+   **administrador**.
+2. Para convidar: escolha o **papel**, informe o e-mail da
+   pessoa se quiser prender o convite àquela conta, e gere o
+   convite. Aparecem um **código** e um **link** — compartilhe
+   só com a pessoa convidada (WhatsApp, por exemplo). O convite
+   vale **7 dias** e **uma única vez**; o código não aparece de
+   novo depois (no servidor fica só a impressão digital dele).
+3. A pessoa cria a conta dela (ou entra na que já tem), abre o
+   link ou cola o código em **Conta e equipe** e aceita. Se o
+   convite era para outro e-mail, só aquela conta aceita.
+   Recusar também é possível: o código deixa de valer.
+4. Convite errado ou vazado? Na lista de convites, **Revogar**
+   corta na hora. Membro que saiu da igreja: **Remover** corta o
+   acesso dele aos dados compartilhados (a conta pessoal dele e
+   os dados locais dele não são tocados).
+
+### Papéis: quem pode o quê
+
+| Papel | Pode |
+| --- | --- |
+| **Administrador** | Tudo: cuida da igreja e da equipe (convidar, mudar papel, remover, transferir), biblioteca, plano e projeção |
+| **Operador** | Monta e altera o plano compartilhado e projeta; vê a biblioteca, sem alterá-la |
+| **Editor de biblioteca** | Cadastra e altera as músicas da igreja; vê o plano, sem alterá-lo |
+| **Músico / somente leitura** | Só consulta biblioteca e plano compartilhados, sem alterar nada |
+
+A permissão vale **no servidor**, não só nos botões: quem é
+somente leitura não altera biblioteca nem plano de jeito nenhum.
+Sua conta pessoal continua só sua em qualquer papel — entrar
+para uma equipe não mistura suas músicas pessoais com as da
+igreja, e igrejas diferentes não enxergam uma à outra.
+
+Para passar o bastão, o administrador usa **Transferir
+administração** no membro escolhido: a pessoa vira
+administrador e quem transferiu vira operador. A igreja nunca
+fica sem administração: a única administração não pode ser
+removida nem sair sem transferir antes.
+
+A biblioteca e o plano compartilhados aparecem no painel da
+equipe. Nesta etapa, o compartilhamento é pelo painel/rotas da
+equipe; a sincronização automática da biblioteca da igreja para
+dentro do operador de cada membro é uma evolução futura
+declarada — o culto continua rodando com os dados locais/conta
+de sempre, offline inclusive.

@@ -359,7 +359,7 @@ export function classifyHealth(input: {
   return { status: "erro", ok: false, httpStatus: 503 };
 }
 
-/** Tabelas esperadas no banco (espelho do schema.prisma, Fase 15). */
+/** Tabelas esperadas no banco (espelho do schema.prisma, Fase 16). */
 export const EXPECTED_TABLES = [
   "User",
   "Session",
@@ -378,6 +378,9 @@ export const EXPECTED_TABLES = [
   "RemoteCommand",
   "RemoteRoom",
   "AuditLog",
+  // Fase 16: tokens de conta e convites de equipe.
+  "AccountToken",
+  "ChurchInvite",
 ] as const;
 
 export interface IntegrityCheckResult {

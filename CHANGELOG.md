@@ -9,7 +9,47 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Fase 15 da evolução — banco de dados profissional)
+### Adicionado (Fase 16 da evolução — autenticação, contas e permissões)
+
+- **Conta completa:** confirmação de e-mail por link de uso único
+  (48h), recuperação de senha (1h, resposta que não enumera
+  e-mails, encerra todas as sessões), troca de senha (encerra os
+  outros aparelhos) e troca de e-mail com reverificação no
+  endereço novo. Sessões **listáveis e revogáveis por aparelho**,
+  com "sair de todos os outros aparelhos". Política de senha nova
+  (10+ caracteres com letras e números); **contas existentes
+  nascem verificadas e a senha antiga continua entrando** —
+  ninguém fica trancado fora.
+- **E-mail só pelo provedor que o mantenedor configurar** por
+  variáveis de ambiente (Resend ou webhook próprio; nenhuma conta
+  criada, nenhuma despesa). Sem provedor, a tela declara o limite
+  e conta/modo local funcionam normalmente; a confirmação só é
+  exigida para criar igreja/convidar quando há provedor.
+- **Igreja e equipe com papéis:** criar igreja, convidar por
+  código/link de uso único com papel (administrador, operador,
+  editor de biblioteca, músico/somente leitura), expiração e
+  e-mail opcional, aceitar/recusar, mudar papel, remover/sair e
+  transferir administração (a última administração é protegida).
+  **Permissões conferidas no servidor em toda rota** — somente
+  leitura não altera biblioteca nem plano, operador não altera
+  biblioteca, editor não altera plano; sem vínculo, a igreja nem
+  aparece (404). Biblioteca/plano compartilhados isolados entre
+  igrejas e da conta pessoal: o snapshot pessoal nunca apaga nem
+  vaza o que é da igreja, e cliente antigo/modo local não mudam.
+- **Proteção de conta:** rate limit por IP+e-mail em
+  login/cadastro/recuperação, bloqueio progressivo por conta no
+  banco, tokens/códigos/sessões só como hash, cookie httpOnly com
+  `sameSite=lax` e `secure` sob HTTPS, auditoria de eventos de
+  conta/equipe. Migration aditiva (`AccountToken`,
+  `ChurchInvite`), cache do PWA `louvorpro-v7`. Decisão D25.
+- Limites declarados: e-mail real e nuvem dependem da
+  configuração do David (provedor + Neon/Vercel); a biblioteca da
+  igreja ainda não se mescla automaticamente no snapshot do
+  operador (evolução futura declarada); sem teste contra banco
+  real neste ambiente; rate limit distribuído/headers/LGPD são a
+  Fase 17.
+
+### Adicionado (Fase 15 da evolução — banco de dados profissional, mergeada no PR #19)
 
 - **Auditoria completa do banco** (schema, migrations, consultas e
   isolamento por conta) sem ligar a nuvem: o histórico de migrations

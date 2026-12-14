@@ -680,3 +680,58 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   Neon, em banco de teste, declarados no guia. Retenção de backup
   e restauração guiada fecham na Fase 19; CI aguarda permissão de
   workflows e `npm audit` segue 403 neste ambiente.
+
+## D25 — Conta completa e igreja/equipe com permissões no servidor, sem provedor contratado e sem quebrar o sync pessoal
+
+- **Data:** 2026-12-13 (Fase 16 da evolução).
+- **Contexto:** a conta era só e-mail/senha com sessão de 30 dias —
+  sem confirmação, sem recuperação, sem revogar aparelho — e a
+  preparação multi-igreja da Fase 15 (`Church`/`ChurchMember`,
+  `churchId` anulável) não tinha uso. O sync/snapshot é por conta e
+  substitui o estado inteiro: dado compartilhado gravado como se
+  fosse pessoal seria apagado na próxima sincronização de quem
+  cadastrou. Segurança/LGPD são prioridade do David; nenhuma
+  despesa nem conta em serviço pode ser criada pelo agente.
+- **Decisão:** núcleo puro em `lib/accounts.ts` (papéis
+  administrador/operador/editor de biblioteca/somente leitura,
+  matriz de permissões, política de senha nova, tokens/convites de
+  uso único com expiração, bloqueio progressivo, leitura da
+  configuração do provedor, slug, rótulo grosseiro de aparelho).
+  Conta completa: confirmação (48h), recuperação (1h, resposta
+  genérica, encerra todas as sessões), troca de senha (encerra os
+  outros aparelhos) e de e-mail com reverificação no endereço
+  novo; sessões listáveis/revogáveis por aparelho e "sair de
+  todos". **Contas existentes nascem verificadas na migration** e
+  o login aceita a senha antiga (política nova só para senha
+  nova) — ninguém fica trancado fora. **E-mail só pelo provedor
+  que o David configurar por variáveis de ambiente** (Resend via
+  API HTTP ou webhook próprio/ponte SMTP, `lib/server/email.ts`);
+  sem provedor, o app declara o limite, conta e modo local seguem
+  completos e a confirmação não é exigida; com provedor, é exigida
+  só para criar igreja/convidar. Igreja/equipe: criar, convidar
+  por código/link de uso único com papel/expiração/e-mail
+  opcional, aceitar/recusar, mudar papel, remover/sair e
+  transferir administração em transação, com a última
+  administração protegida. **Permissão é conferida no servidor em
+  toda rota de igreja** (`requireChurchPermission`): sem vínculo
+  404 (não vaza existência), sem permissão 403; somente leitura
+  não altera biblioteca nem plano. Dados compartilhados vivem nas
+  mesmas tabelas com `churchId` e `clientId` prefixado pela
+  igreja; o escopo pessoal filtra `churchId: null` em toda
+  leitura/escrita, então o snapshot pessoal nunca apaga/vaza o
+  compartilhado e clientes antigos/modo local não mudam.
+  Auditoria de conta/equipe no `AuditLog` existente. Migration
+  aditiva (`AccountToken`, `ChurchInvite`, colunas em
+  `User`/`Session`), cache do PWA `louvorpro-v7`.
+- **Consequência:** a igreja ganha equipe de verdade com papéis
+  seguros e a conta fica completa sem contratar nada; em troca, o
+  compartilhado é acessado pelas rotas/painel da equipe e **a
+  mesclagem automática da biblioteca da igreja no snapshot do
+  operador fica como evolução futura declarada** (sync
+  compartilhado é mudança grande e arriscada para fazer junto);
+  e-mail real depende do provedor que o David configurar e a
+  nuvem continua desligada (Neon/Vercel são passos dele), sem
+  teste contra banco real neste ambiente; rate limit segue por
+  processo (distribuído é a Fase 17, junto de headers/CSP e
+  direitos LGPD de exportação/exclusão); CI aguarda permissão de
+  workflows e `npm audit` segue 403 neste ambiente.

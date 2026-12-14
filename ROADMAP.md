@@ -488,7 +488,7 @@ SaaS (22).
   aparelhos reais nem culto simulado de 2h offline (piloto); CI
   aguarda permissão de workflows; `npm audit` 403 neste ambiente.
 
-### Fase 15 — Banco de dados e infraestrutura · implementada, aguardando publicação/merge
+### Fase 15 — Banco de dados e infraestrutura · mergeada no PR #19
 
 - **Objetivo:** base de dados e hospedagem prontas para crescer sem susto.
 - **Escopo:** ligar a nuvem (Neon + Vercel), migrations disciplinadas,
@@ -524,7 +524,7 @@ SaaS (22).
   gratuito do Neon para começar, monitorar no painel); CI aguarda
   permissão de workflows; `npm audit` 403 neste ambiente.
 
-### Fase 16 — Autenticação e permissões · planejada
+### Fase 16 — Autenticação e permissões · implementada, aguardando publicação/merge
 
 - **Objetivo:** contas de igreja com papéis, não só um usuário solto.
 - **Escopo:** confirmação de e-mail, recuperação de senha, igreja/equipe com
@@ -533,6 +533,28 @@ SaaS (22).
 - **Critérios de aceite:** recuperar senha e confirmar e-mail de ponta a
   ponta; papel sem permissão não altera dados nem controla projeção; revogar
   sessão corta o acesso.
+- **Estado:** implementada em 2026-12-13 no staging local, aguardando
+  publicação/merge — nuvem e provedor de e-mail continuam desligados
+  (configurar Neon/Vercel e o provedor por variáveis de ambiente são
+  passos do David; nenhum serviço foi contratado). Conta completa:
+  confirmação (48h), recuperação (1h, encerra todas as sessões),
+  troca de senha/e-mail com reverificação, sessões por aparelho
+  listáveis/revogáveis e "sair de todos"; contas existentes nascem
+  verificadas e a senha antiga continua entrando. Igreja/equipe com
+  quatro papéis (administrador/operador/editor de biblioteca/somente
+  leitura), convites de uso único com expiração, transferência de
+  administração protegida e **matriz de permissões conferida no
+  servidor em toda rota** (sem vínculo 404, sem permissão 403;
+  somente leitura não altera biblioteca nem plano). Biblioteca/plano
+  compartilhados com `churchId` + id prefixado, isolados do snapshot
+  pessoal (`churchId: null` no escopo pessoal) — cliente antigo e
+  modo local intactos. Rate limit por IP+e-mail + bloqueio
+  progressivo no banco, tokens só como hash, auditoria de
+  conta/equipe. Decisão D25, cache do PWA `louvorpro-v7`. Limites
+  declarados: e-mail real depende do provedor configurado; a
+  mesclagem automática da biblioteca da igreja no snapshot do
+  operador é evolução futura; sem teste contra banco real neste
+  ambiente; CI aguarda permissão de workflows; `npm audit` 403 aqui.
 
 ### Fase 17 — Segurança e privacidade (OWASP/LGPD) · planejada
 
