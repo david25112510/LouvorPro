@@ -46,6 +46,8 @@ export interface Db {
   serviceItem: DbDelegate;
   userSettings: DbDelegate;
   syncState: DbDelegate;
+  syncOperation: DbDelegate;
+  syncTombstone: DbDelegate;
   // Fase 12: controle remoto (códigos, dispositivos, comandos, sala).
   remotePairingCode: DbDelegate;
   remoteDevice: DbDelegate;

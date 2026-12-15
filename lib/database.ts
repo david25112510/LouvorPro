@@ -371,6 +371,9 @@ export const EXPECTED_TABLES = [
   "SetlistItem",
   "UserSettings",
   "SyncState",
+  // Saneamento P0-3: idempotência persistente + tombstones.
+  "SyncOperation",
+  "SyncTombstone",
   "Service",
   "ServiceItem",
   "RemotePairingCode",
