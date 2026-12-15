@@ -145,3 +145,21 @@ nível (acessibilidade não é preferência de desempenho).
   escolha manual sempre existe e vence.
 - O total de JS subiu com o code splitting (acima); se um dia o
   total importar mais que a abertura, rever a divisão de chunks.
+
+## Saneamento P2-12 — medição de 2026-12-14
+
+Ambiente: Node 24, x86_64, sem navegador/GPU real. Culto simulado
+de 2h continua sendo homologação real (piloto, `docs/PILOT.md`) —
+nada aqui simula aprovação física.
+
+| Item | Resultado |
+| --- | --- |
+| Busca na biblioteca (2.500 músicas, sem acento) | ~1,26 ms/busca (lógica pura, 50 buscas em 63 ms) |
+| Estáticos do build web (`.next/static`) | 1,8 MB no total; maior chunk ~230 KB |
+| Bíblia embutida (66 livros, sob demanda) | 4,0 MB no total; preparo offline confirmado arquivo a arquivo (P1-5) |
+| Suíte unitária | 488 testes em ~14 s |
+| Build web | verde, rotas intactas |
+
+Sem medição de animação em GPU fraca, segundo monitor,
+WebView2/Windows ou leitor de tela neste ambiente — prova no
+piloto (projetor, offline 2h, computador fraco).

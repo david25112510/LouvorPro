@@ -463,6 +463,9 @@ export const registerSchema = z.object({
 export const loginSchema = z.object({
   email: emailField,
   password: z.string().min(1, "Informe a senha.").max(72),
+  // Saneamento P1-6: código MFA (TOTP ou recuperação), quando a
+  // conta ativou o segundo fator.
+  mfaCode: z.string().trim().max(20).optional(),
 });
 
 export const forgotPasswordSchema = z.object({ email: emailField });

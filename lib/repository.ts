@@ -76,6 +76,59 @@ import {
   type WindowGeometry,
 } from "./outputs";
 import type { OutputRole, ServicePlan, Settings, Song } from "./types";
+import {
+  isScopedKeyFor,
+  LOCAL_CONTEXT,
+  scopedStorageKey,
+  storageContextId,
+  type StorageContext,
+} from "./namespace";
+
+export type { StorageContext };
+
+/**
+ * Contexto ativo de armazenamento (Saneamento P0-2). Começa no modo
+ * local (chaves legadas); ao logar, o operador troca para o namespace
+ * da conta (id imutável) e tudo — biblioteca, planos, configurações,
+ * temas, mídia, histórico, backups, fila, metadados de sync — passa a
+ * ler/gravar só ali. Trocar de conta nunca mescla namespaces.
+ */
+let activeContext: StorageContext = LOCAL_CONTEXT;
+
+export function getStorageContext(): StorageContext {
+  return activeContext;
+}
+
+export function setStorageContext(context: StorageContext): StorageContext {
+  const previous = activeContext;
+  activeContext = context;
+  return previous;
+}
+
+/** Executa leitura pontual em outro contexto (ex.: importação explícita do legado). */
+export function withStorageContext<T>(
+  context: StorageContext,
+  work: () => T,
+): T {
+  const previous = setStorageContext(context);
+  try {
+    return work();
+  } finally {
+    activeContext = previous;
+  }
+}
+
+function physicalKey(key: string): string {
+  return scopedStorageKey(key, activeContext);
+}
+
+/** Evento `storage` de outra aba pertence a esta chave neste contexto? */
+export function isActiveStorageKey(
+  physical: string | null,
+  baseKey: string,
+): boolean {
+  return isScopedKeyFor(physical, baseKey, activeContext);
+}
 
 export { DEFAULT_SETTINGS };
 
@@ -252,7 +305,7 @@ function notifyStorageError(key: string): void {
 
 function readRaw(key: string): string | null {
   try {
-    return browserStorage.get(key);
+    return browserStorage.get(physicalKey(key));
   } catch {
     return null;
   }
@@ -282,7 +335,7 @@ function readStorageMeta(): Record<string, number> {
 function markStorageWritten(key: string, at: number): void {
   try {
     browserStorage.set(
-      KEYS.storageMeta,
+      physicalKey(KEYS.storageMeta),
       JSON.stringify({ ...readStorageMeta(), [key]: at }),
     );
   } catch {
@@ -292,15 +345,16 @@ function markStorageWritten(key: string, at: number): void {
 
 /** Grava e devolve true/false; em falha, notifica os ouvintes. */
 export function writeLocal(key: string, value: unknown): boolean {
+  const physical = physicalKey(key);
   try {
     const text = JSON.stringify(value);
-    browserStorage.set(key, text);
+    browserStorage.set(physical, text);
     // Fase 14: espelho durável dos dados grandes no IndexedDB
     // (assíncrono/coalescido; falha do espelho nunca trava o culto).
     if (MIRRORED_STORAGE_KEYS.includes(key)) {
       const at = Date.now();
-      markStorageWritten(key, at);
-      scheduleIdbMirror(key, { value: text, savedAt: at });
+      markStorageWritten(physical, at);
+      scheduleIdbMirror(physical, { value: text, savedAt: at });
     }
     for (const listener of storageSuccessListeners) {
       try {
@@ -316,7 +370,7 @@ export function writeLocal(key: string, value: unknown): boolean {
     // continua false para o banner honesto aparecer.
     if (MIRRORED_STORAGE_KEYS.includes(key)) {
       try {
-        scheduleIdbMirror(key, {
+        scheduleIdbMirror(physical, {
           value: JSON.stringify(value),
           savedAt: Date.now(),
         });
@@ -330,10 +384,11 @@ export function writeLocal(key: string, value: unknown): boolean {
 }
 
 function removeLocal(key: string): boolean {
+  const physical = physicalKey(key);
   try {
-    browserStorage.remove(key);
+    browserStorage.remove(physical);
     if (MIRRORED_STORAGE_KEYS.includes(key)) {
-      scheduleIdbMirror(key, null);
+      scheduleIdbMirror(physical, null);
     }
     return true;
   } catch {
@@ -431,8 +486,10 @@ export function parseStoredActiveService(raw: string | null): string | null {
 export function loadSongs(): Song[] {
   const songs = parseSongs(readJson(KEYS.songs));
   const setlist = parseSetlist(readJson(KEYS.setlist));
+  // P0-2: exemplo só nasce no modo local; namespace de conta vazio
+  // espera a nuvem/importação explícita, sem dado fictício.
   const decision = decideSeed({
-    seeded: isSeeded(),
+    seeded: isSeeded() || activeContext.kind !== "local",
     songsCount: songs.length,
     setlistCount: setlist.length,
   });
@@ -767,13 +824,21 @@ export async function migrateStorageToIndexedDb(): Promise<StorageMigrationResul
   if (!isIndexedDbAvailable()) {
     return { available: false, steps: [], restoredKeys: [], copiedKeys: [] };
   }
-  const keys = [...MIRRORED_STORAGE_KEYS];
+  // Espelho IndexedDB usa as mesmas chaves físicas do contexto ativo
+  // (P0-2): conta A nunca restaura espelho da conta B.
+  const keys = MIRRORED_STORAGE_KEYS.map((key) => physicalKey(key));
   const idbEntries = await idbGetMany(keys);
   const marks = readStorageMeta();
   const steps = planStorageMigration(
     keys.map((key) => ({
       key,
-      localValue: readRaw(key),
+      localValue: (() => {
+        try {
+          return browserStorage.get(key);
+        } catch {
+          return null;
+        }
+      })(),
       localSavedAt: marks[key] ?? null,
       idbValue: idbEntries.get(key)?.value ?? null,
       idbSavedAt: idbEntries.get(key)?.savedAt ?? null,
@@ -807,7 +872,12 @@ export async function migrateStorageToIndexedDb(): Promise<StorageMigrationResul
       step.action === "copiar-para-idb" ||
       step.action === "conflito-local-vence"
     ) {
-      const localValue = readRaw(step.key);
+      let localValue: string | null = null;
+      try {
+        localValue = browserStorage.get(step.key);
+      } catch {
+        localValue = null;
+      }
       if (localValue === null) continue;
       const savedAt = marks[step.key] ?? Date.now();
       if (await idbSet(step.key, { value: localValue, savedAt })) {
@@ -888,6 +958,7 @@ export function publishLocalState(state: LocalState, originId: string): void {
   const message: LocalStateMessage = {
     type: "local-state",
     originId,
+    contextId: storageContextId(activeContext),
     songs,
     setlist: active
       ? deriveSetlist(active, songs)
@@ -908,6 +979,13 @@ export function subscribeLocalState(
   return browserChannel(OPERATOR_CHANNEL).subscribe((data) => {
     const message = parseLocalStateMessage(data);
     if (!message || message.originId === ownOriginId) return;
+    // P0-2: aba em outra conta/contexto não injeta estado nesta.
+    if (
+      message.contextId !== undefined &&
+      message.contextId !== storageContextId(activeContext)
+    ) {
+      return;
+    }
     const active = activeService(message.services, message.activeServiceId);
     onState({
       songs: message.songs,

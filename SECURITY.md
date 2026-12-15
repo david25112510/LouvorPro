@@ -191,6 +191,32 @@ instalação. Conta no desktop depende da nuvem e de desenho de
 sessão cross-origin — o cookie httpOnly da web não é reutilizado
 por improviso.
 
+## Auditoria OWASP do saneamento (P1-6, 2026-12-14)
+
+Revisão sobre a base da Fase 17, com correções onde havia lacuna:
+
+| Área | Estado encontrado | Ação no saneamento |
+| --- | --- | --- |
+| Controle de acesso / IDOR / multi-igreja | Permissão conferida no servidor, 404 sem vínculo, filtros repetem dono/igreja | Mantido; isolamento local por conta/igreja (P0-2) e fila remota cancelada na revogação (P0-1) |
+| XSS | Sem `dangerouslySetInnerHTML`/`eval`; React escapa; CSP por classe de rota | Mantido e travado por teste; `unsafe-inline` de script segue declarado (runtime do Next + shell offline) |
+| CSRF | Origin conferida no proxy + sameSite=lax + JSON | Mantido |
+| SQLi | Prisma parametrizado; `$queryRaw` só com SQL fixo | Mantido |
+| Enumeração de contas | Cadastro respondia 409 confirmando e-mail existente | **Corrigido**: resposta genérica 202 + tempo equalizado; login já era genérico com hash descartável |
+| Rate limit | Distribuído (PostgreSQL) + bloqueio progressivo | Mantido; MFA entra no mesmo limite |
+| Upload/mídia | Data URL com tipo e tamanho real conferidos; URL externa só https (tema) | Mantido; conteúdo externo identificado no preparo offline (P1-5) |
+| Sessões/tokens/dispositivos | Hash, expiração, inatividade, revogação por aparelho | Mantido + revogação remota cancela fila (P0-1) |
+| MFA | Não existia | **Implementado**: TOTP opt-in (administradores primeiro), segredo cifrado AES-256-GCM, códigos de recuperação de uso único só como hash, anti-replay por passo, desativação com senha+código. Exigência obrigatória é decisão futura configurável — ninguém é trancado |
+| Segredos/logs | Hash com segredo, logs redigidos, sem IP/UA na auditoria remota | Mantido; segredo MFA nunca em claro no banco nem em log |
+| Recuperação/convites | Uso único, expiração, só hash, resposta genérica | Mantido |
+| CSP/headers | Por classe de rota, frame-ancestors fechado | Mantido |
+
+Privacidade/LGPD: exportação, exclusão com graça, retenção e
+inventário são **implementação técnica** executável e testada;
+**conformidade jurídica** (bases legais, DPO, contratos com
+operadores, menores, termos) continua pendente de revisão do
+responsável/jurídico — checklist em `docs/PRIVACY.md`. Técnica
+pronta não é parecer jurídico.
+
 ## Limites conhecidos (declarados)
 
 | Limite | Risco | Fase/decisão |
@@ -199,7 +225,7 @@ por improviso.
 | `npm audit` retorna 403 neste ambiente | Dependências não auditadas aqui; nenhuma dependência nova entrou na Fase 17 | Rodar `npm audit` fora daqui / CI |
 | Sem CI (aguarda permissão de workflows do David) | Regressão pode passar sem rede de segurança automática | Fase 21 (CI antecipado) |
 | Sem teste de penetração externo | Auditoria foi de código, não de ataque real | Antes de lançamento comercial |
-| Cadastro enumera e-mail (409) | Descobrir se um e-mail tem conta | Aceito por UX; reavaliar com provedor ligado |
+| Cadastro enumerava e-mail (409) | Descobrir se um e-mail tem conta | **Corrigido no saneamento P1-6**: resposta genérica 202 |
 | `script-src 'unsafe-inline'` | XSS, se existisse injeção, executaria inline | Aceito: sem injeção conhecida, sem script de terceiro, nonce quebraria o offline |
 | Dados locais sem criptografia | Quem tem o navegador lê a biblioteca local | Aceito no modo local |
 | Servidor local do remoto em HTTP na rede da igreja | Quem está na rede pode tentar parear (precisa código + aprovação) | Aceito para rede confiável; nunca expor à internet |
