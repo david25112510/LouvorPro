@@ -14,6 +14,7 @@ export async function GET() {
   const user = mode === "nuvem" ? await currentUser() : null;
   return NextResponse.json({
     mode,
+    unavailable: mode === "indisponivel",
     requiresLogin: mode === "nuvem",
     operatorAuthenticated: mode === "local" ? null : Boolean(user),
     serverTime: Date.now(),

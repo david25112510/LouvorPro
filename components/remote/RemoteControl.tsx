@@ -42,7 +42,7 @@ interface SessionResponse {
   state: RemoteStateSnapshot | null;
   lastCommand: {
     clientCommandId: string;
-    status: "queued" | "applied" | "expired" | "ignored" | "rejected";
+    status: "queued" | "applied" | "expired" | "ignored" | "rejected" | "cancelled";
     type: RemoteCommandType;
   } | null;
   serverTime: number;

@@ -10,6 +10,14 @@ objetivos e estado. Uma fase só é considerada concluída quando os critérios 
 aceite dela — e os critérios gerais abaixo — são verificados, não apenas
 quando o código é escrito.
 
+**Estado em 2026-12-14: as Fases 1–21 estão mergeadas na `main`.** A
+Fase 22 foi interrompida pela ordem de saneamento do David (operação de
+estabilização antes de qualquer funcionalidade nova; ver
+`docs/AUDITORIA-ESTABILIZACAO.md`). O que vem depois — saneamento,
+piloto real, nuvem ligada, CI, instalador assinado e provedor de
+e-mail — depende de decisão do David (seção própria no fim deste
+documento).
+
 ## Base: MVP entregue (Fases 0–3 + redesign do telão)
 
 Mergeado na `main` via PRs #1–#4 em 2026-12-12. É a base sobre a qual a
@@ -663,7 +671,7 @@ SaaS (22).
   decisão do David); CI Windows aguardando permissão de workflows;
   `npm audit` 403 aqui.
 
-### Fase 21 — Testes e homologação · implementada, aguardando publicação/merge
+### Fase 21 — Testes e homologação · mergeada (PR #25)
 
 - **Objetivo:** cada mudança verificada automaticamente antes do merge e
   homologação real com roteiro executável, sem confundir teste com piloto.
@@ -673,8 +681,8 @@ SaaS (22).
 - **Critérios de aceite:** PR sem CI verde não mergeia; E2E cobre os fluxos
   críticos e roda em tempo aceitável; regressões viram teste antes da
   correção. Estratégia em `docs/TESTING.md`.
-- **Estado:** implementada em 2026-12-14 no staging local, aguardando
-  publicação/merge. Auditoria da suíte por área crítica (nenhum teste
+- **Estado:** implementada em 2026-12-14 e mergeada na `main` (PR #25).
+  Auditoria da suíte por área crítica (nenhum teste
   vazio/duplicado; 46 leituras estáticas e 1 teste de tempo declarados
   como trava, não como comportamento), 39 testes novos — culto completo
   simulado sobre a lógica pura (plano, frases, tela preta, palco
@@ -690,7 +698,7 @@ SaaS (22).
   workflows (arquivo pronto), integração da API e E2E Playwright
   dependem de nuvem ligada/navegador no CI, `npm audit` 403 aqui.
 
-### Fase 22 — Preparação comercial SaaS · planejada
+### Fase 22 — Preparação comercial SaaS · interrompida pelo saneamento
 
 - **Objetivo:** transformar o produto validado em serviço vendável para
   igrejas.
@@ -699,6 +707,33 @@ SaaS (22).
   Só depois do piloto e de demanda validada fora da igreja do David.
 - **Critérios de aceite:** uma igreja externa usa pagando, com dados isolados
   das demais; cobrança e cancelamento funcionam; custo por igreja conhecido.
+- **Estado:** interrompida pela ordem de saneamento do David em
+  2026-12-14, antes de publicação. O resíduo implementado foi
+  preservado fora do repositório e removido do staging; nenhuma
+  cobrança, plano ou página comercial entra sem nova decisão dele,
+  depois do saneamento e do piloto.
+
+## Próximo ciclo — depende de decisão do David
+
+Nada abaixo está autorizado nem agendado; cada item é decisão do
+David, na ordem que ele escolher:
+
+1. **Piloto real** (`docs/PILOT.md`): os 9 blocos no equipamento e na rede
+   da igreja, depois um culto real — é o que separa "pronto para a igreja
+   do David" de "pronto para outras igrejas" (D30).
+2. **Nuvem ligada**: criar o Neon, preencher variáveis no Vercel, rodar
+   migrations contra PostgreSQL real, `db:check`, backup/restauração
+   testados (`docs/DATABASE.md`).
+3. **CI no GitHub Actions**: subir `.github/workflows/ci.yml` (permissão
+   de workflows) para test/lint/typecheck/build a cada PR.
+4. **Instalador Windows homologado e assinado**: validar em Windows real
+   (checklist em `docs/DESKTOP.md`); assinatura e updater são despesa e
+   decisão do David.
+5. **Provedor de e-mail**: configurar e testar confirmação/recuperação
+   (`docs/DATABASE.md`); sem ele, os limites seguem declarados.
+6. **Fase 22 (SaaS), se um dia**: só depois do saneamento, do piloto e
+   de demanda validada fora da igreja do David, com nova decisão dele.
+   O modo local continua gratuito e completo em qualquer cenário.
 
 ## Como este roadmap muda
 

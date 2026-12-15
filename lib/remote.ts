@@ -504,11 +504,80 @@ export interface QueuedRemoteCommand extends RemoteCommandInput {
  * servidor: heartbeat repetido não avança duas vezes).
  */
 export function shouldApplyCommand(input: {
-  command: Pick<QueuedRemoteCommand, "id" | "expiresAt">;
+  command: Pick<QueuedRemoteCommand, "id" | "expiresAt"> &
+    Partial<Pick<QueuedRemoteCommand, "deviceId" | "type">>;
   appliedIds: ReadonlySet<string>;
   now: number;
+  /**
+   * Saneamento P0-1: dispositivos revogados/recusados NESTA sessão do
+   * operador. Comando em trânsito (despachado antes da revogação,
+   * entregue num heartbeat que já estava a caminho) não é aplicado.
+   */
+  locallyRevokedDeviceIds?: ReadonlySet<string>;
+  /**
+   * Saneamento P0-1: visão atual dos dispositivos (mesma resposta do
+   * heartbeat). Se o dispositivo não consta aprovado vigente com
+   * papel que permite o comando, não aplica.
+   */
+  devices?: readonly RemoteDeviceView[];
 }): boolean {
-  return !input.appliedIds.has(input.command.id) && input.now < input.command.expiresAt;
+  if (input.appliedIds.has(input.command.id)) return false;
+  if (input.now >= input.command.expiresAt) return false;
+  if (input.command.deviceId && input.locallyRevokedDeviceIds?.has(input.command.deviceId)) return false;
+  if (input.devices) {
+    const device = input.devices.find((d) => d.id === input.command.deviceId);
+    if (!device || device.status !== "approved") return false;
+    if (input.command.type && !canRoleCommand(device.role, input.command.type)) return false;
+  }
+  return true;
+}
+
+/**
+ * Saneamento P0-1 — decisão de despacho no servidor, revalidando o
+ * dispositivo no momento de entregar a fila ao operador (não basta
+ * ter sido válido no enqueue): revogado/recusado/expirado/ausente
+ * cancela; papel que não permite mais rejeita; vencido expira.
+ */
+export type CommandDispatchDecision =
+  | "despachar"
+  | "cancelado"
+  | "rejeitado"
+  | "expirado";
+
+export function commandDispatchDecision(input: {
+  device: RemoteDeviceState | null | undefined;
+  command: Pick<QueuedRemoteCommand, "type" | "expiresAt">;
+  now: number;
+}): CommandDispatchDecision {
+  if (input.now >= input.command.expiresAt) return "expirado";
+  if (!input.device || !canDeviceAct(input.device, input.now)) {
+    return "cancelado";
+  }
+  if (!canRoleCommand(input.device.role, input.command.type)) {
+    return "rejeitado";
+  }
+  return "despachar";
+}
+
+/**
+ * Saneamento P0-1 — modo do canal remoto. Sem banco, o modo local
+ * (sem autenticação de conta) só existe com opt-in explícito do
+ * servidor da igreja (`LOUVORPRO_REMOTE_LOCAL=1`) ou em
+ * desenvolvimento: implantação pública sem banco NÃO habilita
+ * pareamento sem autenticação por acidente.
+ */
+export type RemoteMode = "nuvem" | "local" | "indisponivel";
+
+export function resolveRemoteMode(input: {
+  databaseConfigured: boolean;
+  localOptIn: boolean;
+  nodeEnv: string | undefined;
+}): RemoteMode {
+  if (input.databaseConfigured) return "nuvem";
+  if (input.localOptIn || input.nodeEnv === "development" || input.nodeEnv === "test") {
+    return "local";
+  }
+  return "indisponivel";
 }
 
 export function commandExpiry(now: number): number {
@@ -693,7 +762,7 @@ export const remoteOperatorHeartbeatSchema = z.object({
     .array(
       z.object({
         id: z.string().min(1).max(120),
-        result: z.enum(["applied", "expired", "ignored"]),
+        result: z.enum(["applied", "expired", "ignored", "cancelled"]),
       }),
     )
     .max(100)
@@ -775,7 +844,7 @@ export interface RemoteAuditView {
   deviceName: string;
   type: RemoteCommandType;
   label: string;
-  status: "queued" | "applied" | "expired" | "ignored" | "rejected";
+  status: "queued" | "applied" | "expired" | "ignored" | "rejected" | "cancelled";
   createdAt: number;
   appliedAt?: number;
 }
