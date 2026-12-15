@@ -1,15 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOfflinePreparation } from "@/hooks/useOfflinePreparation";
 import type { AccountUser } from "@/components/AccountPanel";
-import { BIBLE_BOOKS } from "@/lib/bible";
 import { newId } from "@/lib/lyrics";
 import {
   ackOperation,
-  buildOfflinePrecacheUrls,
   createSyncOperation,
   describePending,
-  emptySyncQueue,
   enqueueOperation,
   itemFingerprints,
   markOperationAttempt,
@@ -28,20 +26,19 @@ import {
 import {
   applyAppUpdate,
   checkForAppUpdate,
-  clearOldAppCaches,
-  precacheForOffline,
   subscribeAppUpdate,
 } from "@/lib/platform/sw-update";
 import { apiUrl, cloudStatus } from "@/lib/platform/api";
 import {
   createRestorePoint,
+  getStorageContext,
+  isActiveStorageKey,
   loadInitialLocalState,
   loadLocalSnapshot,
   loadLocalUpdatedAt,
   loadServiceMode,
   loadSyncHistory,
   loadSyncMeta,
-  loadSyncOwner,
   loadSyncQueue,
   migrateStorageToIndexedDb,
   onStorageWriteError,
@@ -64,8 +61,9 @@ import {
   saveSyncMeta,
   saveSyncOwner,
   saveSyncQueue,
+  setStorageContext,
   STORAGE_KEYS,
-  storageUsage,
+  withStorageContext,
   subscribeLocalState,
   type LocalState,
 } from "@/lib/repository";
@@ -77,6 +75,12 @@ import {
   ensureServices,
 } from "@/lib/service-plan";
 import { shouldOfferImport, type SyncSnapshot } from "@/lib/sync";
+import {
+  createSessionGeneration,
+  LOCAL_CONTEXT,
+  planContextSwitch,
+  type StorageContext,
+} from "@/lib/namespace";
 import type { ServicePlan, Settings, Song, SyncMeta } from "@/lib/types";
 
 /** Conflito aguardando decisão do operador (nunca sobrescreve sozinho). */
@@ -90,12 +94,7 @@ export interface PendingConflict {
   operationId?: string;
 }
 
-export interface StorageInfo {
-  usageBytes: number | null;
-  quotaBytes: number | null;
-  localBytes: number;
-  indexedDbAvailable: boolean;
-}
+export type { StorageInfo } from "@/hooks/useOfflinePreparation";
 
 const EPOCH_ISO = new Date(0).toISOString();
 
@@ -155,7 +154,6 @@ export function useAppState(onRemoteApplied: () => void) {
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [updateAvailable, setUpdateAvailable] = useState(false);
   const [updateDismissed, setUpdateDismissed] = useState(false);
-  const [storageInfo, setStorageInfo] = useState<StorageInfo | null>(null);
 
   const userRef = useRef<AccountUser | null>(null);
   const hydratedRef = useRef(false);
@@ -169,6 +167,11 @@ export function useAppState(onRemoteApplied: () => void) {
   /** Último estado compartilhado entre abas (conflitos entre abas). */
   const sharedBaseRef = useRef<SyncSnapshot | null>(null);
   const pendingConflictRef = useRef<PendingConflict | null>(null);
+  // Saneamento P0-2/P0-3: geração de sessão — resposta atrasada de
+  // conta/contexto anterior é descartada; requisições em voo são
+  // canceladas na troca.
+  const sessionGenRef = useRef(createSessionGeneration());
+  const inFlightRef = useRef<AbortController | null>(null);
   const serviceModeRef = useRef(serviceMode);
   const lastLocalEditRef = useRef(0);
   const [mountedAt] = useState(() => Date.now());
@@ -216,6 +219,9 @@ export function useAppState(onRemoteApplied: () => void) {
     },
     [],
   );
+
+  const { storageInfo, refreshStorageInfo, prepareOffline, clearOldCaches } =
+    useOfflinePreparation(recordHistory);
 
   const persistQueue = useCallback((next: SyncQueueState) => {
     queueRef.current = next;
@@ -352,6 +358,8 @@ export function useAppState(onRemoteApplied: () => void) {
   const flushQueue = useCallback(
     async (force: boolean) => {
       if (!userRef.current || flushingRef.current) return;
+      const generation = sessionGenRef.current.current;
+      const ownerId = userRef.current.id;
       if (pendingConflictRef.current?.source === "nuvem") return;
       flushingRef.current = true;
       try {
@@ -366,14 +374,23 @@ export function useAppState(onRemoteApplied: () => void) {
           const meta = getMeta();
           let response: Response;
           try {
+            const controller = new AbortController();
+            inFlightRef.current = controller;
             response = await fetch(apiUrl("/api/state"), {
               method: "PUT",
+              signal: controller.signal,
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 ...operation.snapshot,
                 syncMeta: meta,
                 syncOperationId: operation.id,
                 syncBaseUpdatedAt: meta.baseUpdatedAt ?? EPOCH_ISO,
+                // P0-3: base por versão (controle otimista atômico).
+                ...(meta.serverVersion !== undefined
+                  ? { syncBaseVersion: meta.serverVersion }
+                  : meta.baseUpdatedAt
+                    ? {}
+                    : { syncBaseVersion: 0 }),
               }),
             });
           } catch {
@@ -397,6 +414,14 @@ export function useAppState(onRemoteApplied: () => void) {
             );
             break;
           }
+          // Troca de conta durante o sync: resposta da sessão
+          // anterior nunca altera o contexto atual.
+          if (
+            !sessionGenRef.current.isCurrent(generation) ||
+            userRef.current?.id !== ownerId
+          ) {
+            break;
+          }
           const data = (await response.json().catch(() => null)) as {
             snapshot?: unknown;
             deduplicated?: boolean;
@@ -418,6 +443,9 @@ export function useAppState(onRemoteApplied: () => void) {
                 ...getMeta(),
                 baseUpdatedAt: remote.updatedAt,
                 baseFingerprints: itemFingerprints(remote),
+                ...(remote.syncMeta?.serverVersion !== undefined
+                  ? { serverVersion: remote.syncMeta.serverVersion }
+                  : {}),
               });
               baseSnapshotRef.current = remote;
               persistQueue(ackOperation(queueRef.current, operation.id));
@@ -471,8 +499,17 @@ export function useAppState(onRemoteApplied: () => void) {
             break;
           }
           setServerReachable(true);
+          // P0-3: o servidor devolve o estado real gravado; se ele
+          // difere do enviado (ex.: tombstone barrou ressurreição),
+          // o cliente converge para o servidor em vez do eco local.
+          const serverDiffers =
+            JSON.stringify(itemFingerprints(remote)) !==
+            JSON.stringify(itemFingerprints(operation.snapshot));
+          if (serverDiffers) {
+            applySnapshotToState(remote, { resetCurrent: false });
+          }
           const confirmed: SyncSnapshot = {
-            ...operation.snapshot,
+            ...(serverDiffers ? remote : operation.snapshot),
             updatedAt: remote.updatedAt,
           };
           persistQueue(ackOperation(queueRef.current, operation.id));
@@ -715,23 +752,23 @@ export function useAppState(onRemoteApplied: () => void) {
       applyFromOtherTab(state),
     );
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEYS.serviceMode) {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.serviceMode)) {
         setServiceMode(loadServiceMode());
         return;
       }
       if (event.newValue === null) return;
       const current = stateRef.current;
-      if (event.key === STORAGE_KEYS.songs) {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.songs)) {
         applyFromOtherTab(
           { ...current, songs: parseStoredSongs(event.newValue) },
           true,
         );
-      } else if (event.key === STORAGE_KEYS.services) {
+      } else if (isActiveStorageKey(event.key, STORAGE_KEYS.services)) {
         applyFromOtherTab(
           { ...current, services: parseStoredServices(event.newValue) },
           true,
         );
-      } else if (event.key === STORAGE_KEYS.activeService) {
+      } else if (isActiveStorageKey(event.key, STORAGE_KEYS.activeService)) {
         applyFromOtherTab(
           {
             ...current,
@@ -739,7 +776,7 @@ export function useAppState(onRemoteApplied: () => void) {
           },
           true,
         );
-      } else if (event.key === STORAGE_KEYS.setlist) {
+      } else if (isActiveStorageKey(event.key, STORAGE_KEYS.setlist)) {
         if (current.services.length === 0) {
           applyFromOtherTab(
             {
@@ -752,7 +789,7 @@ export function useAppState(onRemoteApplied: () => void) {
             true,
           );
         }
-      } else if (event.key === STORAGE_KEYS.settings) {
+      } else if (isActiveStorageKey(event.key, STORAGE_KEYS.settings)) {
         const absent = {
           themesAbsent: true,
           audioAbsent: true,
@@ -795,27 +832,18 @@ export function useAppState(onRemoteApplied: () => void) {
 
   /** Ao logar: nuvem vazia oferece importar; senão mescla item a item. */
   const reconcile = useCallback(
-    async (account: AccountUser) => {
-      // Fila de outra conta não pode subir para esta: os dados locais
-      // continuam aqui e a mesclagem abaixo decide o que sobe.
-      const owner = loadSyncOwner();
-      if (owner && owner !== account.email) {
-        persistQueue(emptySyncQueue());
-        baseSnapshotRef.current = null;
-        persistMeta({
-          ...getMeta(),
-          baseUpdatedAt: null,
-          baseFingerprints: {},
-          lastSyncedAt: null,
-        });
-        recordHistory(
-          "fila",
-          "Conta diferente da anterior neste aparelho: a fila antiga foi descartada (os dados locais continuam aqui).",
-        );
-      }
-      saveSyncOwner(account.email);
+    async (account: AccountUser, generation: number) => {
+      // Saneamento P0-2: o contexto já é o namespace desta conta —
+      // fila/meta/dados são só dela; nada da conta anterior (nem do
+      // modo local legado) entra aqui sem importação explícita.
+      saveSyncOwner(account.id);
       try {
-        const response = await fetch(apiUrl("/api/state"));
+        const controller = new AbortController();
+        inFlightRef.current = controller;
+        const response = await fetch(apiUrl("/api/state"), {
+          signal: controller.signal,
+        });
+        if (!sessionGenRef.current.isCurrent(generation)) return;
         if (!response.ok) throw new Error(`HTTP ${response.status}`);
         const data = (await response.json()) as { snapshot?: unknown };
         const parsedRemote = parseStoredSnapshot(data.snapshot);
@@ -840,7 +868,13 @@ export function useAppState(onRemoteApplied: () => void) {
           ),
         };
         const local = loadLocalSnapshot();
-        if (shouldOfferImport(local, remote)) {
+        const legacy = withStorageContext(LOCAL_CONTEXT, () =>
+          loadLocalSnapshot(),
+        );
+        if (
+          shouldOfferImport(local, remote) ||
+          shouldOfferImport(legacy, remote)
+        ) {
           setImportOffer(true);
           setSyncStatus("conta vazia — importe os dados locais quando quiser");
           return;
@@ -940,28 +974,89 @@ export function useAppState(onRemoteApplied: () => void) {
       flushQueue,
       getMeta,
       persistMeta,
-      persistQueue,
       recordHistory,
     ],
   );
 
+  /**
+   * Troca de contexto (Saneamento P0-2): suspende o sync anterior,
+   * cancela requisições em voo, preserva os dados do contexto
+   * anterior isolados no namespace dele, limpa o estado ativo e
+   * carrega só o novo contexto. Nunca mescla contas diferentes.
+   */
+  const switchContext = useCallback((next: StorageContext) => {
+    const plan = planContextSwitch(getStorageContext(), next);
+    if (!plan.changed) return sessionGenRef.current.current;
+    const generation = sessionGenRef.current.advance();
+    inFlightRef.current?.abort();
+    inFlightRef.current = null;
+    if (syncTimerRef.current) window.clearTimeout(syncTimerRef.current);
+    flushingRef.current = false;
+    setStorageContext(next);
+    const initial = loadInitialLocalState();
+    applyingRemoteRef.current = true;
+    setSongs(initial.songs);
+    setServices(initial.services);
+    setActiveServiceId(initial.activeServiceId);
+    setSettings(initial.settings);
+    stateRef.current = {
+      songs: initial.songs,
+      setlist: initial.setlist,
+      settings: initial.settings,
+      services: initial.services,
+      activeServiceId: initial.activeServiceId,
+    };
+    const queue = loadSyncQueue();
+    queueRef.current = queue;
+    setQueue(queue);
+    setHistory(loadSyncHistory());
+    metaRef.current = null;
+    baseSnapshotRef.current = null;
+    sharedBaseRef.current = null;
+    pendingConflictRef.current = null;
+    setPendingConflict(null);
+    window.setTimeout(() => {
+      applyingRemoteRef.current = false;
+    }, 0);
+    // Espelho durável (IndexedDB) do novo contexto, se houver.
+    void migrateStorageToIndexedDb().then((migration) => {
+      if (
+        migration.restoredKeys.length > 0 &&
+        sessionGenRef.current.isCurrent(generation)
+      ) {
+        const restored = loadInitialLocalState();
+        applyingRemoteRef.current = true;
+        setSongs(restored.songs);
+        setServices(restored.services);
+        setActiveServiceId(restored.activeServiceId);
+        setSettings(restored.settings);
+        const restoredQueue = loadSyncQueue();
+        queueRef.current = restoredQueue;
+        setQueue(restoredQueue);
+        window.setTimeout(() => {
+          applyingRemoteRef.current = false;
+        }, 0);
+      }
+    });
+    return generation;
+  }, []);
+
   const handleAuth = useCallback(
     (account: AccountUser | null) => {
+      const generation = switchContext(
+        account ? { kind: "user", userId: account.id } : LOCAL_CONTEXT,
+      );
       userRef.current = account;
       setUser(account);
       setImportOffer(false);
       if (account) {
         setCloudConfigured(true);
-        void reconcile(account);
+        void reconcile(account, generation);
       } else {
-        setSyncStatus(
-          queueRef.current.operations.length > 0
-            ? describePending(queueRef.current, Date.now())
-            : "sincronizado",
-        );
+        setSyncStatus("modo local — dados só neste aparelho");
       }
     },
-    [reconcile],
+    [reconcile, switchContext],
   );
 
   /**
@@ -1031,10 +1126,6 @@ export function useAppState(onRemoteApplied: () => void) {
       tabId,
     ],
   );
-
-  const refreshStorageInfo = useCallback(async () => {
-    setStorageInfo(await storageUsage());
-  }, []);
 
   // Abertura: metadados, migração IndexedDB sem perda, sessão,
   // online/offline, atualização do app e envio da fila ao reconectar.
@@ -1139,12 +1230,20 @@ export function useAppState(onRemoteApplied: () => void) {
   /** Primeiro login com conta vazia: envia os dados locais para a nuvem. */
   const importLocal = useCallback(() => {
     setImportOffer(false);
-    const local = loadLocalSnapshot();
-    const snapshot = { ...local, updatedAt: new Date().toISOString() };
+    // Importação EXPLÍCITA (P0-2): dados do namespace da conta ou,
+    // se ele estiver vazio, os dados legados do modo local — nunca
+    // mesclagem automática entre contextos.
+    const own = loadLocalSnapshot();
+    const source =
+      own.songs.length > 0
+        ? own
+        : withStorageContext(LOCAL_CONTEXT, () => loadLocalSnapshot());
+    const snapshot = { ...source, updatedAt: new Date().toISOString() };
+    applySnapshotToState(snapshot, { resetCurrent: true });
     saveLocalUpdatedAt(snapshot.updatedAt);
     enqueueSnapshotForSync(snapshot);
     void flushQueue(true);
-  }, [enqueueSnapshotForSync, flushQueue]);
+  }, [applySnapshotToState, enqueueSnapshotForSync, flushQueue]);
 
   const dismissImport = useCallback(() => setImportOffer(false), []);
 
@@ -1188,33 +1287,6 @@ export function useAppState(onRemoteApplied: () => void) {
   }, [recordHistory]);
 
   const dismissUpdate = useCallback(() => setUpdateDismissed(true), []);
-
-  /** Preparo antes do culto: baixa shell + Bíblia para abrir offline. */
-  const prepareOffline = useCallback(async () => {
-    const urls = buildOfflinePrecacheUrls(BIBLE_BOOKS.map((book) => book.code));
-    const ok = await precacheForOffline(urls);
-    recordHistory(
-      "armazenamento",
-      ok
-        ? "Preparo offline feito: app e Bíblia guardados neste aparelho."
-        : "Não consegui preparar o offline agora (sem conexão ou sem service worker). Tente com internet antes do culto.",
-    );
-    void refreshStorageInfo();
-    return ok;
-  }, [recordHistory, refreshStorageInfo]);
-
-  /** Limpeza segura: só caches antigos do LouvorPro, nunca dados. */
-  const clearOldCaches = useCallback(async () => {
-    const removed = await clearOldAppCaches();
-    recordHistory(
-      "armazenamento",
-      removed > 0
-        ? `Caches antigos limpos (${removed}). Seus dados não foram tocados.`
-        : "Nenhum cache antigo para limpar. Seus dados não foram tocados.",
-    );
-    void refreshStorageInfo();
-    return removed;
-  }, [recordHistory, refreshStorageInfo]);
 
   return {
     songs,

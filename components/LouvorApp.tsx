@@ -113,6 +113,7 @@ import {
   saveChurchLogo,
   saveOperatorSession,
   snoozeBackupReminderNow,
+  isActiveStorageKey,
   STORAGE_KEYS,
   type ThemeMediaMap,
 } from "@/lib/repository";
@@ -232,7 +233,7 @@ export function LouvorApp() {
   }, []);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEYS.themeMedia) reloadThemeMedia();
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.themeMedia)) reloadThemeMedia();
     };
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
@@ -291,7 +292,7 @@ export function LouvorApp() {
   const sessionReadyRef = useRef(false);
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEYS.backupMeta) {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.backupMeta)) {
         setBackupReminderState(loadBackupReminderState());
       }
     };

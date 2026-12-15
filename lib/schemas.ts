@@ -611,6 +611,7 @@ export const snapshotSchema = z.object({
     .transform((value) => normalizeSyncMeta(value) ?? undefined),
   syncOperationId: z.string().min(1).max(160).optional(),
   syncBaseUpdatedAt: z.string().max(40).optional(),
+  syncBaseVersion: z.number().int().min(0).max(1_000_000_000).optional(),
   // Fase 6: opcionais para cliente/backup antigos continuarem válidos;
   // a leitura migra o setlist quando não há cultos.
   services: servicesSchema.optional().default([]),
@@ -849,6 +850,7 @@ export const projectionMessageSchema = z.discriminatedUnion("type", [
 export const localStateMessageSchema = z.object({
   type: z.literal("local-state"),
   originId: z.string().min(1).max(120),
+  contextId: z.string().min(1).max(200).optional(),
   songs: songsSchema,
   setlist: setlistSchema,
   settings: settingsSchema,
@@ -860,6 +862,8 @@ export const localStateMessageSchema = z.object({
 export interface LocalStateMessage {
   type: "local-state";
   originId: string;
+  /** P0-2: contexto de armazenamento da aba que publicou. */
+  contextId?: string;
   songs: Song[];
   setlist: string[];
   settings: Settings;
@@ -1282,6 +1286,7 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     backupAbsent,
     type: "local-state",
     originId: parsed.data.originId,
+    contextId: parsed.data.contextId,
     sentAt: parsed.data.sentAt,
     songs: parseSongs(parsed.data.songs),
     setlist: parseSetlist(parsed.data.setlist),
