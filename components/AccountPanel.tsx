@@ -19,6 +19,7 @@ import {
 import { lazyPanel } from "@/components/LazyPanel";
 import { apiUrl, cloudStatus } from "@/lib/platform/api";
 import { DESKTOP_LOCAL_ONLY_NOTICE } from "@/lib/desktop";
+import { MfaPanel } from "@/components/MfaPanel";
 
 // Fase 18: equipe só aparece logado e com o painel aberto — fora do
 // pacote inicial do operador.
@@ -39,6 +40,8 @@ export interface AccountUser {
   privacyAcceptedAt?: string | null;
   privacyVersion?: string | null;
   deletionScheduledFor?: string | null;
+  /** Saneamento P1-6: MFA TOTP ativado. */
+  mfaEnabled?: boolean;
 }
 
 interface SessionView {
@@ -98,6 +101,8 @@ export function AccountPanel({
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [mfaCode, setMfaCode] = useState("");
+  const [mfaRequired, setMfaRequired] = useState(false);
 
   const refreshEmailConfig = useCallback(async () => {
     try {
@@ -176,16 +181,32 @@ export function AccountPanel({
           password,
           ...(mode === "register"
             ? { aceitePrivacidade: privacyAccepted }
-            : {}),
+            : mfaCode
+              ? { mfaCode }
+              : {}),
         }),
         },
       );
       const data = (await response.json().catch(() => null)) as {
         user?: AccountUser;
         error?: string;
+        message?: string;
+        mfaRequired?: boolean;
         emailConfigured?: boolean;
         confirmationSent?: boolean;
       } | null;
+      if (data?.mfaRequired) {
+        setMfaRequired(true);
+        setError(data.error ?? "Informe o código do autenticador.");
+        return;
+      }
+      if (mode === "register" && response.ok && !data?.user) {
+        // Cadastro com e-mail já existente: resposta genérica
+        // anti-enumeração — orienta sem confirmar a conta.
+        setNotice(data?.message ?? "Se o e-mail estiver livre, a conta foi criada.");
+        setMode("login");
+        return;
+      }
       if (!response.ok || !data?.user) {
         setError(data?.error ?? "Não foi possível entrar. Tente de novo.");
         return;
@@ -712,6 +733,11 @@ export function AccountPanel({
             )}
           </div>
 
+          <MfaPanel
+            enabled={Boolean(user.mfaEnabled)}
+            onChanged={(enabled) => onAuth({ ...user, mfaEnabled: enabled })}
+          />
+
           <TeamPanel />
         </div>
       )}
@@ -751,6 +777,16 @@ export function AccountPanel({
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               autoComplete={mode === "register" ? "new-password" : "current-password"}
+            />
+          )}
+          {mode === "login" && mfaRequired && (
+            <Input
+              label="Código do autenticador ou de recuperação"
+              value={mfaCode}
+              onChange={(event) => setMfaCode(event.target.value)}
+              autoComplete="one-time-code"
+              inputMode="numeric"
+              required
             />
           )}
           <div className="flex flex-wrap items-center gap-2 self-end">

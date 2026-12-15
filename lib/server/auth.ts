@@ -43,10 +43,16 @@ export interface AuthUser {
   privacyVersion: string | null;
   /** Fase 17: exclusão agendada (prazo de graça), se houver. */
   deletionScheduledFor: string | null;
+  /** Saneamento P1-6: segundo fator TOTP ativado. */
+  mfaEnabled: boolean;
 }
 
 interface UserRow extends AuthUser {
   passwordHash: string;
+  mfaSecretEnc?: string | null;
+  mfaEnabledAt?: Date | null;
+  mfaRecoveryHashes?: unknown;
+  mfaLastUsedStep?: number | null;
   emailVerifiedAt: Date | null;
   failedLoginCount: number;
   lockedUntil: Date | null;
@@ -65,6 +71,7 @@ function toAuthUser(row: {
   privacyAcceptedAt?: Date | null;
   privacyVersion?: string | null;
   deletionScheduledFor?: Date | null;
+  mfaEnabledAt?: Date | null;
 }): AuthUser {
   return {
     id: row.id,
@@ -75,6 +82,7 @@ function toAuthUser(row: {
     privacyAcceptedAt: row.privacyAcceptedAt?.toISOString() ?? null,
     privacyVersion: row.privacyVersion ?? null,
     deletionScheduledFor: row.deletionScheduledFor?.toISOString() ?? null,
+    mfaEnabled: Boolean(row.mfaEnabledAt),
   };
 }
 
@@ -197,6 +205,7 @@ export async function currentSession(): Promise<CurrentSession | null> {
             privacyVersion: true,
             deletionRequestedAt: true,
             deletionScheduledFor: true,
+            mfaEnabledAt: true,
           },
         },
       },

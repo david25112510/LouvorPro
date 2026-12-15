@@ -12,6 +12,12 @@ import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { purgeIfDeletionDue } from "@/lib/server/privacy";
 import {
+  consumeRecoveryCode,
+  decryptMfaSecret,
+  verifyTotp,
+} from "@/lib/server/mfa";
+import { getDb } from "@/lib/server/db";
+import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
 import { firstZodError, loginSchema } from "@/lib/server/validation";
 
@@ -32,7 +38,7 @@ export async function POST(request: Request) {
     if (unavailable) return unavailable;
     const parsed = loginSchema.safeParse(await readJson(request));
     if (!parsed.success) return jsonError(400, firstZodError(parsed.error));
-    const { email, password } = parsed.data;
+    const { email, password, mfaCode } = parsed.data;
     if (
       (await checkRateLimit(`login:${clientIp(request)}:${email}`, "login")).limited ||
       (await checkRateLimit(`login-email:${email}`, "login")).limited
@@ -71,6 +77,64 @@ export async function POST(request: Request) {
       }
       return jsonError(401, "E-mail ou senha inválidos.");
     }
+    // Saneamento P1-6: segundo fator, quando ativado na conta.
+    if (user.mfaEnabledAt && user.mfaSecretEnc) {
+      if (!mfaCode) {
+        return NextResponse.json(
+          {
+            error:
+              "Informe o código do aplicativo autenticador (ou um código de recuperação).",
+            mfaRequired: true,
+          },
+          { status: 401 },
+        );
+      }
+      const secret = decryptMfaSecret(user.mfaSecretEnc);
+      const step = secret
+        ? verifyTotp({
+            secretBase32: secret,
+            code: mfaCode,
+            nowMs: Date.now(),
+            lastUsedStep: user.mfaLastUsedStep ?? null,
+          })
+        : null;
+      const db = await getDb();
+      if (step !== null) {
+        await db.user.updateMany({
+          where: { id: user.id },
+          data: { mfaLastUsedStep: step },
+        });
+      } else {
+        const hashes = Array.isArray(user.mfaRecoveryHashes)
+          ? (user.mfaRecoveryHashes as string[])
+          : [];
+        const remaining = consumeRecoveryCode(hashes, mfaCode);
+        if (!remaining) {
+          await registerFailedLogin(user);
+          await recordAudit({
+            userId: user.id,
+            action: "conta.mfa-falha",
+            entity: "User",
+            entityId: user.id,
+          });
+          return NextResponse.json(
+            { error: "Código de verificação inválido.", mfaRequired: true },
+            { status: 401 },
+          );
+        }
+        await db.user.updateMany({
+          where: { id: user.id },
+          data: { mfaRecoveryHashes: remaining },
+        });
+        await recordAudit({
+          userId: user.id,
+          action: "conta.mfa-recuperacao-usada",
+          entity: "User",
+          entityId: user.id,
+          metadata: { restantes: remaining.length },
+        });
+      }
+    }
     await clearFailedLogins(user.id);
     await createSession(user.id, request);
     await recordAudit({
@@ -89,6 +153,7 @@ export async function POST(request: Request) {
         privacyAcceptedAt: user.privacyAcceptedAt,
         privacyVersion: user.privacyVersion,
         deletionScheduledFor: user.deletionScheduledFor,
+        mfaEnabled: Boolean(user.mfaEnabledAt),
       },
     });
   } catch (error) {
