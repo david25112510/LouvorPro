@@ -14,6 +14,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.0",
     "@tailwindcss/postcss": "^4",
     "@tauri-apps/cli": "^2.13.1",
     "@types/node": "^20",
@@ -45,7 +46,14 @@
     "desktop:front": "node scripts/desktop-front.mjs",
     "desktop:icons": "tauri icon public/icons/icon.svg",
     "desktop:dev": "tauri dev",
-    "desktop:build": "npm run desktop:icons && tauri build"
+    "desktop:build": "npm run desktop:icons && tauri build",
+    "test:integration": "tsx --test tests-integration/**/*.test.ts",
+    "test:e2e": "playwright test"
   },
-  "version": "0.1.0"
+  "version": "0.1.0",
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.5"
+    }
+  }
 }
