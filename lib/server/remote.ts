@@ -3,6 +3,8 @@ import { cookies } from "next/headers";
 import {
   auditLabel,
   canBecomePrincipal,
+  canRoleCommand,
+  commandDispatchDecision,
   checkRateLimit,
   commandExpiry,
   effectiveDeviceStatus,
@@ -12,6 +14,8 @@ import {
   normalizeDeviceName,
   pairingCodeFromBytes,
   REMOTE_LIMITS,
+  resolveRemoteMode,
+  type RemoteMode,
   transitionDevice,
   type DeviceTransition,
   type QueuedRemoteCommand,
@@ -59,11 +63,18 @@ export const LOCAL_ROOM_KEY = "local";
 /** Posse do operador no servidor local: expira e pode ser retomada. */
 const OPERATOR_CLAIM_TTL_MS = 6 * 3_600_000;
 
-export type RemoteMode = "nuvem" | "local";
+export type { RemoteMode };
 
 export function remoteMode(): RemoteMode {
-  return isDatabaseConfigured() ? "nuvem" : "local";
+  return resolveRemoteMode({
+    databaseConfigured: isDatabaseConfigured(),
+    localOptIn: process.env.LOUVORPRO_REMOTE_LOCAL === "1",
+    nodeEnv: process.env.NODE_ENV,
+  });
 }
+
+export const REMOTE_UNAVAILABLE_ERROR =
+  "Controle remoto indisponível neste servidor: sem banco configurado, o modo local sem autenticação só liga com LOUVORPRO_REMOTE_LOCAL=1 no servidor da igreja (nunca numa implantação pública).";
 
 // ------------------------------------------------------------- segredos/hash
 
@@ -118,7 +129,8 @@ export type RemoteCommandStatus =
   | "applied"
   | "expired"
   | "ignored"
-  | "rejected";
+  | "rejected"
+  | "cancelled";
 
 export type { RemoteAuditView, RemoteDeviceView };
 
@@ -278,7 +290,7 @@ export interface RemoteStore {
   pendingCommands(roomKey: string, now: number): Promise<RemoteCommandRecord[]>;
   confirmCommands(
     roomKey: string,
-    applied: { id: string; result: "applied" | "expired" | "ignored" }[],
+    applied: { id: string; result: "applied" | "expired" | "ignored" | "cancelled" }[],
     now: number,
   ): Promise<void>;
   audit(roomKey: string, limit: number): Promise<RemoteAuditView[]>;
@@ -322,6 +334,22 @@ function memoryId(prefix: string): string {
   const id = `${prefix}-${state.nextId}`;
   state.nextId += 1;
   return id;
+}
+
+
+/** Cancela comandos ainda na fila (auditoria preserva o registro). */
+function cancelQueuedMemory(
+  matches: (command: RemoteCommandRecord) => boolean,
+  status: "cancelled" | "rejected",
+): number {
+  let count = 0;
+  for (const command of memoryState().commands) {
+    if (command.status === "queued" && matches(command)) {
+      command.status = status;
+      count += 1;
+    }
+  }
+  return count;
 }
 
 const memoryStore: RemoteStore = {
@@ -393,9 +421,22 @@ const memoryStore: RemoteStore = {
     device.role = result.device.role;
     device.expiresAt = result.device.expiresAt;
     if (transition.action === "approve") device.approvedAt = now;
+    // Saneamento P0-1: revogar/recusar cancela a fila pendente do
+    // dispositivo na mesma seção síncrona (atômico em memória);
+    // trocar papel cancela o que o novo papel não permite mais.
+    if (transition.action === "revoke" || transition.action === "refuse") {
+      cancelQueuedMemory((c) => c.deviceId === device.id, "cancelled");
+    } else if (transition.action === "setRole") {
+      cancelQueuedMemory(
+        (c) => c.deviceId === device.id && !canRoleCommand(device.role, c.type),
+        "rejected",
+      );
+    }
     return { ok: true, device: deviceView(device, now) };
   },
   async revokeAllDevices(roomKey) {
+    // Saneamento P0-1: desligar/revogar todos cancela a fila inteira.
+    cancelQueuedMemory((c) => c.roomKey === roomKey, "cancelled");
     for (const device of memoryState().devices) {
       if (
         device.roomKey === roomKey &&
@@ -406,8 +447,13 @@ const memoryStore: RemoteStore = {
       }
     }
   },
-  async enqueueCommand(device, command, now) {
+  async enqueueCommand(deviceInput, command, now) {
     const state = memoryState();
+    // Saneamento P0-1: relê o registro vigente — o objeto que a rota
+    // resolveu pode estar velho se a revogação chegou no meio.
+    const device =
+      state.devices.find((candidate) => candidate.id === deviceInput.id) ??
+      deviceInput;
     const known = new Set(
       state.commands
         .filter((candidate) => candidate.deviceId === device.id)
@@ -451,14 +497,17 @@ const memoryStore: RemoteStore = {
   },
   async pendingCommands(roomKey, now) {
     const state = memoryState();
+    // Saneamento P0-1: revalida cada comando contra o dispositivo
+    // vigente antes de despachar — revogado/expirado cancela, papel
+    // insuficiente rejeita, vencido expira. Nada pendente de
+    // revogado é entregue ao operador.
     for (const command of state.commands) {
-      if (
-        command.roomKey === roomKey &&
-        command.status === "queued" &&
-        now >= command.expiresAt
-      ) {
-        command.status = "expired";
-      }
+      if (command.roomKey !== roomKey || command.status !== "queued") continue;
+      const device = state.devices.find((d) => d.id === command.deviceId);
+      const decision = commandDispatchDecision({ device, command, now });
+      if (decision === "expirado") command.status = "expired";
+      else if (decision === "cancelado") command.status = "cancelled";
+      else if (decision === "rejeitado") command.status = "rejected";
     }
     return state.commands
       .filter((command) => command.roomKey === roomKey && command.status === "queued")
@@ -656,106 +705,171 @@ async function prismaStore(): Promise<RemoteStore> {
       return rows.map((row) => deviceView(toDevice(row), now));
     },
     async transitionDevice(roomKey, deviceId, transition, now) {
-      const row = (await db.remoteDevice.findFirst({
-        where: { id: deviceId, userId: roomKey },
-      })) as DeviceRow | null;
-      if (!row) return { ok: false, error: "Dispositivo não encontrado." };
-      const device = toDevice(row);
-      const result = transitionDevice(device, transition, now);
-      if (!result.ok) return result;
-      // Escrita repetindo o dono no filtro (Fase 15): mesmo com o
-      // id interno, dispositivo de outra conta nunca é alterado.
-      await db.remoteDevice.updateMany({
-        where: { id: deviceId, userId: roomKey },
-        data: {
-          status: result.device.status,
-          role: result.device.role,
-          expiresAt: result.device.expiresAt
-            ? new Date(result.device.expiresAt)
-            : null,
-          ...(transition.action === "approve"
-            ? { approvedAt: new Date(now) }
-            : {}),
-        },
+      // Saneamento P0-1: transição + cancelamento da fila na MESMA
+      // transação — revogação confirmada nunca deixa comando pendente
+      // despachável, nem sob corrida com o heartbeat do operador.
+      return db.$transaction(async (tx) => {
+        const row = (await tx.remoteDevice.findFirst({
+          where: { id: deviceId, userId: roomKey },
+        })) as DeviceRow | null;
+        if (!row) return { ok: false as const, error: "Dispositivo não encontrado." };
+        const device = toDevice(row);
+        const result = transitionDevice(device, transition, now);
+        if (!result.ok) return result;
+        await tx.remoteDevice.updateMany({
+          where: { id: deviceId, userId: roomKey },
+          data: {
+            status: result.device.status,
+            role: result.device.role,
+            expiresAt: result.device.expiresAt
+              ? new Date(result.device.expiresAt)
+              : null,
+            ...(transition.action === "approve"
+              ? { approvedAt: new Date(now) }
+              : {}),
+          },
+        });
+        if (transition.action === "revoke" || transition.action === "refuse") {
+          await tx.remoteCommand.updateMany({
+            where: { userId: roomKey, deviceId, status: "queued" },
+            data: { status: "cancelled" },
+          });
+        } else if (transition.action === "setRole") {
+          const queued = (await tx.remoteCommand.findMany({
+            where: { userId: roomKey, deviceId, status: "queued" },
+            select: { id: true, type: true },
+          })) as { id: string; type: RemoteCommandType }[];
+          const rejected = queued
+            .filter((c) => !canRoleCommand(result.device.role, c.type))
+            .map((c) => c.id);
+          if (rejected.length > 0) {
+            await tx.remoteCommand.updateMany({
+              where: { id: { in: rejected }, userId: roomKey, status: "queued" },
+              data: { status: "rejected" },
+            });
+          }
+        }
+        const updated = (await tx.remoteDevice.findFirst({
+          where: { id: deviceId, userId: roomKey },
+        })) as DeviceRow;
+        return { ok: true as const, device: deviceView(toDevice(updated), now) };
       });
-      const updated = (await db.remoteDevice.findFirst({
-        where: { id: deviceId, userId: roomKey },
-      })) as DeviceRow;
-      return { ok: true, device: deviceView(toDevice(updated), now) };
     },
     async revokeAllDevices(roomKey) {
-      await db.remoteDevice.updateMany({
-        where: { userId: roomKey, status: { in: ["pending", "approved"] } },
-        data: { status: "revoked", expiresAt: null },
+      // Saneamento P0-1: revogar todos + cancelar a fila, atômico.
+      await db.$transaction(async (tx) => {
+        await tx.remoteCommand.updateMany({
+          where: { userId: roomKey, status: "queued" },
+          data: { status: "cancelled" },
+        });
+        await tx.remoteDevice.updateMany({
+          where: { userId: roomKey, status: { in: ["pending", "approved"] } },
+          data: { status: "revoked", expiresAt: null },
+        });
       });
     },
-    async enqueueCommand(device, command, now) {
-      const recent = (await db.remoteCommand.findMany({
-        where: { deviceId: device.id },
-        select: { clientCommandId: true },
-        orderBy: { serverSeq: "desc" },
-        take: 200,
-      })) as { clientCommandId: string }[];
-      const acceptance = evaluateCommandAcceptance({
-        device,
-        command,
-        knownClientCommandIds: new Set(recent.map((row) => row.clientCommandId)),
-        lastClientSeq: device.lastClientSeq,
-        now,
-      });
-      if (!acceptance.ok) return acceptance;
-      if (acceptance.duplicate) {
-        const row = (await db.remoteCommand.findFirst({
-          where: { deviceId: device.id, clientCommandId: command.clientCommandId },
-        })) as CommandRow;
-        return { ok: true, duplicate: true, command: toCommand(row) };
-      }
+    async enqueueCommand(deviceInput, command, now) {
+      // Saneamento P0-1: autorização + enqueue na mesma transação,
+      // relendo o dispositivo vigente — revogação que chega no meio
+      // não deixa comando novo entrar na fila.
       try {
-        const row = (await db.remoteCommand.create({
-          data: {
-            userId: device.roomKey,
-            deviceId: device.id,
-            deviceName: device.name,
-            clientCommandId: command.clientCommandId,
-            clientSeq: command.clientSeq,
-            type: command.type,
-            payload: command.payload ?? {},
-            status: "queued",
-            expiresAt: new Date(commandExpiry(now)),
-          },
-        })) as CommandRow;
-        await db.remoteDevice.updateMany({
-          where: { id: device.id, userId: device.roomKey },
-          data: { lastClientSeq: command.clientSeq, lastSeenAt: new Date(now) },
+        return await db.$transaction(async (tx) => {
+          const row = (await tx.remoteDevice.findFirst({
+            where: { id: deviceInput.id, userId: deviceInput.roomKey },
+          })) as DeviceRow | null;
+          if (!row) return { ok: false as const, reason: "sessao-invalida" as const };
+          const device = toDevice(row);
+          const recent = (await tx.remoteCommand.findMany({
+            where: { deviceId: device.id },
+            select: { clientCommandId: true },
+            orderBy: { serverSeq: "desc" },
+            take: 200,
+          })) as { clientCommandId: string }[];
+          const acceptance = evaluateCommandAcceptance({
+            device,
+            command,
+            knownClientCommandIds: new Set(recent.map((r) => r.clientCommandId)),
+            lastClientSeq: device.lastClientSeq,
+            now,
+          });
+          if (!acceptance.ok) return acceptance;
+          if (acceptance.duplicate) {
+            const existing = (await tx.remoteCommand.findFirst({
+              where: { deviceId: device.id, clientCommandId: command.clientCommandId },
+            })) as CommandRow;
+            return { ok: true as const, duplicate: true, command: toCommand(existing) };
+          }
+          const created = (await tx.remoteCommand.create({
+            data: {
+              userId: device.roomKey,
+              deviceId: device.id,
+              deviceName: device.name,
+              clientCommandId: command.clientCommandId,
+              clientSeq: command.clientSeq,
+              type: command.type,
+              payload: command.payload ?? {},
+              status: "queued",
+              expiresAt: new Date(commandExpiry(now)),
+            },
+          })) as CommandRow;
+          await tx.remoteDevice.updateMany({
+            where: { id: device.id, userId: device.roomKey },
+            data: { lastClientSeq: command.clientSeq, lastSeenAt: new Date(now) },
+          });
+          return { ok: true as const, duplicate: false, command: toCommand(created) };
         });
-        return { ok: true, duplicate: false, command: toCommand(row) };
       } catch (error) {
         // Corrida de retry: a unicidade (dispositivo, chave) pegou o
         // duplicado — confirma o comando original sem enfileirar outro.
         const message = error instanceof Error ? error.message : "";
         if (!/unique/i.test(message)) throw error;
         const row = (await db.remoteCommand.findFirst({
-          where: { deviceId: device.id, clientCommandId: command.clientCommandId },
+          where: { deviceId: deviceInput.id, clientCommandId: command.clientCommandId },
         })) as CommandRow | null;
         if (!row) throw error;
-        return { ok: true, duplicate: true, command: toCommand(row) };
+        return { ok: true as const, duplicate: true, command: toCommand(row) };
       }
     },
     async pendingCommands(roomKey, now) {
-      await db.remoteCommand.updateMany({
-        where: {
-          userId: roomKey,
-          status: "queued",
-          expiresAt: { lte: new Date(now) },
-        },
-        data: { status: "expired" },
+      // Saneamento P0-1: despacho revalida o dispositivo vigente de
+      // cada comando (revogado/expirado cancela, papel insuficiente
+      // rejeita, vencido expira) antes de entregar ao operador.
+      return db.$transaction(async (tx) => {
+        const rows = (await tx.remoteCommand.findMany({
+          where: { userId: roomKey, status: "queued" },
+          orderBy: { serverSeq: "asc" },
+          take: 100,
+        })) as CommandRow[];
+        if (rows.length === 0) return [];
+        const deviceRows = (await tx.remoteDevice.findMany({
+          where: { userId: roomKey, id: { in: [...new Set(rows.map((r) => r.deviceId))] } },
+        })) as DeviceRow[];
+        const devices = new Map(deviceRows.map((r) => [r.id, toDevice(r)]));
+        const dispatch: RemoteCommandRecord[] = [];
+        const byStatus = new Map<string, string[]>();
+        for (const row of rows) {
+          const command = toCommand(row);
+          const decision = commandDispatchDecision({
+            device: devices.get(row.deviceId),
+            command,
+            now,
+          });
+          if (decision === "despachar") dispatch.push(command);
+          else {
+            const status =
+              decision === "expirado" ? "expired"
+              : decision === "cancelado" ? "cancelled" : "rejected";
+            byStatus.set(status, [...(byStatus.get(status) ?? []), row.id]);
+          }
+        }
+        for (const [status, ids] of byStatus) {
+          await tx.remoteCommand.updateMany({
+            where: { id: { in: ids }, userId: roomKey, status: "queued" },
+            data: { status },
+          });
+        }
+        return dispatch;
       });
-      const rows = (await db.remoteCommand.findMany({
-        where: { userId: roomKey, status: "queued" },
-        orderBy: { serverSeq: "asc" },
-        take: 100,
-      })) as CommandRow[];
-      return rows.map(toCommand);
     },
     async confirmCommands(roomKey, applied, now) {
       for (const entry of applied) {
@@ -848,6 +962,11 @@ async function prismaStore(): Promise<RemoteStore> {
   };
 }
 
+/** Só para testes: zera o estado em memória do modo local. */
+export function resetRemoteMemoryForTests(): void {
+  globalForRemote.__louvorproRemoteMemory = undefined;
+}
+
 export async function remoteStore(): Promise<RemoteStore> {
   return remoteMode() === "nuvem" ? prismaStore() : memoryStore;
 }
@@ -879,6 +998,9 @@ export async function resolveOperator(input: {
   secure?: boolean;
 }): Promise<OperatorResolution> {
   const now = input.now ?? Date.now();
+  if (remoteMode() === "indisponivel") {
+    return { ok: false, status: 503, error: REMOTE_UNAVAILABLE_ERROR };
+  }
   if (remoteMode() === "nuvem") {
     const user = await currentUser();
     if (!user) {
@@ -943,6 +1065,10 @@ export async function resolveOperator(input: {
 /** Libera a posse local e o posto de principal (ao desligar o remoto). */
 export async function releaseOperator(roomKey: string): Promise<void> {
   const store = await remoteStore();
+  // Saneamento P0-1: desligar o remoto cancela a fila pendente
+  // (revokeAllDevices já cancela; aqui é a rede de segurança para
+  // qualquer caminho que libere o posto sem revogar antes).
+  await store.revokeAllDevices(roomKey, Date.now());
   const room = await store.getRoom(roomKey);
   await store.saveRoom({
     ...room,
@@ -959,6 +1085,7 @@ export async function releaseOperator(roomKey: string): Promise<void> {
 export async function resolveRemoteDevice(
   now: number = Date.now(),
 ): Promise<RemoteDeviceRecord | null> {
+  if (remoteMode() === "indisponivel") return null;
   const jar = await cookies();
   const token = jar.get(REMOTE_COOKIE)?.value;
   if (!token) return null;
@@ -998,7 +1125,7 @@ export async function operatorHeartbeat(input: {
   instanceId: string;
   forcePrincipal: boolean;
   state: RemoteStateSnapshot;
-  applied: { id: string; result: "applied" | "expired" | "ignored" }[];
+  applied: { id: string; result: "applied" | "expired" | "ignored" | "cancelled" }[];
   now: number;
 }): Promise<{
   principal: boolean;

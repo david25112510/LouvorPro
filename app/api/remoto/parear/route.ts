@@ -2,6 +2,8 @@ import { NextResponse } from "next/server";
 import { databaseErrorResponse, jsonError, readJson } from "@/lib/server/http";
 import {
   clientIp,
+  REMOTE_UNAVAILABLE_ERROR,
+  remoteMode,
   hashRemoteSecret,
   isHttpsRequest,
   isSameOrigin,
@@ -23,6 +25,7 @@ import { firstZodError, remotePairRequestSchema } from "@/lib/server/validation"
 export async function POST(request: Request) {
   try {
     if (!isSameOrigin(request)) return jsonError(403, "Origem não permitida.");
+    if (remoteMode() === "indisponivel") return jsonError(503, REMOTE_UNAVAILABLE_ERROR);
     const now = Date.now();
     // Limite distribuído quando há nuvem; reserva em memória no
     // servidor local da igreja (Fase 17).

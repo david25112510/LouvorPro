@@ -115,8 +115,11 @@ export function useRemoteOperator(input: {
   }, [snapshot, onCommand, settings]);
 
   const appliedIdsRef = useRef<Set<string>>(new Set());
+  // Saneamento P0-1: revogados nesta sessão — comando em trânsito
+  // despachado antes da revogação não é aplicado ao chegar.
+  const locallyRevokedRef = useRef<Set<string>>(new Set());
   const pendingConfirmRef = useRef<
-    { id: string; result: "applied" | "expired" | "ignored" }[]
+    { id: string; result: "applied" | "expired" | "ignored" | "cancelled" }[]
   >([]);
   const forcePrincipalRef = useRef(false);
   const wasEnabledRef = useRef(false);
@@ -211,6 +214,8 @@ export function useRemoteOperator(input: {
                   command,
                   appliedIds: appliedIdsRef.current,
                   now,
+                  locallyRevokedDeviceIds: locallyRevokedRef.current,
+                  devices: data.devices,
                 })
               ) {
                 appliedIdsRef.current.add(command.id);
@@ -225,7 +230,9 @@ export function useRemoteOperator(input: {
                   id: command.id,
                   result: appliedIdsRef.current.has(command.id)
                     ? "ignored"
-                    : "expired",
+                    : locallyRevokedRef.current.has(command.deviceId)
+                      ? "cancelled"
+                      : "expired",
                 });
               }
             }
@@ -320,11 +327,18 @@ export function useRemoteOperator(input: {
     [deviceAction],
   );
   const refuseDevice = useCallback(
-    (deviceId: string) => deviceAction(deviceId, { action: "refuse" }),
+    (deviceId: string) => {
+      locallyRevokedRef.current.add(deviceId);
+      return deviceAction(deviceId, { action: "refuse" });
+    },
     [deviceAction],
   );
   const revokeDevice = useCallback(
-    (deviceId: string) => deviceAction(deviceId, { action: "revoke" }),
+    (deviceId: string) => {
+      // Trava local imediata, antes mesmo da resposta do servidor.
+      locallyRevokedRef.current.add(deviceId);
+      return deviceAction(deviceId, { action: "revoke" });
+    },
     [deviceAction],
   );
   const setDeviceRole = useCallback(
@@ -340,11 +354,12 @@ export function useRemoteOperator(input: {
   const revokeAll = useCallback(async () => {
     // Revoga todos e libera o posto; o heartbeat seguinte retoma o
     // posto (o remoto continua ligado, só as sessões caem).
+    for (const device of devices) locallyRevokedRef.current.add(device.id);
     await fetch(apiUrl("/api/remoto/operador"), { method: "DELETE" }).catch(
       () => undefined,
     );
     setPairingCode(null);
-  }, []);
+  }, [devices]);
 
   const projection: RemoteProjection = {
     connectedDevices: devices.filter(

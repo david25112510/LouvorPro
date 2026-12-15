@@ -392,7 +392,11 @@ export function RemotePanel({
                           ? "na fila"
                           : entry.status === "expired"
                             ? "expirou sem aplicar"
-                            : "ignorado"}
+                            : entry.status === "cancelled"
+                              ? "cancelado (revogação/desligamento)"
+                              : entry.status === "rejected"
+                                ? "recusado (sem permissão)"
+                                : "ignorado"}
                     </span>
                   </li>
                 ))}
