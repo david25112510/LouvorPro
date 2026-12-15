@@ -905,3 +905,34 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   desenho de sessão cross-origin, diálogo nativo só no backup por
   enquanto, SmartScreen sem assinatura, CI Windows aguardando
   permissão de workflows e `npm audit` 403 neste ambiente.
+
+## D30 — Homologação é roteiro executado e registrado, não teste verde
+
+- **Data:** 2026-12-14 (Fase 21 da evolução).
+- **Contexto:** 414 testes provavam as regras sobre a lógica pura,
+  mas nenhum equipamento real tinha sido tocado: bumbo, projetor,
+  retorno de palco, celular na rede da igreja, OBS/vMix, Windows,
+  Neon real, leitor de tela e computador fraco continuavam sem
+  homologação. Sem critério escrito, "pronto" viraria opinião e a
+  Fase 22 (SaaS) poderia começar sobre uma base não provada.
+- **Decisão:** separar formalmente três estados — **provado** por
+  teste automatizado, **depende do piloto** e **depende de decisão
+  do David** — e transformar o piloto em roteiro executável
+  (`docs/PILOT.md`): 9 blocos em ordem prática, cada um com
+  preparação, passos, critério de sucesso (duas aprovações),
+  registro de problema e plano B durante o culto. Recurso sem
+  bloco aprovado fica desligado no culto real; o uso básico na
+  igreja do David exige projetor, palco e offline de 2h aprovados,
+  restauração testada em instalação limpa e um culto real sem
+  incidente visível; outras igrejas exigem ainda nuvem homologada,
+  CI verde, instalador e e-mail reais e uma igreja externa usando.
+  A suíte ganha os cenários que o ambiente permite simular (culto
+  completo, queda de internet, fechar/reabrir, restaurar, parear)
+  e a matriz de compatibilidade antiga (backup/projeção v1–v10),
+  sem inflar número com teste vazio. Problema achado no piloto vira
+  teste de regressão antes da correção.
+- **Consequência:** ninguém — nem o agente, nem o David — precisa
+  adivinhar o que falta provar: está tabelado. Em troca, fica
+  declarado que nenhum bloco foi executado ainda, o CI aguarda
+  permissão de workflows, integração da API/E2E dependem de nuvem
+  e navegador no CI, e `npm audit` segue 403 neste ambiente.

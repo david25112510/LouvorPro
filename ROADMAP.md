@@ -637,7 +637,7 @@ SaaS (22).
   aguardando permissão de workflows, `npm audit` 403 aqui;
   restauração em instalação limpa real fica para o piloto.
 
-### Fase 20 — Aplicativo Windows (Tauri) · implementada, aguardando publicação/merge
+### Fase 20 — Aplicativo Windows (Tauri) · mergeada (PR #24)
 
 - **Objetivo:** entregar na igreja como programa instalável, offline de
   verdade.
@@ -647,8 +647,7 @@ SaaS (22).
 - **Critérios de aceite:** instalar e operar um culto simulado de 2h sem
   internet num Windows comum; atualizar preserva dados; homologação com
   projetor/monitor e áudio reais.
-- **Estado:** implementada em 2026-12-14 no staging local, aguardando
-  publicação/merge. Tauri v2 como casca do mesmo front (exportação
+- **Estado:** implementada em 2026-12-14 e mergeada no PR #24. Tauri v2 como casca do mesmo front (exportação
   estática só no build desktop, cópia temporária sem `app/api/**`/
   `proxy.ts`, web sem regressão), modo local completo offline,
   janelas nativas das saídas com monitor/tela cheia, diálogo nativo
@@ -664,15 +663,32 @@ SaaS (22).
   decisão do David); CI Windows aguardando permissão de workflows;
   `npm audit` 403 aqui.
 
-### Fase 21 — Testes e qualidade · planejada (CI antecipado, ver ordem)
+### Fase 21 — Testes e homologação · implementada, aguardando publicação/merge
 
-- **Objetivo:** cada mudança verificada automaticamente antes do merge.
+- **Objetivo:** cada mudança verificada automaticamente antes do merge e
+  homologação real com roteiro executável, sem confundir teste com piloto.
 - **Escopo:** GitHub Actions (test, lint, typecheck, build), testes de
   integração da API, E2E com Playwright dos fluxos críticos (operar culto,
   projetar Bíblia, offline, emergência), cobertura das regras de domínio.
 - **Critérios de aceite:** PR sem CI verde não mergeia; E2E cobre os fluxos
   críticos e roda em tempo aceitável; regressões viram teste antes da
   correção. Estratégia em `docs/TESTING.md`.
+- **Estado:** implementada em 2026-12-14 no staging local, aguardando
+  publicação/merge. Auditoria da suíte por área crítica (nenhum teste
+  vazio/duplicado; 46 leituras estáticas e 1 teste de tempo declarados
+  como trava, não como comportamento), 39 testes novos — culto completo
+  simulado sobre a lógica pura (plano, frases, tela preta, palco
+  isolado, queda de internet, fechar/reabrir, restaurar backup,
+  pareamento remoto) e robustez (backup v1–v10 e projeção v1–v10 em
+  matriz, 2.500 músicas, letras longas, acentos/emoji, virada de
+  dia/mês/ano, sem microfone/rede/conta) — total 453 testes. Roteiro
+  de piloto real em `docs/PILOT.md` (9 blocos com preparação, passos,
+  critério de sucesso, registro e plano B; critérios consolidados
+  "igreja do David" × "outras igrejas"; provado × depende do piloto ×
+  depende do David). Decisão D30. Limites declarados: homologação real
+  é o piloto (nenhum bloco executado ainda), CI aguardando permissão de
+  workflows (arquivo pronto), integração da API e E2E Playwright
+  dependem de nuvem ligada/navegador no CI, `npm audit` 403 aqui.
 
 ### Fase 22 — Preparação comercial SaaS · planejada
 

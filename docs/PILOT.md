@@ -1,0 +1,387 @@
+# Piloto real — roteiro de homologação do LouvorPro na igreja
+
+Este é o roteiro para o David provar o LouvorPro com **equipamento de
+verdade**: bumbo, projetor, retorno de palco, celular na rede da
+igreja, OBS/vMix, culto offline de 2h, instalador Windows e nuvem em
+banco de teste.
+
+Até aqui tudo foi provado por teste automatizado sobre a lógica
+(453 testes — ver `docs/TESTING.md`). **Teste verde não é
+homologação.** Nenhum item deste roteiro foi executado ainda; ele
+existe para ser executado, anotado e só então dado como provado.
+
+## Como usar este roteiro
+
+- Faça **um bloco por vez**, na ordem. Os primeiros são curtos e
+  destravam os seguintes.
+- Nunca estreie um bloco durante o culto de verdade. Primeiro ensaio
+  ou culto simulado; culto real só com o bloco já aprovado e plano B
+  combinado com a equipe.
+- Para cada item, marque o checklist, anote o que observou e, se
+  falhar, preencha a folha de registro no fim deste arquivo **na
+  hora** (memória de domingo à noite não é confiável).
+- Critério geral de aprovação de um bloco: passou **duas vezes** em
+  dias/ensaios diferentes, sem gambiarra. Uma vez pode ser sorte.
+- Se algo falhar no meio de um culto real: use o plano B do bloco,
+  termine o culto, anote depois. Não depure na frente da igreja.
+
+### Preparação geral (vale para todos os blocos)
+
+- [ ] Backup completo exportado e guardado fora do computador da
+      igreja (pendrive ou celular) — aba Músicas → Backup.
+- [ ] Plano do culto montado com as músicas reais do dia.
+- [ ] Computador na tomada, suspensão/hibernação desligada, tela sem
+      bloqueio automático durante o culto.
+- [ ] Atualizações do Windows/navegador adiadas para depois do culto.
+- [ ] Um voluntário combinado para observar o telão e anotar.
+- [ ] Plano B combinado: quem assume, com o quê (ex.: letra no
+      celular do ministro, slide antigo, só voz e violão).
+
+---
+
+## Bloco 1 — Segundo monitor / projetor (o básico que sustenta tudo)
+
+**Preparação:** computador da igreja ligado ao projetor/TV pelo cabo
+que será usado no culto; LouvorPro aberto; plano com 2 músicas.
+
+**Passos:**
+
+1. Estender a tela (não duplicar) nas configurações de vídeo.
+2. Abrir a saída telão e colocá-la em tela cheia no projetor.
+3. Avançar frases de uma música inteira, trocar de música, voltar.
+4. Testar tela preta, logo, ocultar e emergência; sair de cada um.
+5. Fechar a janela do telão e reabrir; conferir se volta ao estado.
+6. Desligar e religar o projetor (ou tirar e recolocar o cabo HDMI).
+
+**Observar:** letra legível da última fileira; frase troca sem atraso
+perceptível; indicador de projeção conectada; nada do painel do
+operador vaza para o telão; ao reconectar o cabo, o telão volta
+sozinho ou com um clique.
+
+**Critério de sucesso:** culto inteiro operado sem o telão mostrar
+área de trabalho, cursor ou janela errada; reconexão do cabo não
+exige reiniciar o programa.
+
+**Se falhar, anotar:** resolução do projetor, cabo/adaptador usado,
+o que apareceu no telão, se o indicador dizia conectada.
+
+**Plano B no culto:** duplicar a tela e operar em tela cheia no
+próprio computador; ou letra impressa/celular para o ministro e
+telão em logo até o fim.
+
+## Bloco 2 — Retorno de palco
+
+**Preparação:** segunda saída (monitor/TV virado para a banda) ou, se
+só houver um projetor, testar com a janela do palco no computador.
+
+**Passos:**
+
+1. Abrir a saída palco no monitor da banda.
+2. Projetar uma música e conferir frase atual/próxima e seção.
+3. Enviar mensagem de palco ("repetir o refrão") e confirmar que
+   **só** o palco vê — telão e transmissão não podem mostrar.
+4. Esperar a mensagem expirar sozinha.
+5. Iniciar o cronômetro do culto, trocar de item, pausar e zerar.
+
+**Observar:** banda lê sem esforço da posição real de tocar;
+mensagem não vaza para nenhuma outra saída (este é o teste mais
+importante do bloco); cronômetro acompanha o relógio.
+
+**Critério de sucesso:** mensagem aparece só no palco nas duas
+tentativas; banda aprova tamanho/contraste da posição real.
+
+**Se falhar, anotar:** qual saída mostrou a mensagem, layout usado,
+distância/tamanho do monitor.
+
+**Plano B no culto:** sinais combinados com a banda; mensagem de
+palco desligada até corrigir — vazamento para o telão é falha grave,
+não usar de novo antes de corrigir.
+
+## Bloco 3 — Ensaio com bumbo de verdade (áudio reativo)
+
+**Preparação:** bateria montada como no culto; microfone ou saída da
+mesa ligada ao computador; fone para o operador conferir a entrada.
+
+**Passos:**
+
+1. Escolher a fonte (microfone ou linha da mesa) e permitir o acesso.
+2. Rodar a calibração assistida com a banda em silêncio e depois só
+   o bumbo, em ritmo de culto (não batida de teste fraca).
+3. Tocar uma música inteira com a banda completa: observar se o
+   fundo reage ao bumbo e **não** à caixa, ao chimbal ou à voz.
+4. Testar música lenta e música rápida; anotar o BPM estimado × o
+   real (metrônomo do celular do lado).
+5. Desligar o microfone no meio: o culto tem que seguir sem travar e
+   o indicador dizer que está sem acesso.
+
+**Observar:** reação acompanha o bumbo sem atraso que incomode;
+sem pulso fantasma no silêncio; indicador honesto quando a fonte
+some.
+
+**Critério de sucesso:** uma música inteira com reação estável e
+sem disparo errado perceptível, em dois ensaios; BPM estimado perto
+do real (±5) nas músicas testadas.
+
+**Se falhar, anotar:** fonte usada (mic/linha), posição do mic,
+ganho da mesa, o que disparava errado, BPM estimado × real.
+
+**Plano B no culto:** áudio reativo desligado (fundo estático do
+tema continua bonito) — nunca deixar pulso errado no telão.
+
+## Bloco 4 — Celular como controle remoto na rede da igreja
+
+**Pré-requisito honesto:** o remoto depende da nuvem ligada **ou**
+de servidor local na rede da igreja (Fase 12). Sem um dos dois, este
+bloco espera o Bloco 8. Não tente "dar um jeito" com rede pública
+sem entender o caminho.
+
+**Preparação:** Wi-Fi da igreja no computador e no celular do
+voluntário; voluntário combinado; papéis definidos (quem avança,
+quem só lê).
+
+**Passos:**
+
+1. Gerar o código de pareamento no operador e parear o celular.
+2. Aprovar o dispositivo com o papel certo; recusar um segundo
+   pareamento de teste.
+3. Avançar/voltar frases pelo celular da posição real (púlpito/
+   bateria), com o operador de olho no telão.
+4. Enviar mensagem de palco pelo celular (se o papel permitir).
+5. Bloquear o celular por 5 minutos e voltar; trocar de rede
+   (Wi-Fi → dados) e voltar.
+6. Revogar o dispositivo e confirmar que ele perde o acesso na hora.
+
+**Observar:** atraso entre toque e telão; reconexão sem parear de
+novo dentro da validade; revogado não comanda mais; papel de
+leitura não avança.
+
+**Critério de sucesso:** culto simulado inteiro avançado pelo
+celular sem avanço duplicado nem travamento; revogação imediata.
+
+**Se falhar, anotar:** rede usada, distância do roteador, atraso
+percebido, mensagem de erro literal.
+
+**Plano B no culto:** operador no computador avança (o remoto é
+conforto, nunca o único caminho); código novo a cada culto.
+
+## Bloco 5 — Transmissão com OBS/vMix (live de teste, não pública)
+
+**Preparação:** OBS ou vMix instalado; live **privada/de teste**;
+cena montada conforme o passo a passo do `docs/USER_GUIDE.md`.
+
+**Passos:**
+
+1. Capturar a saída transmissão (lower-third) sobre o vídeo da
+   câmera ou sobre uma imagem de teste.
+2. Projetar música, versículo e aviso; conferir recorte, áreas
+   seguras e legibilidade no celular (quem assiste assiste no
+   celular).
+3. Tela preta e emergência no operador: a live tem que limpar.
+4. Mensagem de palco: **não** pode aparecer na live.
+5. Gravar 10 minutos e assistir depois, com som, como espectador.
+
+**Observar:** letra não corta nas bordas; fundo chaveado limpo
+(sem halo); créditos corretos; nada interno vaza para a live.
+
+**Critério de sucesso:** gravação assistida e aprovada; isolamento
+da live confirmado (palco/remoto fora) nas duas tentativas.
+
+**Se falhar, anotar:** programa e versão, método de captura, modo
+da transmissão, onde cortou/vazou.
+
+**Plano B no culto:** live sem letra (só câmera) ou cena de espera;
+nunca deixar lower-third quebrado no ar.
+
+## Bloco 6 — Culto simulado offline de 2h (o teste de resistência)
+
+**Preparação:** plano completo de um culto real (contagem, músicas,
+leitura, palavra, ceia/avisos, encerramento); internet desligada de
+propósito (Wi-Fi desligado no computador); cronômetro.
+
+**Passos:**
+
+1. "Preparar para offline" antes, ainda com internet; depois
+   desligar a rede.
+2. Operar o culto inteiro no tempo real, sem acelerar: avançar
+   frases, trocar itens, versículo, tela preta, mensagem de palco.
+3. No meio: fechar o navegador/programa e reabrir — tem que voltar
+   ao culto/item/frase onde parou.
+4. No meio: editar uma música e montar o próximo culto (offline).
+5. Ao fim das 2h: religar a internet e conferir a fila de
+   sincronização (se a nuvem estiver ligada) ou exportar backup.
+
+**Observar:** nenhum travamento ou lentidão crescente; Bíblia abre
+offline; reabertura recupera a posição; alterações offline não se
+perdem.
+
+**Critério de sucesso:** 2h completas sem reiniciar por falha;
+recuperação de sessão correta; dados íntegros ao final (conferir
+biblioteca e plano).
+
+**Se falhar, anotar:** em que minuto, o que estava fazendo, uso de
+memória se souber ver, mensagem literal.
+
+**Plano B no culto:** é justamente para isto que ele serve — culto
+real sem internet é o cenário normal, não o de emergência. Se este
+bloco falhar, o LouvorPro ainda não é o plano A da igreja.
+
+## Bloco 7 — Instalador Windows (quando compilar)
+
+**Pré-requisito:** instalador gerado (NSIS/MSI) a partir do código
+da Fase 20 — compilar exige Windows/Rust, que o ambiente de
+implementação não tinha. Checklist técnico em `docs/DESKTOP.md`.
+
+**Passos:**
+
+1. Instalar num Windows comum da igreja (não o do desenvolvedor),
+   anotando o aviso do SmartScreen (sem assinatura, ele aparece —
+   decidir com calma, não clicar no automático).
+2. Abrir, importar o backup real e conferir biblioteca/plano/Bíblia.
+3. Repetir os Blocos 1 e 2 no programa instalado (janelas nativas,
+   monitor certo, tela cheia).
+4. Fechar e reabrir; reiniciar o Windows e abrir de novo.
+5. Desinstalar e reinstalar conferindo o que acontece com os dados
+   (backup exportado antes, sempre).
+
+**Observar:** tempo de abertura; dados preservados entre aberturas;
+janela de projeção no monitor certo; nenhum erro de WebView2.
+
+**Critério de sucesso:** culto simulado de 2h no programa instalado,
+offline, sem regressão em relação ao navegador.
+
+**Se falhar, anotar:** versão do Windows, mensagem literal, etapa
+(instalação/abertura/projeção).
+
+**Plano B no culto:** navegador com o LouvorPro web/PWA, como hoje.
+Assinatura do instalador é despesa e decisão do David — sem ela, o
+SmartScreen continua avisando, e isso é declarado, não escondido.
+
+## Bloco 8 — Ligar a nuvem em banco de teste (passos do David)
+
+**Pré-requisito:** contas Neon e Vercel do David; guia em
+`docs/DATABASE.md`. Começar em **banco de teste**, nunca direto no
+que valerá para a igreja.
+
+**Passos:**
+
+1. Criar o banco de teste no Neon e preencher as variáveis na
+   Vercel (segredos só nos painéis, nunca no código nem em chat).
+2. Rodar as migrations e o `npm run db:check` (somente leitura).
+3. Criar conta, confirmar e-mail (exige provedor de e-mail
+   configurado — decisão/custo do David), entrar e sincronizar.
+4. Segundo aparelho: entrar com a mesma conta e conferir os dados.
+5. Editar offline nos dois aparelhos, reconectar e conferir o
+   conflito ser apresentado, não resolvido em silêncio.
+6. Equipe da igreja: convidar um voluntário, testar os papéis.
+7. Exportação e exclusão de dados (LGPD) numa conta descartável.
+
+**Observar:** migrations sem erro em PostgreSQL real (primeira vez
+que rodam de verdade); sincronização sem perda; isolamento entre
+contas/igrejas.
+
+**Critério de sucesso:** ida e volta completa entre dois aparelhos
+sem perda nem vazamento; só então repetir no banco definitivo.
+
+**Se falhar, anotar:** etapa, mensagem literal (sem colar segredo),
+o que o `db:check` disse.
+
+**Plano B:** modo local continua completo — nuvem é sincronização e
+equipe, não requisito para o culto acontecer.
+
+## Bloco 9 — Acessibilidade e computador fraco (com pessoas reais)
+
+**Preparação:** o computador mais fraco que a igreja usaria;
+voluntário que usa só teclado; se possível, alguém que use leitor
+de tela. Checklist em `docs/ACCESSIBILITY.md`.
+
+**Passos:**
+
+1. Operar um culto simulado só com teclado (sem mouse).
+2. Zoom de 200% no operador: nada essencial some ou sobrepõe.
+3. Modo de desempenho leve no computador fraco: culto simulado
+   inteiro, observando fluidez do telão.
+4. Leitor de tela (NVDA/JAWS/VoiceOver) nas telas principais.
+
+**Critério de sucesso:** voluntário opera sem mouse sem ficar preso;
+telão fluido no modo leve; leitor de tela anuncia o essencial.
+
+**Plano B no culto:** modo leve ligado e operador experiente de
+reserva — acessibilidade não é enfeite, é quem consegue servir.
+
+---
+
+## Critérios de aceite consolidados
+
+### "Pronto para uso real na igreja do David"
+
+Todos estes, sem exceção:
+
+- [ ] Blocos 1, 2 e 6 aprovados duas vezes (projetor, palco,
+      offline 2h) — são o culto acontecendo.
+- [ ] Backup exportado e **restauração testada** numa instalação
+      limpa (outro navegador/perfil), conferindo os dados.
+- [ ] Pelo menos um culto real operado com plano B combinado e sem
+      incidente que aparecesse para a igreja.
+- [ ] Um segundo voluntário consegue operar o básico sozinho
+      (avançar, tela preta, emergência) depois de um ensaio.
+- [ ] Folha de registro sem problema grave aberto.
+
+Blocos 3, 4, 5, 7 e 9 aprovam **o recurso**, não o uso básico:
+áudio reativo, remoto, live, instalador e acessibilidade só entram
+no culto depois do bloco deles aprovado. Sem o bloco, o recurso
+fica desligado — o culto não depende dele.
+
+### "Pronto para outras igrejas"
+
+Além de tudo acima:
+
+- [ ] Bloco 8 aprovado em banco de teste e depois no definitivo
+      (nuvem, contas, equipe, LGPD com dados reais).
+- [ ] CI verde em todo PR (depende da permissão de workflows).
+- [ ] Instalador Windows homologado (Bloco 7) e decisão sobre
+      assinatura tomada.
+- [ ] Provedor de e-mail configurado (confirmação/recuperação de
+      conta funcionando de verdade).
+- [ ] Uma igreja externa usando por algumas semanas com registro
+      de problemas — piloto fora de casa, antes de qualquer
+      cobrança (Fase 22 só depois disso).
+
+### O que está provado, o que depende do piloto, o que depende do David
+
+| Situação | Itens |
+| --- | --- |
+| **Provado por teste automatizado** (453 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão, fila offline/conflitos, pareamento/permissões do remoto (lógica), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
+| **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa |
+| **Depende de decisão/passo do David** | Ligar a nuvem (Neon/Vercel), provedor de e-mail, assinatura do instalador (despesa), permissão de workflows para o CI, backup automático em nuvem externa (serviço a escolher), quando estrear cada recurso no culto real |
+
+## Checklist geral do piloto (resumo marcável)
+
+- [ ] Bloco 1 — Projetor/segundo monitor (2× aprovado)
+- [ ] Bloco 2 — Retorno de palco + isolamento da mensagem (2×)
+- [ ] Bloco 3 — Bumbo/áudio reativo (2 ensaios)
+- [ ] Bloco 4 — Celular remoto na rede da igreja
+- [ ] Bloco 5 — OBS/vMix em live de teste
+- [ ] Bloco 6 — Culto simulado offline de 2h
+- [ ] Bloco 7 — Instalador Windows
+- [ ] Bloco 8 — Nuvem em banco de teste → definitivo
+- [ ] Bloco 9 — Acessibilidade/computador fraco
+- [ ] Restauração de backup em instalação limpa
+- [ ] Primeiro culto real com plano B, sem incidente visível
+- [ ] Segundo voluntário operando o básico sozinho
+
+## Folha de registro de problemas
+
+Copie a tabela para cada problema. Sem registro, o problema volta.
+
+| Campo | Preencher |
+| --- | --- |
+| Data e bloco | |
+| Equipamento (computador, projetor, rede, celular) | |
+| O que eu estava fazendo (passo do roteiro) | |
+| O que aconteceu (mensagem literal, se houver) | |
+| Apareceu para a igreja/live? | sim / não |
+| Plano B usado | |
+| Gravidade | grave (vazou/travou o culto) · média (atrapalhou) · leve (incômodo) |
+| Repetiu ao tentar de novo? | sim / não / não tentei |
+| Foto/vídeo guardado? | |
+| Correção/decisão e data | |

@@ -441,14 +441,18 @@ docs/plano-mvp.md     Plano completo do MVP
   (PR #17).
 - ✅ **Evolução — Fase 14 (offline-first e sincronização):**
   mergeada (PR #18).
-- 🔧 **Evolução — Fase 15 (banco de dados profissional):**
-  implementada, aguardando publicação/merge. Auditoria de schema,
-  migrations, consultas e isolamento; adapter do Prisma 7, preparação
-  multi-igreja sem cobrança, auditoria, health check, verificação de
-  integridade, seed só de desenvolvimento e guia de ativação da
-  nuvem em [`docs/DATABASE.md`](docs/DATABASE.md) (a nuvem continua
-  desligada até o passo a passo ser executado). A evolução do produto
-  segue as 22 fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fases 15 a 20:** banco profissional (PR #19), contas e
+  permissões (PR #20), segurança/LGPD (PR #21), performance e
+  acessibilidade (PR #22), backup e recuperação (PR #23) e aplicativo
+  Windows com Tauri (PR #24), mergeadas. A nuvem continua desligada até
+  o passo a passo de [`docs/DATABASE.md`](docs/DATABASE.md) ser
+  executado pelo David.
+- 🔧 **Evolução — Fase 21 (testes e homologação):** implementada,
+  aguardando publicação/merge. Auditoria da suíte, culto completo
+  simulado e robustez (453 testes) e o roteiro de piloto real em
+  [`docs/PILOT.md`](docs/PILOT.md) — nenhum bloco do piloto foi
+  executado ainda; teste verde não é homologação. A evolução segue as
+  22 fases do [`ROADMAP.md`](ROADMAP.md).
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 
@@ -468,8 +472,11 @@ Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 - [`docs/DECISIONS.md`](docs/DECISIONS.md) — decisões estruturais e o porquê.
 - [`docs/DESIGN-SYSTEM.md`](docs/DESIGN-SYSTEM.md) — identidade visual,
   tokens, componentes e regras de UX (vitrine em `/design-system`).
-- [`docs/TESTING.md`](docs/TESTING.md) — como rodar os testes e a estratégia
-  de qualidade.
+- [`docs/TESTING.md`](docs/TESTING.md) — como rodar os testes, auditoria
+  da suíte e estratégia de qualidade.
+- [`docs/PILOT.md`](docs/PILOT.md) — roteiro de homologação real na
+  igreja (projetor, bumbo, remoto, OBS, offline 2h, Windows, nuvem),
+  critérios de aceite e folha de registro de problemas.
 - [`docs/AUDITORIA-FASE-1.md`](docs/AUDITORIA-FASE-1.md) — auditoria inicial
   do MVP e backlog priorizado.
 - [`SECURITY.md`](SECURITY.md) — práticas, limites conhecidos e como
