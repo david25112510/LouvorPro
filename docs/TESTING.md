@@ -1,172 +1,169 @@
-# Testes — LouvorPro
+# Testes e homologação — LouvorPro
 
-## Como rodar hoje
+## Como rodar
 
 Pré-requisito: Node.js 20 ou mais novo, dependências instaladas
-(`npm install`). Nenhum banco ou rede é necessário para os testes atuais.
+(`npm install`). Nenhum banco, rede ou navegador é necessário para a
+suíte atual.
 
 ```bash
-npm test           # testes unitários: node:test via tsx (tests/**/*.test.ts)
-npm run lint       # ESLint
-npm run typecheck  # tsc --noEmit (TypeScript estrito)
-npm run build      # build de produção (prisma generate + next build)
+npm test                    # node:test via tsx (tests/**/*.test.ts)
+npm run lint                # ESLint
+npm run typecheck           # tsc --noEmit (TypeScript estrito)
+npx next build              # build web de produção
+npm run desktop:front       # front estático do aplicativo Windows
 ```
 
-Os quatro comandos são a verificação obrigatória antes de abrir PR
-(ver `CONTRIBUTING.md`).
+Os comandos são a verificação obrigatória antes de abrir PR (ver
+`CONTRIBUTING.md`). O CI no GitHub Actions
+(`.github/workflows/ci.yml`, pronto no repositório) roda
+lint/typecheck/test/build em todo PR assim que a permissão de
+workflows for concedida — até lá, a verificação é local e declarada
+no PR, nunca presumida.
 
-## O que os testes atuais cobrem
+**Estado na Fase 21 (2026-12-14): 453 testes, todos verdes**
+(414 acumulados das Fases 1–20 + 39 novos desta fase).
 
-21 testes unitários da lógica pura, todos verdes na auditoria inicial da
-Fase 1 (2026-12-12, `npm test`: 21 pass, 0 fail):
+## Princípio
 
-| Arquivo | Cobre |
-| --- | --- |
-| `tests/lyrics.test.ts` (7) | Quebra da letra em frases, marcadores `[Verso]`/`[Refrão]` (com parênteses/dois-pontos), linhas vazias, letra vazia, reconstrução `phrasesToLyrics`, reordenação `moveItem` sem mutar o original |
-| `tests/bible.test.ts` (10) | Os 66 livros cadastrados, referência por extenso/com dois-pontos, sem acento, abreviação, capítulo inteiro, intervalo de versículos, Jó × João, livro de um capítulo, erros amigáveis, paginação sem cortar versículo |
-| `tests/sync.test.ts` (4) | "Última escrita vence" (`resolveSync`), oferta de importação em conta nova, fila offline guardando só o snapshot mais recente, isolamento por usuário (`onlyOwnedBy`/`isOwnedBy`) |
+**Regra de negócio em `lib/` como função pura, com teste.** O que é
+decisão (o que o telão mostra, quem pode comandar, o que importa de
+um backup antigo) é testado sem navegador. O que é equipamento
+(bumbo, projetor, rede da igreja, Windows) **não** é afirmado por
+teste: é homologação manual registrada em `docs/PILOT.md`.
+Compilar e testar não é homologar.
 
-Desde então a suíte cresceu com cada fase (185 testes na Fase 9):
-`tests/regressao-fase1.test.ts` (regressões da auditoria),
-`tests/operator.test.ts` (prévia×ao vivo, comandos, atalhos — Fase 4),
-`tests/library.test.ts` (busca/filtros, ordem de execução,
-arquivo/lixeira, duplicação, importação/exportação, migração de dados
-antigos e contagem de uso — Fase 5) e `tests/service-plan.test.ts`
-(migração do setlist antigo, schema tolerante, duplicar/modelo/
-histórico, reordenação, blocos, duração total, navegação entre itens
-pulando indisponível, contagem regressiva pura, validação de mídia,
-exportação texto/JSON, backup v2→v3 e projeção v3 — Fase 6) e
-`tests/outputs.test.ts` (papéis/rotas, padrão/clamp/migração da
-configuração por saída, proporção sem corte, área segura, escala de
-fonte, status/recuperação por saída, mensagens de presença com
-papel, projeção v4 retrocompatível, geometria lembrada e detecção de
-telas saneada — Fase 7), `tests/themes.test.ts` (tema resolvido,
-contraste, prioridade, mídia, pacotes, backup/projeção — Fase 8) e
-`tests/beat-detector.test.ts` (detector com sinais sintéticos,
-limiar adaptativo, BPM/confiança, tap tempo, calibração, reação por
-modo/saída, migração de áudio, backup v5 e projeção v6 — Fase 9;
-áudio real não é testável aqui e homologa no culto) e
-`tests/bible-pro.test.ts` (parser ampliado, busca por palavra-chave,
-favoritos/histórico/listas, importação de tradução, migração de
-dados bíblicos, backup v6 e projeção v7 — Fase 10; textos de exemplo
-são fictícios de teste) e `tests/stage-monitor.test.ts` (cronômetro
-do culto/item por timestamp — iniciar/pausar/zerar/trocar item/
-estouro —, expiração e saneamento de mensagens, layouts/config
-clamp e migração, **isolamento da mensagem do palco** das saídas
-telão/transmissão/celular, backup v7 e projeção v8 retrocompatível —
-Fase 11) e `tests/remote.test.ts` (código de pareamento —
-formato/expiração/uso único —, aprovação/papéis/revogação/expiração
-de sessão, permissões por papel, idempotência/sequência de comandos,
-expiração de comando na fila, rate limiting, validação por schema,
-recorte do estado refletido por papel, operador principal, migração
-de `Settings.remote`, backup v8 e projeção v9 retrocompatível —
-Fase 12) e `tests/stream.test.ts` (modos e cenas da transmissão —
-emergência/tela preta/ocultar limpando a live, versículo sem
-versículo caindo para tela cheia —, geometria/fundo do lower-third,
-áreas seguras por plataforma e proporções 9:16/1:1/4:5, créditos do
-cadastro com interruptores, **isolamento da live** — mensagem do
-palco/remoto fora do modelo, emergência limpando até a frase —,
-migração/clamp de `Settings.stream`, backup v9 e projeção v10
-retrocompatível, alternância imediata em prévia/congelado — Fase 13)
-e `tests/offline.test.ts` (cache versionado espelhado no `sw.js` sem
-`skipWaiting` forçado, preparo offline com os 66 livros, limpeza só
-de caches antigos, decisão de atualização/modo culto, fila com
-ordem/idempotência/coalescência/backoff e migração da fila antiga,
-histórico, estado de conexão honesto, conflitos item a item —
-mesclagem, exclusão × edição, sem base comum —, decisão do servidor
-aplicar/duplicada/conflito, plano de migração de armazenamento sem
-perda, uso de espaço, `syncAbsent` em schema/snapshot/abas, backup
-v10 e persistência de fila/metadados/histórico/modo culto no
-repositório com localStorage falso — Fase 14) e
-`tests/database.test.ts` (paginação da biblioteca, erro de banco em
-pt-BR sem vazar detalhe, leitura segura da DATABASE_URL, travas do
-seed de desenvolvimento, auditoria saneada, health check, resumo de
-integridade e consistência estática schema × migrations — toda
-tabela criada, todo índice/unicidade do schema presente no SQL,
-escrita por id interno sempre com o dono — Fase 15) e
-`tests/accounts.test.ts` (matriz de permissões dos quatro papéis,
-tokens/convites de uso único com expiração, política de senha nova
-× login com senha antiga, bloqueio progressivo, configuração do
-provedor de e-mail sem vazar chave, isolamento pessoal × igreja e
-permissão conferida em toda rota de igreja — Fase 16),
-`tests/security.test.ts` (headers/CSP por classe de rota, rate
-limit, CSRF, link de e-mail sem Host forjado, log redigido, XSS em
-importações/temas/mídia e auditoria estática de autorização e
-segredos) e `tests/privacy.test.ts` (inventário LGPD completo,
-exportação sem segredo, exclusão com graça, consentimento e
-autorização negativa — Fase 17) e
-`tests/performance-accessibility.test.ts` (perfil de desempenho
-auto/manual, estado v11, busca em 2.000 músicas com teto de tempo
-generoso, contraste AA calculado da interface e dos temas, guarda
-de atalhos, regra de cache sem token, code splitting e presença de
-skip link/aria-live/foco por análise estática — Fase 18; backup v11
-com soma, mescla sem duplicação, pontos de restauração e sessão
-interrompida — Fase 19; 397 testes
-no total. Leitor de tela, teclado de ponta a ponta e hardware fraco
-reais homologam no piloto — checklist em `docs/ACCESSIBILITY.md`). Banco real e e-mail real não são testáveis aqui:
-migrations validam ao ligar o Neon, com `npm run db:check`
-somente leitura — ver `docs/DATABASE.md`.
-Sincronização real entre aparelhos, IndexedDB/service worker em
-navegador de verdade e culto simulado de 2h offline não são
-testáveis aqui e homologam com a nuvem ligada e no piloto; o smoke
-HTTP cobre rotas, `/sw.js` e manifest. OBS/vMix reais, chroma sobre
-vídeo de verdade e live de teste também homologam no piloto.
-Transporte real — nuvem, rede local da
-igreja, celular do voluntário, latência no culto simulado de 2h —
-não é testável aqui e homologa no piloto; o fluxo HTTP completo de
-pareamento no servidor local é verificado por smoke manual das
-rotas `/api/remoto/*`).
+## Auditoria da suíte (Fase 21)
 
-O padrão é deliberado: **regra de negócio em `lib/` como função pura, com
-teste**. Componentes, rotas da API, projeção entre janelas, áudio e PWA ainda
-não têm teste automatizado — são verificados manualmente, e isso é um limite
-conhecido (ver auditoria), não um descuido esquecido.
+Cobertura por área crítica, arquivo a arquivo:
 
-## Regressões da Fase 1
-
-Toda correção da Fase 1 que muda comportamento de lógica pura entra com teste
-de regressão: o teste falha no código anterior e passa no corrigido. Correções
-que só dá para verificar em tela/equipamento (projeção, microfone, segundo
-monitor) são registradas como verificação manual no PR e na seção de
-resultados de `docs/AUDITORIA-FASE-1.md` — nunca afirmadas como testadas sem
-terem sido.
-
-<!-- Preencher conforme as correções da Fase 1 forem verificadas:
-| Problema (auditoria) | Teste de regressão | Verificação |
+| Área | Arquivo(s) | O que está provado |
 | --- | --- | --- |
--->
+| Projeção/operador | `operator.test.ts`, `outputs.test.ts`, `culto-simulado.test.ts`, `robustez-fase21.test.ts` | Prévia × ao vivo, congelado, emergência/preta/logo, atalhos, histórico, conexão da projeção, papéis/geometria/área segura das saídas, ordenação seq/sessão, estados antigos v1–v10 normalizando |
+| Biblioteca | `library.test.ts`, `robustez-fase21.test.ts` | Busca sem acento, filtros/facetas, ordem de execução/arranjo, arquivo/lixeira, duplicação/importação, migração antiga, 2.500 músicas |
+| Plano de culto | `service-plan.test.ts`, `culto-simulado.test.ts` | Migração do setlist, modelo/histórico, navegação pulando indisponível, contagem, mídia, exportação, culto completo simulado |
+| Bíblia | `bible.test.ts`, `bible-pro.test.ts` | 66 livros, parser de referência (acentos, abreviação, Jó × João), paginação, busca, favoritos/histórico/listas, importação de tradução |
+| Temas/áudio | `themes.test.ts`, `beat-detector.test.ts` | Prioridade/contraste/mídia/pacotes; detector com sinais sintéticos, BPM, calibração (áudio real é piloto) |
+| Palco/transmissão | `stage-monitor.test.ts`, `stream.test.ts`, `culto-simulado.test.ts` | Cronômetro, expiração, **isolamento da mensagem do palco** e **da live**, cenas, lower-third, áreas seguras |
+| Remoto | `remote.test.ts`, `culto-simulado.test.ts` | Pareamento (expiração/uso único), aprovação/papéis/revogação, idempotência/sequência, rate limiting, recorte por papel |
+| Offline/sync | `offline.test.ts`, `sync.test.ts`, `culto-simulado.test.ts` | Cache versionado, fila com ordem/idempotência/backoff, conflitos item a item, queda de internet simulada, estado de conexão honesto |
+| Contas/permissões | `accounts.test.ts` | Matriz dos 4 papéis, tokens/convites de uso único, senha, bloqueio progressivo, isolamento pessoal × igreja |
+| Segurança/LGPD | `security.test.ts`, `privacy.test.ts` | Headers/CSP por rota, rate limit, CSRF, XSS em importações, inventário LGPD, exportação sem segredo, exclusão com graça |
+| Banco | `database.test.ts` | Paginação, erro em pt-BR sem vazar detalhe, travas do seed, consistência estática schema × migrations (banco real é piloto) |
+| Backup/recuperação | `backup-recovery.test.ts`, `robustez-fase21.test.ts`, `culto-simulado.test.ts` | Soma de verificação, mesclar × substituir, pontos de restauração, sessão interrompida, **backups v1–v10 importando**, restaurar simulado |
+| Desktop | `desktop.test.ts` | Configuração Tauri/capabilities/CSP por leitura estática, lógica pura de janelas/monitores (Windows real é piloto) |
+| Performance/acessibilidade | `performance-accessibility.test.ts` | Busca em 2.000 músicas com teto generoso, contraste AA calculado, guarda de atalhos, presença de skip link/aria-live por análise estática (leitor de tela real é piloto) |
+| Regressões | `regressao-fase1.test.ts`, `lyrics.test.ts` | Correções da auditoria inicial, quebra de letra/seções |
 
-## Estratégia futura (Fase 21, com CI antecipado)
+### Lacunas encontradas e preenchidas na Fase 21
 
-Ordem por custo/benefício, alinhada ao `ROADMAP.md`:
+A suíte era forte por módulo, mas três lacunas eram reais:
 
-1. **CI no GitHub Actions (logo após a Fase 1):** `npm test`, `lint`,
-   `typecheck` e `build` em todo PR; PR vermelho não mergeia. É a parte da
-   Fase 21 antecipada por dependência — sem ela, cada fase depende de
-   verificação manual.
-2. **Unitários acompanhando o domínio:** cada regra nova que descer para
-   `lib/` (Fase 2 em diante) nasce com teste, no padrão atual. Meta não é
-   percentual de cobertura; é regra crítica coberta (avanço de frases,
-   emergência, conflito de sync, permissões).
-3. **Integração da API:** rotas de auth e dados contra banco de teste
-   (PostgreSQL descartável), cobrindo isolamento por usuário, validação zod,
-   rate limit e o snapshot de sincronização de ponta a ponta. Depende da
-   nuvem ligada (Fase 15) ou de banco local de teste equivalente.
-4. **E2E com Playwright:** fluxos críticos do culto no navegador real —
-   cadastrar música colando a letra, montar setlist, avançar frases com a
-   janela de projeção aberta e conferindo o que ela mostra, projetar
-   versículo por referência, emergência, operar offline e sincronizar ao
-   reconectar. São os fluxos que, se quebrarem, aparecem no telão no domingo.
-5. **Verificação manual declarada:** áudio real (mesa/microfone), segundo
-   monitor/projetor, computador modesto e o culto simulado de 2h continuam
-   sendo homologação manual registrada — automação não substitui equipamento
-   real (critérios gerais do roadmap).
+1. **Nenhum cenário atravessava os módulos na ordem do culto.**
+   Cada fase testava a sua regra; ninguém provava a sequência
+   montar plano → projetar → trocar frase/música → tela preta →
+   mensagem de palco isolada → encerrar, nem queda de internet,
+   fechar/reabrir, restaurar backup e parear remoto como fluxo.
+   Preenchido por `tests/culto-simulado.test.ts` (8 cenários sobre
+   a lógica pura/estado).
+2. **Compatibilidade antiga era amostrada, não matricial.** Havia
+   backup v1, v2, v3, v5, v10 e projeção v3–v10 espalhados pelas
+   fases, mas não a matriz completa. Preenchido por
+   `tests/robustez-fase21.test.ts`: backup v1–v10 e projeção
+   v1–v10, um teste por versão, com as áreas ausentes da época.
+3. **Robustez de borda sem cobertura:** biblioteca com 2.500
+   músicas, letra de 500 linhas/linha gigante/palavra sem espaços,
+   acentos/emoji/símbolos na busca e no backup, virada de
+   dia/mês/ano (nome do backup, lixeira, contagem atravessando a
+   meia-noite, lembrete, ordenação de cultos), sem microfone, sem
+   rede e sem conta. Preenchido no mesmo arquivo (31 testes).
+
+### Testes frágeis/duplicados — achados honestos
+
+- **Nenhum teste vazio ou duplicado pelo nome** foi encontrado; a
+  contagem não foi inflada nesta fase (cada teste novo afirma
+  comportamento que falharia se a regra quebrasse).
+- **46 leituras estáticas de arquivo** (`readFileSync` em 7
+  arquivos) travam configuração (CI, Tauri, schema × migrations,
+  headers, cache do service worker). São úteis como trava de
+  regressão, mas provam o texto do arquivo, não o comportamento em
+  execução — por isso cada uma é declarada como análise estática
+  nos limites abaixo.
+- **Um teste de tempo** (busca em 2.000 músicas) usa teto generoso
+  de propósito; ele pega regressão grosseira, não mede o
+  computador da igreja.
+- Fixtures de estado/backup se repetem entre arquivos (cada fase
+  montou a sua). É duplicação de montagem, não de afirmação;
+  unificar criaria acoplamento entre suítes sem ganho de cobertura,
+  então foi mantida deliberadamente.
+
+### O que continua sem teste automatizado (e por quê)
+
+| Sem automação | Motivo | Onde homologa |
+| --- | --- | --- |
+| Componentes React e interação no navegador | Exige navegador real (Playwright) — estratégia abaixo | Piloto Blocos 1–2, 6, 9 |
+| Rotas da API contra PostgreSQL | Nuvem desligada; migrations nunca rodaram em banco real | Piloto Bloco 8 |
+| Áudio real (bumbo/mesa) | Sinal sintético não é bateria | Piloto Bloco 3 |
+| Rede da igreja/celular/OBS/vMix | Equipamento e rede reais | Piloto Blocos 4–5 |
+| Windows/instalador/WebView2 | Sem Windows/Rust no ambiente | Piloto Bloco 7 |
+| Leitor de tela/GPU fraca | Hardware e pessoas reais | Piloto Bloco 9 |
+| `npm audit` | 403 neste ambiente | Rodar onde houver acesso ao registry |
+
+## Cenários simulados (Fase 21)
+
+`tests/culto-simulado.test.ts` automatiza, sobre a lógica pura, os
+cenários que o ambiente permite:
+
+- culto completo: plano → contagem → frases → troca de música →
+  leitura → tela preta (live limpa junto) → encerramento;
+- prévia que não vaza, congelado que segura conteúdo e emergência
+  que passa por cima;
+- mensagem de palco visível só no palco, fora do modelo da
+  transmissão, expirando sozinha;
+- queda de internet: fila coalesce, tenta com backoff, confirma ao
+  voltar, sem perder alteração;
+- fechar e reabrir: sessão volta ao item/frase; sessão velha ou
+  item apagado abre normal;
+- restaurar backup: exportar → perder tudo → substituir; arquivo
+  adulterado recusado;
+- pareamento remoto: código de uso único, aprovação, comando com
+  retry sem duplicar, revogação cortando na hora.
+
+O resto — navegador, projetor, rede, celular, OBS, bumbo, Windows,
+banco — está declarado como piloto em `docs/PILOT.md`, com
+preparação, passos, critério de sucesso, registro e plano B por
+bloco, mais os critérios consolidados de "pronto para a igreja do
+David" × "pronto para outras igrejas".
+
+## Estratégia daqui para frente
+
+1. **CI primeiro:** com a permissão de workflows, o
+   `.github/workflows/ci.yml` já pronto passa a barrar PR vermelho
+   (lint, typecheck, test, build). Nenhuma fase nova sem CI verde
+   quando ele estiver ligado.
+2. **Regra nova em `lib/` nasce com teste**, no padrão atual. Meta
+   não é percentual de cobertura; é regra crítica coberta.
+3. **Integração da API** quando a nuvem ligar (Bloco 8 do piloto):
+   rotas de auth/dados contra banco de teste descartável,
+   isolamento por usuário/igreja, snapshot de ponta a ponta.
+4. **E2E com Playwright** quando houver navegador no ambiente de
+   CI: cadastrar música colando a letra, montar plano, avançar
+   frases conferindo a janela de projeção, versículo, emergência,
+   offline → reconectar. São os fluxos que aparecem no telão.
+5. **Regressão vira teste antes da correção:** problema achado no
+   piloto entra na folha de registro, ganha teste que falha no
+   código atual e só então é corrigido.
+6. **Homologação manual continua existindo:** equipamento real não
+   é substituído por automação (critério geral do roadmap).
 
 ## Convenções para escrever teste
 
-- Arquivo `tests/<modulo>.test.ts`, nome do teste em português descrevendo o
-  comportamento ("última escrita vence", não "resolveSync funciona").
-- Teste de lógica pura não toca rede, banco nem `localStorage`; se precisa
-  disso, é integração/E2E e vai para a camada certa.
+- Arquivo `tests/<modulo>.test.ts`, nome do teste em português
+  descrevendo o comportamento ("última escrita vence", não
+  "resolveSync funciona").
+- Teste de lógica pura não toca rede, banco nem `localStorage`; se
+  precisa disso, é integração/E2E e vai para a camada certa.
 - Dado de teste é texto original — nunca letra de música protegida
   (ver `CONTRIBUTING.md`).
+- Tempo e aleatoriedade entram por parâmetro (relógio injetado),
+  para o teste não depender da máquina nem do fuso.

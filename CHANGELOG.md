@@ -9,6 +9,38 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Fase 21 da evolução — testes e homologação)
+
+- **Auditoria da suíte por área crítica** em `docs/TESTING.md`
+  (projeção, biblioteca, plano, Bíblia, remoto, offline/sync,
+  contas/permissões, segurança/LGPD, backup/recuperação, desktop,
+  performance/acessibilidade): nenhum teste vazio ou duplicado;
+  leituras estáticas de arquivo e o teste de tempo declarados como
+  trava de regressão, não como prova de comportamento.
+- **39 testes novos (453 no total):** culto completo simulado sobre
+  a lógica pura — montar plano, projetar frase a frase, trocar de
+  música, tela preta limpando a transmissão, mensagem de palco
+  isolada, queda de internet com fila/backoff, fechar e reabrir
+  recuperando a sessão, restaurar backup, pareamento remoto com
+  revogação — e robustez: backups v1–v10 e estados de projeção
+  v1–v10 em matriz, biblioteca com 2.500 músicas, letras muito
+  longas, acentos/emoji/símbolos, virada de dia/mês/ano e
+  comportamento sem microfone, sem rede e sem conta.
+- **Roteiro de piloto real em `docs/PILOT.md`:** 9 blocos em ordem
+  prática (projetor, retorno de palco, bumbo de verdade, celular
+  remoto na rede da igreja, OBS/vMix, culto simulado offline de
+  2h, instalador Windows, nuvem em banco de teste,
+  acessibilidade/computador fraco), cada um com preparação,
+  passos, o que observar, critério de sucesso, o que anotar se
+  falhar e plano B durante o culto; checklist marcável, folha de
+  registro de problemas e critérios de aceite consolidados
+  separando provado, depende do piloto e depende de decisões do
+  David. Decisão D30.
+- Limites declarados: nenhum bloco do piloto foi executado ainda —
+  teste verde não é homologação; CI aguardando permissão de
+  workflows; integração da API e E2E Playwright dependem de nuvem
+  ligada/navegador no CI; `npm audit` 403 neste ambiente.
+
 ### Adicionado (Fase 20 da evolução — aplicativo Windows com Tauri)
 
 - **Programa instalável offline:** o mesmo front-end da web numa
