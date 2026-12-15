@@ -48,6 +48,14 @@ export interface SyncSnapshot {
    * em vez de sobrescrever a alteração do outro aparelho.
    */
   syncBaseUpdatedAt?: string;
+  /**
+   * Saneamento P0-3: versão do servidor que este aparelho conhece
+   * como base. O servidor valida+incrementa atomicamente; base
+   * desatualizada responde 409 sem sobrescrever.
+   */
+  syncBaseVersion?: number;
+  /** Tombstones conhecidos (exclusões) vindos do servidor. */
+  tombstones?: { entityType: string; clientId: string; version: number }[];
   /** ISO da última alteração deste snapshot. */
   updatedAt: string;
 }

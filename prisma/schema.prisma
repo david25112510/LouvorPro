@@ -1,10 +1,10 @@
-// LouvorPro — banco de dados (Fase 17 da evolução, decisão D26)
+// LouvorPro — banco de dados
 // PostgreSQL (Neon em produção; nuvem desligada até o David ligar —
 // passo a passo em docs/DATABASE.md). Modelagem: a conta pessoal é
 // uma fronteira de isolamento (churchId nulo) e a igreja/equipe é
 // outra (Church/ChurchMember com papel, convites e permissões no
 // servidor); o sync/snapshot pessoal não muda e nunca toca o que é
-// da igreja. Sem cobrança (Fase 22 decide).
+// da igreja. Nenhuma tabela guarda dado financeiro.
 
 generator client {
   provider = "prisma-client-js"
@@ -38,6 +38,12 @@ model User {
   privacyVersion       String?
   deletionRequestedAt  DateTime?
   deletionScheduledFor DateTime?
+  // Saneamento P1-6: MFA TOTP opt-in. Segredo cifrado (AES-GCM),
+  // códigos de recuperação só como hash, anti-replay por passo.
+  mfaSecretEnc     String?
+  mfaEnabledAt     DateTime?
+  mfaRecoveryHashes Json     @default(dbgenerated("'[]'::jsonb"))
+  mfaLastUsedStep  Int?
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
   sessions     Session[]
@@ -46,6 +52,9 @@ model User {
   services     Service[]
   settings     UserSettings?
   syncState    SyncState?
+  // Saneamento P0-3: idempotência persistente + tombstones de sync.
+  syncOperations SyncOperation[]
+  syncTombstones SyncTombstone[]
   // Fase 12: controle remoto (códigos, dispositivos, comandos, sala).
   remotePairingCodes RemotePairingCode[]
   remoteDevices      RemoteDevice[]
@@ -263,6 +272,38 @@ model SyncState {
   updatedAt       DateTime @default(now()) @updatedAt
 }
 
+/// Saneamento P0-3: operação de sync já aplicada (idempotência
+/// persistente — reenvio antigo confirma sem reaplicar, mesmo depois
+/// de outras operações). Retenção longa; limpeza oportunista futura.
+model SyncOperation {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  operationId String
+  version     Int
+  createdAt   DateTime @default(now())
+
+  @@unique([userId, operationId])
+  @@index([userId, createdAt])
+}
+
+/// Saneamento P0-3: exclusão registrada (tombstone). Cliente com base
+/// anterior à exclusão não ressuscita o item; quem já conhecia a
+/// exclusão (base >= version) e reenvia o item está recriando de
+/// propósito (importação) e o tombstone cai.
+model SyncTombstone {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  entityType String
+  clientId   String
+  version    Int
+  deletedAt  DateTime @default(now())
+
+  @@unique([userId, entityType, clientId])
+  @@index([userId, version])
+}
+
 /// Culto nomeado do plano (Fase 6): vários cultos, modelos e histórico.
 /// O Setlist antigo continua como espelho legado do culto ativo.
 model Service {
@@ -384,7 +425,7 @@ model RemoteCommand {
   clientSeq       Int
   type            String
   payload         Json         @default(dbgenerated("'{}'::jsonb"))
-  // queued | applied | expired | ignored
+  // queued | applied | expired | ignored | rejected | cancelled
   status          String       @default("queued")
   serverSeq       Int          @default(autoincrement())
   expiresAt       DateTime
@@ -414,8 +455,7 @@ model RemoteRoom {
 /// cobrança). Membros com papel, convites de uso único e dados
 /// compartilhados (biblioteca/plano) com permissão conferida no
 /// servidor em toda rota. Isolamento entre igrejas e entre contas;
-/// a Fase 22 decide planos/cobrança. Nada aqui guarda dado
-/// financeiro.
+/// Nada aqui guarda dado financeiro.
 model Church {
   id        String         @id @default(cuid())
   name      String
