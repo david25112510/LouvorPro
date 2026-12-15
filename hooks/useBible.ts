@@ -28,6 +28,7 @@ import {
   loadImportedBibleTexts,
   removeImportedBibleText,
   saveImportedBibleText,
+  isActiveStorageKey,
   STORAGE_KEYS,
   type ImportedBibleTexts,
 } from "@/lib/repository";
@@ -93,7 +94,7 @@ export function useBible(
   // Outra aba importou/removeu tradução: relê o texto local.
   useEffect(() => {
     const onStorage = (event: StorageEvent) => {
-      if (event.key === STORAGE_KEYS.bibleTranslations) {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.bibleTranslations)) {
         setImportedTexts(loadImportedBibleTexts());
       }
     };
