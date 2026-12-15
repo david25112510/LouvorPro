@@ -9,6 +9,30 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Corrigido (Operação Saneamento — estabilização, 2026-12-14)
+
+- **P0-1 Remoto:** revogar/recusar/desligar cancela comandos
+  pendentes (auditoria `cancelled`), despacho e execução revalidam
+  o dispositivo, modo local sem banco só com opt-in explícito.
+- **P0-2 Isolamento:** armazenamento local por namespace de
+  conta/igreja; troca de conta sem vazamento nem mesclagem; legado
+  só por importação explícita.
+- **P0-3 Sync:** versão otimista atômica na transação, idempotência
+  persistente, tombstones contra ressurreição, cliente antigo sem
+  contorno (409).
+- **P0-4 Dependências:** `effect` corrigido (GHSA-7589-6fvf-x4pw)
+  via override escopado.
+- **P1-5 Offline:** "pronto" só com todos os arquivos confirmados
+  no cache, com relatório de falhas.
+- **P1-6 Segurança:** cadastro sem enumeração de e-mail; MFA TOTP
+  opt-in com recuperação de uso único.
+- **P1-7/8/9:** CI completo pronto local (publicação aguarda
+  permissão do David), integração PostgreSQL e E2E Playwright.
+- **P2:** backup com teto anti-abuso, performance medida,
+  refatoração parcial declarada. Relatório completo em
+  `docs/AUDITORIA-ESTABILIZACAO.md` (488 testes).
+
+
 ### Adicionado (Fase 21 da evolução — testes e homologação)
 
 - **Auditoria da suíte por área crítica** em `docs/TESTING.md`
