@@ -26,7 +26,7 @@
  * e caem no cache-first abaixo. Link com token/código continua
  * fora do cache (regra da Fase 17, espelhada em shouldCacheUrl).
  */
-const CACHE = "louvorpro-v9";
+const CACHE = "louvorpro-v10";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",
@@ -73,7 +73,11 @@ self.addEventListener("message", (event) => {
     return;
   }
   if (data.type === "PRECACHE_OFFLINE" && Array.isArray(data.urls)) {
-    // Preparo antes do culto: baixa shell + Bíblia para o cache.
+    // Saneamento P1-5: preparo confiável — cada arquivo é baixado
+    // com retry, conferido no cache depois de guardar, e o
+    // resultado volta item a item (progresso + relatório final).
+    // "Pronto" só existe com todos os obrigatórios confirmados.
+    const requestId = typeof data.requestId === "string" ? data.requestId : "";
     const urls = data.urls.filter(
       (url) =>
         typeof url === "string" &&
@@ -83,15 +87,38 @@ self.addEventListener("message", (event) => {
         !url.includes("token=") &&
         !url.includes("codigo="),
     );
+    const post = (message) => {
+      if (event.source) event.source.postMessage({ requestId, ...message });
+    };
     event.waitUntil(
       caches.open(CACHE).then(async (cache) => {
-        await Promise.allSettled(urls.map((url) => cache.add(url)));
-        // Fase 18: descobre os estáticos de cada rota do shell a
-        // partir do HTML guardado e guarda junto (chunks das rotas
-        // de projeção/remoto não passam pelo operador).
+        const results = [];
+        let done = 0;
+        const addWithRetry = async (url) => {
+          let lastError = "falha de rede";
+          for (let attempt = 0; attempt < 3; attempt += 1) {
+            try {
+              await cache.add(url);
+              // Integridade: só conta se estiver mesmo no cache.
+              const stored = await cache.match(url);
+              if (stored) return { url, ok: true };
+              lastError = "não ficou no cache";
+            } catch (error) {
+              lastError =
+                error && error.message ? String(error.message) : "falha de rede";
+            }
+          }
+          return { url, ok: false, error: lastError };
+        };
+        for (const url of urls) {
+          results.push(await addWithRetry(url));
+          done += 1;
+          post({ type: "PRECACHE_PROGRESS", done, total: urls.length });
+        }
+        // Estáticos referenciados pelo HTML das rotas do shell.
         const assets = new Set();
         for (const url of urls) {
-          if (url.includes(".")) continue; // só rotas (HTML)
+          if (url.includes(".")) continue;
           try {
             const response = await cache.match(url);
             if (!response) continue;
@@ -102,18 +129,19 @@ self.addEventListener("message", (event) => {
               assets.add(match[0]);
             }
           } catch {
-            // Rota sem HTML guardado não trava o preparo.
+            // Rota sem HTML guardado já consta como falha acima.
           }
         }
-        await Promise.allSettled(
-          [...assets].map((url) => cache.add(url)),
-        );
-        if (event.source) {
-          event.source.postMessage({
-            type: "PRECACHE_DONE",
-            total: urls.length + assets.size,
-          });
+        const assetResults = [];
+        for (const asset of assets) {
+          assetResults.push(await addWithRetry(asset));
         }
+        post({
+          type: "PRECACHE_DONE",
+          results,
+          assetResults,
+          total: urls.length + assets.size,
+        });
       }),
     );
     return;

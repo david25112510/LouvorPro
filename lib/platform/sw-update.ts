@@ -117,30 +117,89 @@ export function applyAppUpdate(): boolean {
 }
 
 /**
- * "Preparar para offline": pede ao service worker para baixar o
- * shell + Bíblia (URLs de lib/offline.ts). Sem service worker
- * ativo, baixa pela Cache API da página como reserva.
+ * "Preparar para offline" (Saneamento P1-5): pede ao service worker
+ * para baixar shell + Bíblia e AGUARDA a confirmação real, arquivo a
+ * arquivo. Só devolve `ready: true` com todos os obrigatórios
+ * confirmados no cache; falhas vêm nomeadas no relatório. Sem SW
+ * ativo, usa a Cache API da página com a mesma validação individual.
  */
-export async function precacheForOffline(urls: string[]): Promise<boolean> {
+export async function precacheForOffline(
+  urls: string[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<import("../offline").PrecacheReport> {
+  const { evaluatePrecacheReport } = await import("../offline");
   try {
     if ("serviceWorker" in navigator) {
       const reg = registration ?? (await navigator.serviceWorker.ready);
       const worker = reg.active ?? reg.waiting ?? reg.installing;
       if (worker) {
-        worker.postMessage({ type: "PRECACHE_OFFLINE", urls });
-        return true;
+        const requestId = `precache-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const report = await new Promise<import("../offline").PrecacheReport>(
+          (resolve) => {
+            const timeout = window.setTimeout(() => {
+              navigator.serviceWorker.removeEventListener("message", onMessage);
+              resolve(evaluatePrecacheReport(urls, []));
+            }, 120_000);
+            const onMessage = (event: MessageEvent) => {
+              const data = event.data as {
+                type?: string;
+                requestId?: string;
+                done?: number;
+                total?: number;
+                results?: { url: string; ok: boolean; error?: string }[];
+                assetResults?: { url: string; ok: boolean; error?: string }[];
+              };
+              if (!data || data.requestId !== requestId) return;
+              if (data.type === "PRECACHE_PROGRESS") {
+                onProgress?.(data.done ?? 0, data.total ?? urls.length);
+              } else if (data.type === "PRECACHE_DONE") {
+                window.clearTimeout(timeout);
+                navigator.serviceWorker.removeEventListener("message", onMessage);
+                const assetFailed = (data.assetResults ?? []).filter(
+                  (r) => !r.ok,
+                );
+                const base = evaluatePrecacheReport(urls, data.results ?? []);
+                resolve({
+                  ...base,
+                  ready: base.ready && assetFailed.length === 0,
+                  failed: [...base.failed, ...assetFailed],
+                });
+              }
+            };
+            navigator.serviceWorker.addEventListener("message", onMessage);
+            worker.postMessage({ type: "PRECACHE_OFFLINE", urls, requestId });
+          },
+        );
+        return report;
       }
     }
     if ("caches" in window) {
       const { APP_CACHE_NAME } = await import("../offline");
       const cache = await caches.open(APP_CACHE_NAME);
-      await Promise.allSettled(urls.map((url) => cache.add(url)));
-      return true;
+      const results: { url: string; ok: boolean; error?: string }[] = [];
+      let done = 0;
+      for (const url of urls) {
+        let ok = false;
+        let error = "falha de rede";
+        for (let attempt = 0; attempt < 3 && !ok; attempt += 1) {
+          try {
+            await cache.add(url);
+            ok = Boolean(await cache.match(url));
+            if (!ok) error = "não ficou no cache";
+          } catch (e) {
+            error = e instanceof Error ? e.message : "falha de rede";
+          }
+        }
+        results.push({ url, ok, ...(ok ? {} : { error }) });
+        done += 1;
+        onProgress?.(done, urls.length);
+      }
+      return evaluatePrecacheReport(urls, results);
     }
   } catch {
-    return false;
+    return evaluatePrecacheReport(urls, []);
   }
-  return false;
+  return evaluatePrecacheReport(urls, []);
 }
 
 /**

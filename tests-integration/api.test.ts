@@ -1,0 +1,228 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+/**
+ * Integração real (Saneamento P1-8): API + PostgreSQL isolado.
+ * Roda no CI (serviço postgres + app de teste) ou local com
+ * docker-compose.test.yml. Sem LOUVORPRO_TEST_BASE_URL, os testes
+ * são pulados DECLARADAMENTE — nunca fingem prova.
+ */
+const BASE = process.env.LOUVORPRO_TEST_BASE_URL;
+const skip = BASE ? false : "sem LOUVORPRO_TEST_BASE_URL (banco/app de teste)";
+
+class Client {
+  cookies = new Map<string, string>();
+  async call(path: string, init: RequestInit = {}) {
+    const headers = new Headers(init.headers);
+    headers.set("Content-Type", "application/json");
+    const cookie = [...this.cookies.entries()]
+      .map(([k, v]) => `${k}=${v}`)
+      .join("; ");
+    if (cookie) headers.set("Cookie", cookie);
+    const response = await fetch(`${BASE}${path}`, { ...init, headers });
+    for (const setCookie of response.headers.getSetCookie?.() ?? []) {
+      const [pair] = setCookie.split(";");
+      const eq = pair.indexOf("=");
+      if (eq > 0) this.cookies.set(pair.slice(0, eq), pair.slice(eq + 1));
+    }
+    const data = (await response.json().catch(() => null)) as Record<
+      string,
+      unknown
+    > | null;
+    return { status: response.status, data };
+  }
+  post(path: string, body: unknown) {
+    return this.call(path, { method: "POST", body: JSON.stringify(body) });
+  }
+  put(path: string, body: unknown) {
+    return this.call(path, { method: "PUT", body: JSON.stringify(body) });
+  }
+}
+
+const stamp = Date.now();
+const emailA = `integracao-a-${stamp}@teste.local`;
+const emailB = `integracao-b-${stamp}@teste.local`;
+const password = "senha-de-teste-123";
+
+function snapshot(title: string, extra: Record<string, unknown> = {}) {
+  return {
+    songs: [
+      {
+        id: "musica-1",
+        title,
+        phrases: [{ id: "f1", text: "Letra de teste" }],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+      },
+    ],
+    setlist: ["musica-1"],
+    settings: {},
+    services: [],
+    activeServiceId: null,
+    updatedAt: new Date().toISOString(),
+    ...extra,
+  };
+}
+
+test("integração: health + cadastro/login/logout/sessões", { skip }, async () => {
+  const a = new Client();
+  assert.equal((await a.call("/api/health")).status, 200);
+  const reg = await a.post("/api/auth/register", {
+    name: "Conta A",
+    email: emailA,
+    password,
+    aceitePrivacidade: true,
+  });
+  assert.equal(reg.status, 201);
+  // Enumeração fechada: recadastro não confirma existência.
+  const again = await new Client().post("/api/auth/register", {
+    email: emailA,
+    password,
+  });
+  assert.equal(again.status, 202);
+  assert.equal((await a.call("/api/auth/me")).data?.user !== null, true);
+  assert.equal((await a.post("/api/auth/logout", {})).status, 200);
+  const bad = await a.post("/api/auth/login", { email: emailA, password: "errada-123" });
+  assert.equal(bad.status, 401);
+  const ok = await a.post("/api/auth/login", { email: emailA, password });
+  assert.equal(ok.status, 200);
+});
+
+test("integração: sync concorrente — base velha recebe 409, reenvio deduplica", { skip }, async () => {
+  const a = new Client();
+  await a.post("/api/auth/login", { email: emailA, password });
+  const first = await a.put(
+    "/api/state",
+    snapshot("Versão 1", { syncOperationId: `op-${stamp}-1`, syncBaseVersion: 0 }),
+  );
+  assert.equal(first.status, 200);
+  const version = (
+    first.data?.snapshot as { syncMeta?: { serverVersion?: number } }
+  )?.syncMeta?.serverVersion;
+  assert.equal(typeof version, "number");
+  // Outro aparelho com a mesma base antiga: conflito, sem sobrescrever.
+  const stale = await a.put(
+    "/api/state",
+    snapshot("Sobrescrita", { syncOperationId: `op-${stamp}-2`, syncBaseVersion: 0 }),
+  );
+  assert.equal(stale.status, 409);
+  // Reenvio da operação já aplicada: confirma sem reaplicar.
+  const resend = await a.put(
+    "/api/state",
+    snapshot("Versão 1", { syncOperationId: `op-${stamp}-1`, syncBaseVersion: 0 }),
+  );
+  assert.equal(resend.status, 200);
+  assert.equal(resend.data?.deduplicated, true);
+  // Exclusão vira tombstone e base velha não ressuscita.
+  const deleted = await a.put("/api/state", {
+    ...snapshot("x", { syncOperationId: `op-${stamp}-3`, syncBaseVersion: version }),
+    songs: [],
+    setlist: [],
+  });
+  assert.equal(deleted.status, 200);
+  const resurrect = await a.put(
+    "/api/state",
+    snapshot("Ressuscitada", {
+      syncOperationId: `op-${stamp}-4`,
+      syncBaseVersion: version,
+    }),
+  );
+  // Base anterior à exclusão: 409 (versão avançou) — nunca volta sozinha.
+  assert.equal(resurrect.status, 409);
+});
+
+test("integração: isolamento entre contas e igreja/convite/permissão", { skip }, async () => {
+  const b = new Client();
+  await b.post("/api/auth/register", { email: emailB, password, aceitePrivacidade: true });
+  const stateB = await b.call("/api/state");
+  const songsB = (stateB.data?.snapshot as { songs?: unknown[] })?.songs ?? [];
+  assert.equal(songsB.length, 0); // nada da conta A vazou
+
+  const a = new Client();
+  await a.post("/api/auth/login", { email: emailA, password });
+  const church = await a.post("/api/igrejas", { name: "Igreja Integração" });
+  assert.ok([200, 201].includes(church.status), `igreja: ${church.status}`);
+  const churchId = (church.data?.church as { id?: string })?.id;
+  assert.ok(churchId);
+  // B sem vínculo: a igreja "não existe" (404, sem vazar).
+  assert.equal((await b.call(`/api/igrejas/${churchId}`)).status, 404);
+  const invite = await a.post(`/api/igrejas/${churchId}/convites`, {
+    role: "leitura",
+  });
+  assert.ok([200, 201].includes(invite.status));
+  const code = invite.data?.code as string | undefined;
+  assert.ok(code, "convite devolve código uma vez");
+  const accepted = await b.post("/api/convites/aceitar", { code });
+  assert.ok([200, 201].includes(accepted.status));
+  // Leitura não escreve na biblioteca compartilhada.
+  const write = await b.post(`/api/igrejas/${churchId}/biblioteca`, {
+    id: "x",
+    title: "Não pode",
+    phrases: [],
+  });
+  assert.ok([401, 403].includes(write.status), `escrita leitura: ${write.status}`);
+});
+
+test("integração: remoto — revogar cancela comando pendente", { skip }, async () => {
+  const operator = new Client();
+  await operator.post("/api/auth/login", { email: emailA, password });
+  const pairing = await operator.post("/api/remoto/pareamento", {});
+  assert.equal(pairing.status, 200);
+  const device = new Client();
+  const paired = await device.post("/api/remoto/parear", {
+    code: pairing.data?.code,
+    deviceName: "Celular integração",
+  });
+  assert.equal(paired.status, 200);
+  const deviceId = paired.data?.deviceId as string;
+  const approve = await operator.call(`/api/remoto/dispositivos/${deviceId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ action: "approve", role: "completo", sessionHours: 1 }),
+  });
+  assert.equal(approve.status, 200);
+  const command = await device.post("/api/remoto/comando", {
+    clientCommandId: `cmd-${stamp}`,
+    clientSeq: 1,
+    type: "next",
+    payload: {},
+  });
+  assert.equal(command.status, 200);
+  const revoke = await operator.call(`/api/remoto/dispositivos/${deviceId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ action: "revoke" }),
+  });
+  assert.equal(revoke.status, 200);
+  const heartbeat = await operator.post("/api/remoto/operador", {
+    instanceId: `operador-${stamp}`,
+    forcePrincipal: true,
+    state: {
+      phrase: "",
+      nextPhrase: "",
+      title: "",
+      displayMode: "content",
+      emergency: false,
+      frozen: false,
+      operatorMode: "direct",
+      pendingPreview: false,
+      planItems: [],
+      updatedAt: Date.now(),
+    },
+    applied: [],
+  });
+  assert.equal(heartbeat.status, 200);
+  assert.deepEqual(heartbeat.data?.commands, []);
+  const audit = heartbeat.data?.audit as { status?: string }[];
+  assert.equal(audit?.[0]?.status, "cancelled");
+});
+
+test("integração: exportação da conta e recuperação genérica", { skip }, async () => {
+  const a = new Client();
+  await a.post("/api/auth/login", { email: emailA, password });
+  const exported = await a.call("/api/conta/exportar");
+  assert.equal(exported.status, 200);
+  assert.ok(!JSON.stringify(exported.data).includes("passwordHash"));
+  const recovery = await new Client().post("/api/auth/recuperar", {
+    email: `ninguem-${stamp}@teste.local`,
+  });
+  assert.equal(recovery.status, 200); // genérico, sem enumerar
+});

@@ -6,7 +6,7 @@ igreja, OBS/vMix, culto offline de 2h, instalador Windows e nuvem em
 banco de teste.
 
 Até aqui tudo foi provado por teste automatizado sobre a lógica
-(453 testes — ver `docs/TESTING.md`). **Teste verde não é
+(495 testes — ver `docs/TESTING.md`). **Teste verde não é
 homologação.** Nenhum item deste roteiro foi executado ainda; ele
 existe para ser executado, anotado e só então dado como provado.
 
@@ -350,7 +350,7 @@ Além de tudo acima:
 
 | Situação | Itens |
 | --- | --- |
-| **Provado por teste automatizado** (453 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão, fila offline/conflitos, pareamento/permissões do remoto (lógica), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
+| **Provado por teste automatizado** (495 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão, fila offline/conflitos, pareamento/permissões do remoto (lógica), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
 | **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa |
 | **Depende de decisão/passo do David** | Ligar a nuvem (Neon/Vercel), provedor de e-mail, assinatura do instalador (despesa), permissão de workflows para o CI, backup automático em nuvem externa (serviço a escolher), quando estrear cada recurso no culto real |
 

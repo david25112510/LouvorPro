@@ -183,6 +183,17 @@ decisão do David).
 | 9 | `fix/saneamento-backup` | `fix/saneamento-testes-reais` | 488 | pronto para publicar |
 | 10 | `refactor/saneamento-componentes` | `fix/saneamento-backup` | 488 | pronto para publicar |
 
+## Correção de estado (consolidação, 2026-12-14)
+
+Verificação no GitHub (leitura): os PRs #26–#35 constam mergeados,
+mas as bases eram as branches da pilha — só o #26 entrou na `main`
+(`417e61fd24f7`); os checkpoints 2–10 e as migrations de sync/MFA
+**não estavam na `main`**. O staging local sempre conteve os 10
+checkpoints cumulativos (488 testes). A consolidação
+(`fix/estabilizacao-completa`, PR único contra a `main`) leva os
+checkpoints 2–10 + guardiões novos (495 testes). Relatório final:
+`docs/AUDITORIA-FINAL-LOUVORPRO.md`.
+
 ## Riscos residuais e checklist de liberação para produção
 
 ### Riscos residuais (declarados)
@@ -205,8 +216,8 @@ decisão do David).
   igreja (`LOUVORPRO_REMOTE_LOCAL=1`) — documentar para quem opera.
 
 ### Checklist de liberação (ordem)
-1. Publicar/mergear os PRs do saneamento em ordem (1→10), com CI
-   verde após o David subir o workflow (docs/CI.md).
+1. Mergear o PR consolidado `fix/estabilizacao-completa` (decisão
+   do David), com CI verde após ele subir o workflow (docs/CI.md).
 2. Rodar migrations em banco de teste, depois `db:check`.
 3. Executar integração + E2E no CI; corrigir o que aparecer com
    teste de regressão antes da correção.

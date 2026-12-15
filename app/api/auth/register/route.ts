@@ -43,7 +43,18 @@ export async function POST(request: Request) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
     if (await findUserByEmail(email)) {
-      return jsonError(409, "Já existe uma conta com este e-mail. Faça login.");
+      // Saneamento P1-6 (enumeração): resposta genérica idêntica em
+      // espírito à de sucesso, sem confirmar que o e-mail tem conta;
+      // o hash iguala o tempo de resposta.
+      await hashPassword(password);
+      return NextResponse.json(
+        {
+          ok: true,
+          message:
+            "Se este e-mail estiver livre, a conta foi criada e você já pode entrar. Se já houver conta, faça login ou recupere a senha.",
+        },
+        { status: 202 },
+      );
     }
     const db = await getDb();
     const user = (await db.user.create({

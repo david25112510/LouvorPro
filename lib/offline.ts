@@ -40,7 +40,7 @@ import type { SyncSnapshot } from "./sync";
  * versão em segundo plano — ela só assume com confirmação do usuário
  * (ou na próxima abertura fora do culto), nunca no meio do culto.
  */
-export const APP_CACHE_NAME = "louvorpro-v9";
+export const APP_CACHE_NAME = "louvorpro-v10";
 export const APP_CACHE_PREFIX = "louvorpro-";
 
 /** Rotas do app que precisam abrir sem rede (shell do PWA). */
@@ -1185,4 +1185,111 @@ export function decideServerSync(input: {
     return "conflito";
   }
   return "aplicar";
+}
+
+/**
+ * Saneamento P0-3 — decisão do servidor v2 (controle otimista por
+ * versão, validado atomicamente dentro da transação em
+ * lib/server/data.ts):
+ * - operação já aplicada (idempotência persistente) → duplicada;
+ * - conta sem estado ainda → aplicar (primeira escrita/importação);
+ * - base por versão: só aplica se for exatamente a versão atual;
+ * - base só por timestamp (cliente anterior): só aplica se for o
+ *   `updatedAt` atual;
+ * - cliente antigo sem base nenhuma NÃO contorna: com estado
+ *   existente, recebe conflito (409) e mescla — nunca sobrescreve
+ *   em silêncio.
+ */
+export function decideServerSyncV2(input: {
+  currentVersion: number;
+  currentUpdatedAt: string | null;
+  operationAlreadyApplied: boolean;
+  baseVersion?: number;
+  baseUpdatedAt?: string;
+}): ServerSyncDecision {
+  if (input.operationAlreadyApplied) return "duplicada";
+  const hasState = input.currentVersion > 0 || input.currentUpdatedAt !== null;
+  if (!hasState) return "aplicar";
+  if (input.baseVersion !== undefined) {
+    return input.baseVersion === input.currentVersion ? "aplicar" : "conflito";
+  }
+  if (input.baseUpdatedAt) {
+    return input.baseUpdatedAt === input.currentUpdatedAt
+      ? "aplicar"
+      : "conflito";
+  }
+  return "conflito";
+}
+
+/**
+ * Saneamento P0-3 — tombstone barra ressurreição: item excluído na
+ * versão V só volta se a base do cliente já conhecia a exclusão
+ * (base >= V, recriação/importação explícita).
+ */
+export function tombstoneBlocks(input: {
+  tombstoneVersion: number;
+  baseVersion?: number;
+}): boolean {
+  return input.baseVersion === undefined || input.baseVersion < input.tombstoneVersion;
+}
+
+/**
+ * Saneamento P1-5 — preparo offline confiável: o resultado só é
+ * "pronto" quando TODOS os arquivos obrigatórios foram confirmados
+ * individualmente no cache. Falha de um livro/rota aparece nomeada;
+ * conteúdo externo (URL de outro host) é identificado e nunca conta
+ * como guardado.
+ */
+export interface PrecacheFileResult {
+  url: string;
+  ok: boolean;
+  error?: string;
+}
+
+export interface PrecacheReport {
+  /** true só com todos os obrigatórios confirmados no cache. */
+  ready: boolean;
+  total: number;
+  succeeded: number;
+  failed: PrecacheFileResult[];
+  /** URLs externas identificadas (não guardadas, não contam). */
+  external: string[];
+}
+
+export function isExternalPrecacheUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url) || url.startsWith("//");
+}
+
+export function evaluatePrecacheReport(
+  requiredUrls: readonly string[],
+  results: readonly PrecacheFileResult[],
+): PrecacheReport {
+  const external = requiredUrls.filter(isExternalPrecacheUrl);
+  const required = requiredUrls.filter((url) => !isExternalPrecacheUrl(url));
+  const byUrl = new Map(results.map((r) => [r.url, r]));
+  const failed: PrecacheFileResult[] = [];
+  let succeeded = 0;
+  for (const url of required) {
+    const result = byUrl.get(url);
+    if (result?.ok) succeeded += 1;
+    else failed.push(result ?? { url, ok: false, error: "sem confirmação" });
+  }
+  return {
+    ready: required.length > 0 && failed.length === 0,
+    total: required.length,
+    succeeded,
+    failed,
+    external,
+  };
+}
+
+export function describePrecacheReport(report: PrecacheReport): string {
+  if (report.ready) {
+    return `Pronto para uso offline: ${report.succeeded}/${report.total} arquivos confirmados neste aparelho (app, projeção e Bíblia).`;
+  }
+  const sample = report.failed
+    .slice(0, 3)
+    .map((f) => f.url)
+    .join(", ");
+  return `Preparo offline incompleto: ${report.succeeded}/${report.total} arquivos confirmados; faltaram ${report.failed.length} (${sample}${report.failed.length > 3 ? "…" : ""}). Tente de novo com internet antes do culto — não conte com o offline ainda.`;
 }

@@ -24,6 +24,17 @@ no PR, nunca presumida.
 **Estado na Fase 21 (2026-12-14): 453 testes, todos verdes**
 (414 acumulados das Fases 1–20 + 39 novos desta fase).
 
+**Estado após saneamento + consolidação (2026-12-14): 495 testes,
+todos verdes** (488 do saneamento + 7 guardiões de consolidação em
+`tests/consolidacao-estabilizacao.test.ts`: schema × migrations em
+nível de coluna/FK, migrations de sync/MFA presentes e aditivas,
+`effect` corrigido no lockfile, remoto local opt-in, teto de backup
+e jobs obrigatórios do CI quando o workflow estiver publicado).
+Integração PostgreSQL (`tests-integration/`) e E2E Playwright
+(`e2e/`) rodam no CI após o David publicar o workflow
+(`docs/CI.md`) — aqui são implementados, não executados contra
+banco/navegador reais.
+
 ## Princípio
 
 **Regra de negócio em `lib/` como função pura, com teste.** O que é

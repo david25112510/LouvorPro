@@ -156,6 +156,9 @@ const backupSchema = z.object({
     .transform((value) => value ?? null),
 });
 
+/** Teto do arquivo de backup aceito na importação (~25 MB de texto). */
+export const MAX_BACKUP_FILE_CHARS = 25_000_000;
+
 export function createBackup(
   data: BackupData,
   exportedAt: string = new Date().toISOString(),
@@ -229,6 +232,15 @@ const BACKUP_ORIGINS = Object.keys(BACKUP_ORIGIN_LABELS);
 export function parseBackup(input: string | unknown): BackupParseResult {
   let value: unknown = input;
   if (typeof input === "string") {
+    // Saneamento P2-11: teto de tamanho antes de parsear — arquivo
+    // gigante/malicioso não trava o operador nem a memória da aba.
+    if (input.length > MAX_BACKUP_FILE_CHARS) {
+      return {
+        ok: false,
+        error:
+          "Este arquivo é grande demais para ser um backup do LouvorPro. Nada foi alterado.",
+      };
+    }
     try {
       value = JSON.parse(input);
     } catch {

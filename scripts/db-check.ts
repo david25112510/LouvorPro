@@ -34,6 +34,8 @@ const DELEGATES: Record<(typeof EXPECTED_TABLES)[number], keyof Db> = {
   SetlistItem: "setlistItem",
   UserSettings: "userSettings",
   SyncState: "syncState",
+  SyncOperation: "syncOperation",
+  SyncTombstone: "syncTombstone",
   Service: "service",
   ServiceItem: "serviceItem",
   RemotePairingCode: "remotePairingCode",

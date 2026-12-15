@@ -447,12 +447,20 @@ docs/plano-mvp.md     Plano completo do MVP
   Windows com Tauri (PR #24), mergeadas. A nuvem continua desligada até
   o passo a passo de [`docs/DATABASE.md`](docs/DATABASE.md) ser
   executado pelo David.
-- 🔧 **Evolução — Fase 21 (testes e homologação):** implementada,
-  aguardando publicação/merge. Auditoria da suíte, culto completo
-  simulado e robustez (453 testes) e o roteiro de piloto real em
-  [`docs/PILOT.md`](docs/PILOT.md) — nenhum bloco do piloto foi
-  executado ainda; teste verde não é homologação. A evolução segue as
-  22 fases do [`ROADMAP.md`](ROADMAP.md).
+- ✅ **Evolução — Fase 21 (testes e homologação):** mergeada (PR #25).
+  Auditoria da suíte, culto completo simulado e robustez (453 testes)
+  e o roteiro de piloto real em [`docs/PILOT.md`](docs/PILOT.md) —
+  nenhum bloco do piloto foi executado ainda; teste verde não é
+  homologação.
+- 🛠️ **Operação Saneamento + consolidação (2026-12-14):** remoto,
+  isolamento por conta/igreja, sync atômico com idempotência e
+  tombstones, `effect` corrigido, offline confirmado arquivo a
+  arquivo, OWASP + MFA TOTP opt-in, backup com teto anti-abuso
+  (495 testes). Relatório final em
+  [`docs/AUDITORIA-FINAL-LOUVORPRO.md`](docs/AUDITORIA-FINAL-LOUVORPRO.md);
+  CI completo aguarda o David publicar o workflow
+  ([`docs/CI.md`](docs/CI.md)) e a Fase 22 (SaaS) segue interrompida
+  até o piloto real.
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).
 

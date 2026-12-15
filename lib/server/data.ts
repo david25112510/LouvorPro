@@ -3,7 +3,7 @@ import type { SyncSnapshot } from "../sync";
 import { DEFAULT_SETTINGS } from "../repository";
 import { clampSettings, parseServices } from "../schemas";
 import { activeService, deriveSetlist, ensureServices } from "../service-plan";
-import { decideServerSync, itemFingerprints } from "../offline";
+import { decideServerSyncV2, itemFingerprints, tombstoneBlocks } from "../offline";
 import type { Pagination } from "../database";
 import { churchClientId, unprefixChurchClientId } from "../accounts";
 import { recordAudit } from "./audit";
@@ -667,6 +667,17 @@ export async function getSnapshot(userId: string): Promise<SyncSnapshot> {
       : {}),
     serverVersion: sync?.version ?? 0,
   };
+  // Saneamento P0-3: exclusões conhecidas acompanham o snapshot.
+  const tombstones = (await db.syncTombstone.findMany({
+    where: { userId },
+    orderBy: { version: "asc" },
+    take: 1000,
+  })) as { entityType: string; clientId: string; version: number }[];
+  snapshot.tombstones = tombstones.map((t) => ({
+    entityType: t.entityType,
+    clientId: t.clientId,
+    version: t.version,
+  }));
   return snapshot;
 }
 
@@ -683,107 +694,234 @@ export interface ReplaceSnapshotResult {
 }
 
 /**
- * Substitui o estado do usuário pelo snapshot recebido.
- * Cliente antigo (sem operação/base): comportamento anterior,
- * "última escrita vence". Cliente da Fase 14: reenvio da mesma
- * operação confirma sem duplicar, e base desatualizada de outro
- * aparelho vira conflito declarado em vez de sobrescrita silenciosa.
- * Músicas que sumiram do snapshot aplicado são excluídas.
+ * Substitui o estado do usuário pelo snapshot recebido
+ * (Saneamento P0-3):
+ * - decisão, claim de versão, dados, tombstones e registro da
+ *   operação acontecem na MESMA transação; o claim é um update
+ *   condicional por versão — corrida entre dois aparelhos tem um
+ *   vencedor e o outro recebe conflito (409), sem sobrescrita;
+ * - idempotência persistente (SyncOperation): reenvio de operação
+ *   antiga confirma sem reaplicar;
+ * - cliente antigo sem base não contorna: com estado existente,
+ *   conflito para mesclar;
+ * - exclusão grava tombstone; snapshot com base anterior à exclusão
+ *   não ressuscita o item (ele é retirado do snapshot aplicado).
  */
 export async function replaceSnapshot(
   userId: string,
   snapshot: SyncSnapshot,
 ): Promise<ReplaceSnapshotResult> {
   const db = await getDb();
-  const current = (await db.syncState.findUnique({
-    where: { userId },
-  })) as SyncStateRow | null;
-  const decision = decideServerSync({
-    currentOperationId: current?.lastOperationId ?? null,
-    currentUpdatedAt: current?.updatedAt.toISOString() ?? null,
-    currentDeviceId: current?.deviceId ?? null,
-    operationId: snapshot.syncOperationId,
-    baseUpdatedAt: snapshot.syncBaseUpdatedAt,
-    deviceId: snapshot.syncMeta?.deviceId,
-  });
-  if (decision === "duplicada") {
-    return {
-      snapshot: await getSnapshot(userId),
-      deduplicated: true,
-      conflict: false,
-    };
-  }
-  if (decision === "conflito") {
-    return {
-      snapshot: await getSnapshot(userId),
-      deduplicated: false,
-      conflict: true,
-    };
-  }
-  const syncRow = await db.$transaction(async (tx) => {
-    const keep = new Set(snapshot.songs.map((song) => song.id));
+  type Outcome =
+    | { kind: "duplicada" | "conflito" }
+    | { kind: "aplicada"; version: number; songs: number; services: number };
+  const outcome = await db.$transaction(async (tx): Promise<Outcome> => {
+    const current = (await tx.syncState.findUnique({
+      where: { userId },
+    })) as SyncStateRow | null;
+    const currentVersion = current?.version ?? 0;
+    let operationAlreadyApplied = false;
+    if (snapshot.syncOperationId) {
+      const seen = await tx.syncOperation.findFirst({
+        where: { userId, operationId: snapshot.syncOperationId },
+        select: { id: true },
+      });
+      operationAlreadyApplied = Boolean(seen);
+    }
+    const decision = decideServerSyncV2({
+      currentVersion,
+      // Sem linha de sync = conta sem estado; com linha versão 0
+      // (criada por rota antiga) o timestamp manda na base legada.
+      currentUpdatedAt: current ? current.updatedAt.toISOString() : null,
+      operationAlreadyApplied,
+      baseVersion: snapshot.syncBaseVersion,
+      baseUpdatedAt: snapshot.syncBaseUpdatedAt,
+    });
+    if (decision !== "aplicar") {
+      return { kind: decision === "duplicada" ? "duplicada" : "conflito" };
+    }
+    // Claim atômico da próxima versão.
+    const nextVersion = currentVersion + 1;
+    if (!current) {
+      await tx.syncState.create({
+        data: {
+          userId,
+          version: nextVersion,
+          lastOperationId: snapshot.syncOperationId ?? null,
+          deviceId: snapshot.syncMeta?.deviceId ?? null,
+        },
+      });
+    } else {
+      const claimed = (await tx.syncState.updateMany({
+        where: { userId, version: currentVersion },
+        data: {
+          version: nextVersion,
+          ...(snapshot.syncOperationId
+            ? { lastOperationId: snapshot.syncOperationId }
+            : {}),
+          ...(snapshot.syncMeta?.deviceId
+            ? { deviceId: snapshot.syncMeta.deviceId }
+            : {}),
+        },
+      })) as { count: number };
+      if (claimed.count !== 1) return { kind: "conflito" };
+    }
+
+    // Tombstones: item excluído depois da base do cliente não volta.
+    const tombstones = (await tx.syncTombstone.findMany({
+      where: { userId },
+    })) as { entityType: string; clientId: string; version: number }[];
+    const blockedSongs = new Set(
+      tombstones
+        .filter(
+          (t) =>
+            t.entityType === "song" &&
+            tombstoneBlocks({
+              tombstoneVersion: t.version,
+              baseVersion: snapshot.syncBaseVersion,
+            }),
+        )
+        .map((t) => t.clientId),
+    );
+    const blockedServices = new Set(
+      tombstones
+        .filter(
+          (t) =>
+            t.entityType === "service" &&
+            tombstoneBlocks({
+              tombstoneVersion: t.version,
+              baseVersion: snapshot.syncBaseVersion,
+            }),
+        )
+        .map((t) => t.clientId),
+    );
+    const songs = snapshot.songs.filter((song) => !blockedSongs.has(song.id));
+    const { services: ensuredServices, activeServiceId } = ensureServices({
+      services: parseServices(snapshot.services),
+      activeServiceId: snapshot.activeServiceId,
+      setlist: snapshot.setlist,
+      songs,
+    });
+    const services = ensuredServices.filter(
+      (service) => !blockedServices.has(service.id),
+    );
+    // Recriação explícita (base já conhecia a exclusão) derruba o
+    // tombstone do item que voltou.
+    for (const song of songs) {
+      await tx.syncTombstone.deleteMany({
+        where: { userId, entityType: "song", clientId: song.id },
+      });
+    }
+    for (const service of services) {
+      await tx.syncTombstone.deleteMany({
+        where: { userId, entityType: "service", clientId: service.id },
+      });
+    }
+
+    const keep = new Set(songs.map((song) => song.id));
     const existing = (await tx.song.findMany({
       where: { userId, churchId: null },
       select: { id: true, clientId: true },
     })) as { id: string; clientId: string }[];
-    const removedIds = existing
-      .filter((row) => !keep.has(row.clientId))
-      .map((row) => row.id);
-    if (removedIds.length > 0) {
+    const removed = existing.filter((row) => !keep.has(row.clientId));
+    if (removed.length > 0) {
       await tx.song.deleteMany({
-        where: { id: { in: removedIds }, userId, churchId: null },
+        where: { id: { in: removed.map((r) => r.id) }, userId, churchId: null },
       });
+      for (const row of removed) {
+        await tx.syncTombstone.upsert({
+          where: {
+            userId_entityType_clientId: {
+              userId,
+              entityType: "song",
+              clientId: row.clientId,
+            },
+          },
+          create: {
+            userId,
+            entityType: "song",
+            clientId: row.clientId,
+            version: nextVersion,
+          },
+          update: { version: nextVersion, deletedAt: new Date() },
+        });
+      }
     }
-    for (const song of snapshot.songs) {
+    for (const song of songs) {
       await upsertSong(tx, { userId, churchId: null }, song);
     }
-    // Cliente antigo (sem cultos): migra o setlist em vez de apagar.
-    const { services, activeServiceId } = ensureServices({
-      services: parseServices(snapshot.services),
-      activeServiceId: snapshot.activeServiceId,
-      setlist: snapshot.setlist,
-      songs: snapshot.songs,
-    });
     const active = activeService(services, activeServiceId);
     await replaceSetlist(
       tx,
       userId,
-      active ? deriveSetlist(active, snapshot.songs) : snapshot.setlist,
+      active ? deriveSetlist(active, songs) : snapshot.setlist,
     );
     await replaceSettings(tx, userId, snapshot.settings);
+    // Serviços removidos também viram tombstone.
+    const keepServices = new Set(services.map((service) => service.id));
+    const existingServices = (await tx.service.findMany({
+      where: { userId, churchId: null },
+      select: { clientId: true },
+    })) as { clientId: string }[];
     await replaceServices(tx, userId, services, activeServiceId);
-    return touchSync(tx, userId, {
-      operationId: snapshot.syncOperationId,
-      deviceId: snapshot.syncMeta?.deviceId,
-    });
+    for (const row of existingServices) {
+      if (!keepServices.has(row.clientId)) {
+        await tx.syncTombstone.upsert({
+          where: {
+            userId_entityType_clientId: {
+              userId,
+              entityType: "service",
+              clientId: row.clientId,
+            },
+          },
+          create: {
+            userId,
+            entityType: "service",
+            clientId: row.clientId,
+            version: nextVersion,
+          },
+          update: { version: nextVersion, deletedAt: new Date() },
+        });
+      }
+    }
+    if (snapshot.syncOperationId) {
+      await tx.syncOperation.create({
+        data: {
+          userId,
+          operationId: snapshot.syncOperationId,
+          version: nextVersion,
+        },
+      });
+    }
+    return {
+      kind: "aplicada",
+      version: nextVersion,
+      songs: songs.length,
+      services: services.length,
+    };
   }, DB_TRANSACTION_OPTIONS);
+
+  if (outcome.kind !== "aplicada") {
+    return {
+      snapshot: await getSnapshot(userId),
+      deduplicated: outcome.kind === "duplicada",
+      conflict: outcome.kind === "conflito",
+    };
+  }
   await recordAudit({
     userId,
     action: "sync.snapshot",
     entity: "SyncState",
     metadata: {
-      musicas: snapshot.songs.length,
-      cultos: snapshot.services?.length ?? 0,
-      versaoServidor: syncRow.version,
+      musicas: outcome.songs,
+      cultos: outcome.services,
+      versaoServidor: outcome.version,
     },
   });
-  const updatedAt = syncRow.updatedAt.toISOString();
+  // Devolve o estado REAL gravado (com exclusões por tombstone
+  // aplicadas), para o cliente convergir em vez de presumir o eco.
   return {
-    snapshot: {
-      ...snapshot,
-      updatedAt,
-      syncMeta: {
-        version: 1,
-        deviceId: snapshot.syncMeta?.deviceId ?? syncRow.deviceId ?? "nuvem",
-        lastSyncedAt: updatedAt,
-        baseUpdatedAt: updatedAt,
-        baseFingerprints: itemFingerprints(snapshot),
-        ...(snapshot.syncOperationId
-          ? { lastOperationId: snapshot.syncOperationId }
-          : {}),
-        serverVersion: syncRow.version,
-      },
-    },
+    snapshot: await getSnapshot(userId),
     deduplicated: false,
     conflict: false,
   };

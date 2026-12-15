@@ -9,6 +9,48 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Corrigido (Consolidação da estabilização, 2026-12-14)
+
+- **Merges empilhados não chegaram à `main`:** os PRs #27–#35 foram
+  mergeados nas branches-base da pilha; só o #26 (remoto) entrou na
+  `main` (`417e61fd`). A branch `fix/estabilizacao-completa` consolida
+  os checkpoints 2–10 num PR único contra a `main`, incluindo as
+  migrations `20261215010000_saneamento_sync` e
+  `20261215020000_saneamento_mfa`, que faltavam na `main`.
+- **Guardiões novos** (`tests/consolidacao-estabilizacao.test.ts`, 7
+  testes; total 495): schema × migrations por coluna/FK, migrations
+  do saneamento aditivas, `effect` corrigido no lockfile, remoto
+  local opt-in, teto de backup e jobs obrigatórios do CI.
+- **CI preparado** ganha o job `desktop-windows` (runner Windows,
+  instaladores NSIS/MSI como artefatos) e validação do schema
+  Prisma — publicação do workflow continua aguardando o David
+  (push recusado 403; `docs/CI.md`).
+- Relatório final: `docs/AUDITORIA-FINAL-LOUVORPRO.md`.
+
+### Corrigido (Operação Saneamento — estabilização, 2026-12-14)
+
+- **P0-1 Remoto:** revogar/recusar/desligar cancela comandos
+  pendentes (auditoria `cancelled`), despacho e execução revalidam
+  o dispositivo, modo local sem banco só com opt-in explícito.
+- **P0-2 Isolamento:** armazenamento local por namespace de
+  conta/igreja; troca de conta sem vazamento nem mesclagem; legado
+  só por importação explícita.
+- **P0-3 Sync:** versão otimista atômica na transação, idempotência
+  persistente, tombstones contra ressurreição, cliente antigo sem
+  contorno (409).
+- **P0-4 Dependências:** `effect` corrigido (GHSA-7589-6fvf-x4pw)
+  via override escopado.
+- **P1-5 Offline:** "pronto" só com todos os arquivos confirmados
+  no cache, com relatório de falhas.
+- **P1-6 Segurança:** cadastro sem enumeração de e-mail; MFA TOTP
+  opt-in com recuperação de uso único.
+- **P1-7/8/9:** CI completo pronto local (publicação aguarda
+  permissão do David), integração PostgreSQL e E2E Playwright.
+- **P2:** backup com teto anti-abuso, performance medida,
+  refatoração parcial declarada. Relatório completo em
+  `docs/AUDITORIA-ESTABILIZACAO.md` (488 testes).
+
+
 ### Adicionado (Fase 21 da evolução — testes e homologação)
 
 - **Auditoria da suíte por área crítica** em `docs/TESTING.md`
