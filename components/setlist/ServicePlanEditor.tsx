@@ -54,9 +54,19 @@ import {
   validateMediaRef,
 } from "@/lib/service-plan";
 import { ThemePicker } from "@/components/themes/ThemePicker";
+import {
+  encodeLocalMediaRef,
+  mediaAssetSummary,
+  mediaKindOf,
+  MEDIA_FIT_LABELS,
+  parseLocalMediaRef,
+  withLocalMediaOptions,
+  type MediaAsset,
+} from "@/lib/media-library";
 import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
 import type {
   CustomTheme,
+  MediaFit,
   PlanItem,
   PlanItemType,
   ServicePlan,
@@ -90,6 +100,9 @@ export function ServicePlanEditor({
   onStart,
   customThemes,
   onBeforeDestructive,
+  mediaAssets = [],
+  mediaLoaded = true,
+  onOpenMediaLibrary,
 }: {
   songs: Song[];
   services: ServicePlan[];
@@ -103,6 +116,10 @@ export function ServicePlanEditor({
    * false = operador desistiu sem rede local.
    */
   onBeforeDestructive?: () => boolean;
+  /** D33: mídia da biblioteca deste computador para o item de imagem/vídeo. */
+  mediaAssets?: readonly MediaAsset[];
+  mediaLoaded?: boolean;
+  onOpenMediaLibrary?: () => void;
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");
   const [selectedId, setSelectedId] = useState<string | null>(activeServiceId);
@@ -675,6 +692,9 @@ export function ServicePlanEditor({
                               item={item}
                               songs={songs}
                               customThemes={customThemes}
+                              mediaAssets={mediaAssets}
+                              mediaLoaded={mediaLoaded}
+                              onOpenMediaLibrary={onOpenMediaLibrary}
                               onPatch={(patch) => updateItem(item.id, patch)}
                             />
                           )}
@@ -731,11 +751,17 @@ function ItemForm({
   item,
   songs,
   customThemes,
+  mediaAssets,
+  mediaLoaded,
+  onOpenMediaLibrary,
   onPatch,
 }: {
   item: PlanItem;
   songs: Song[];
   customThemes: readonly CustomTheme[];
+  mediaAssets: readonly MediaAsset[];
+  mediaLoaded: boolean;
+  onOpenMediaLibrary?: () => void;
   onPatch: (patch: Partial<PlanItem>) => void;
 }) {
   const activeSongs = songs.filter(isActiveSong);
@@ -897,18 +923,26 @@ function ItemForm({
         />
       )}
 
-      {mediaCheck && (
+      {(item.type === "image" || item.type === "video") && (
+        <MediaFields
+          item={item}
+          mediaAssets={mediaAssets}
+          mediaLoaded={mediaLoaded}
+          onOpenMediaLibrary={onOpenMediaLibrary}
+          onPatch={onPatch}
+        />
+      )}
+
+      {item.type === "audio" && mediaCheck && (
         <Input
-          label="Referência da mídia (URL ou arquivo local)"
+          label="URL da mídia (http/https)"
           wrapperClassName="sm:col-span-2"
           value={item.mediaRef ?? ""}
-          placeholder="https://… ou video-abertura.mp4"
+          placeholder="https://…"
           hint={
-            mediaCheck.ok
-              ? mediaCheck.loadable
-                ? "A projeção carrega esta referência."
-                : "Referência local guardada no plano; o telão mostra “mídia não carregada” até a biblioteca de mídia (fase posterior)."
-              : undefined
+            mediaCheck.ok && mediaCheck.loadable
+              ? "A projeção carrega esta URL. Áudio local ainda não entra na biblioteca."
+              : "Áudio local ainda não entra na biblioteca: informe uma URL http(s) acessível neste computador."
           }
           error={item.mediaRef && !mediaCheck.ok ? mediaCheck.error : null}
           onChange={(event) =>
@@ -958,6 +992,295 @@ function ItemForm({
         value={item.notes ?? ""}
         onChange={(event) =>
           onPatch({ notes: event.target.value || undefined })
+        }
+      />
+    </div>
+  );
+}
+
+/**
+ * Item de imagem/vídeo (D33 + movimento): escolher da biblioteca
+ * deste computador (imagem fixa/em movimento no item de imagem;
+ * vídeo no item de vídeo) ou informar URL http(s) como antes.
+ * Enquadramento, fundo, repetir em loop (ligado por padrão em
+ * movimento) e som (mudo por padrão, só vídeo) valem para a
+ * biblioteca; URL projeta em tela cheia cabendo inteira, em loop e
+ * muda. Legenda opcional por cima.
+ */
+function MediaFields({
+  item,
+  mediaAssets,
+  mediaLoaded,
+  onOpenMediaLibrary,
+  onPatch,
+}: {
+  item: PlanItem;
+  mediaAssets: readonly MediaAsset[];
+  mediaLoaded: boolean;
+  onOpenMediaLibrary?: () => void;
+  onPatch: (patch: Partial<PlanItem>) => void;
+}) {
+  const local = parseLocalMediaRef(item.mediaRef);
+  const source = local ? "biblioteca" : "url";
+  const compatible = mediaAssets.filter((asset) => {
+    const kind = mediaKindOf(asset.mime, asset.animated);
+    return item.type === "video" ? kind === "video" : kind !== "video";
+  });
+  const selectedAsset = local
+    ? mediaAssets.find((asset) => asset.id === local.mediaId)
+    : undefined;
+  const selectedKind = selectedAsset
+    ? mediaKindOf(selectedAsset.mime, selectedAsset.animated)
+    : local?.kind;
+  const moving = selectedKind === "animated" || selectedKind === "video";
+  const missing = Boolean(local && mediaLoaded && !selectedAsset);
+  const urlCheck = source === "url" ? validateMediaRef(item.mediaRef) : null;
+  const noun = item.type === "video" ? "vídeo" : "imagem";
+
+  return (
+    <div className="grid gap-4 sm:col-span-2 sm:grid-cols-2">
+      <Select
+        label={`Fonte ${item.type === "video" ? "do vídeo" : "da imagem"}`}
+        value={source}
+        onChange={(event) => {
+          if (event.target.value === "biblioteca") {
+            const first = compatible[0];
+            onPatch({
+              mediaRef: first
+                ? encodeLocalMediaRef({
+                    mediaId: first.id,
+                    fit:
+                      mediaKindOf(first.mime, first.animated) === "still"
+                        ? "contain"
+                        : "cover",
+                    background: "#000000",
+                    loop: true,
+                    sound: false,
+                    kind: mediaKindOf(first.mime, first.animated),
+                    name: first.name,
+                  })
+                : undefined,
+            });
+          } else {
+            onPatch({ mediaRef: undefined });
+          }
+        }}
+      >
+        <option value="biblioteca">Biblioteca deste computador</option>
+        <option value="url">URL http(s)</option>
+      </Select>
+
+      {source === "biblioteca" ? (
+        <>
+          <Select
+            label={`${item.type === "video" ? "Vídeo" : "Imagem"} da biblioteca`}
+            value={local?.mediaId ?? ""}
+            hint={
+              compatible.length === 0
+                ? `Nenhum ${noun} enviado ainda — envie na aba Mídia.`
+                : moving
+                  ? "Projeta em tela cheia e repete em loop (mudo por padrão); Congelar (F) trava no quadro, Pausar animações (A) mostra o quadro parado."
+                  : "Projeta em tela cheia e fica fixa até avançar; Congelar (F) trava."
+            }
+            onChange={(event) => {
+              const asset = compatible.find(
+                (candidate) => candidate.id === event.target.value,
+              );
+              if (!asset) return;
+              onPatch({
+                mediaRef: encodeLocalMediaRef({
+                  mediaId: asset.id,
+                  fit: local?.fit ?? "contain",
+                  background: local?.background ?? "#000000",
+                  loop: local?.loop ?? true,
+                  sound: local?.sound ?? false,
+                  kind: mediaKindOf(asset.mime, asset.animated),
+                  name: asset.name,
+                }),
+              });
+            }}
+          >
+            <option value="" disabled>
+              Escolha {item.type === "video" ? "um vídeo" : "uma imagem"}…
+            </option>
+            {compatible.map((asset) => (
+              <option key={asset.id} value={asset.id}>
+                {asset.name} ({mediaAssetSummary(asset)})
+              </option>
+            ))}
+          </Select>
+          {selectedAsset && (
+            <div className="flex items-center gap-3">
+              {selectedKind === "video" && !selectedAsset.posterDataUrl ? (
+                <video
+                  src={selectedAsset.dataUrl}
+                  muted
+                  playsInline
+                  preload="metadata"
+                  aria-label={`Miniatura de ${selectedAsset.name}`}
+                  className="h-16 w-24 rounded-campo bg-black object-contain"
+                />
+              ) : (
+                /* eslint-disable-next-line @next/next/no-img-element -- miniatura/poster da biblioteca local */
+                <img
+                  src={selectedAsset.posterDataUrl ?? selectedAsset.dataUrl}
+                  alt={`Miniatura de ${selectedAsset.name}`}
+                  className="h-16 w-24 rounded-campo bg-black object-contain"
+                />
+              )}
+              <p className="text-sm text-texto-suave">
+                {selectedAsset.name} · {mediaAssetSummary(selectedAsset)}
+              </p>
+            </div>
+          )}
+          {missing && (
+            <Alert tone="alerta" className="sm:col-span-2">
+              A mídia{local?.name ? ` “${local.name}”` : ""} não está na
+              biblioteca deste computador (foi excluída ou o plano veio de
+              outro aparelho). O telão mostra “mídia não está neste
+              computador” sem quebrar o culto — envie a mídia na aba Mídia
+              e escolha ela aqui.
+            </Alert>
+          )}
+          {compatible.length === 0 && onOpenMediaLibrary && (
+            <div>
+              <Button size="sm" variant="primary" onClick={onOpenMediaLibrary}>
+                Enviar {noun} na aba Mídia
+              </Button>
+            </div>
+          )}
+          {local && (
+            <>
+              <Select
+                label="Enquadramento no telão"
+                value={local.fit}
+                onChange={(event) =>
+                  onPatch({
+                    mediaRef: withLocalMediaOptions(item.mediaRef ?? "", {
+                      fit: event.target.value as MediaFit,
+                    }),
+                  })
+                }
+              >
+                {(Object.keys(MEDIA_FIT_LABELS) as MediaFit[]).map((fit) => (
+                  <option key={fit} value={fit}>
+                    {MEDIA_FIT_LABELS[fit]}
+                  </option>
+                ))}
+              </Select>
+              <div>
+                <label
+                  htmlFor={`fundo-midia-${item.id}`}
+                  className="mb-1.5 block text-sm font-semibold text-texto"
+                >
+                  Fundo quando sobrar borda
+                </label>
+                <div className="flex items-center gap-3">
+                  <input
+                    id={`fundo-midia-${item.id}`}
+                    type="color"
+                    value={local.background}
+                    aria-label="Cor de fundo quando sobrar borda"
+                    className="h-11 w-16 cursor-pointer rounded-campo border border-linha bg-superficie-fundo p-1"
+                    onChange={(event) =>
+                      onPatch({
+                        mediaRef: withLocalMediaOptions(item.mediaRef ?? "", {
+                          background: event.target.value,
+                        }),
+                      })
+                    }
+                  />
+                  <span className="text-sm text-texto-suave">
+                    {local.background}
+                  </span>
+                </div>
+              </div>
+              {moving && (
+                <div className="grid gap-3 sm:col-span-2">
+                  <label
+                    htmlFor={`loop-midia-${item.id}`}
+                    className="flex min-h-11 items-center gap-2 font-semibold text-texto"
+                  >
+                    <input
+                      id={`loop-midia-${item.id}`}
+                      type="checkbox"
+                      checked={local.loop}
+                      onChange={(event) =>
+                        onPatch({
+                          mediaRef: withLocalMediaOptions(
+                            item.mediaRef ?? "",
+                            { loop: event.target.checked },
+                          ),
+                        })
+                      }
+                      className="h-5 w-5 accent-dourado"
+                    />
+                    Repetir em loop
+                    <span className="text-sm font-normal text-texto-suave">
+                      {local.loop
+                        ? "(repete sozinho até avançar)"
+                        : selectedKind === "video"
+                          ? "(toca uma vez e fica no último quadro)"
+                          : "(toca uma vez e volta ao quadro parado)"}
+                    </span>
+                  </label>
+                  {selectedKind === "video" && (
+                    <label
+                      htmlFor={`som-midia-${item.id}`}
+                      className="flex min-h-11 items-center gap-2 font-semibold text-texto"
+                    >
+                      <input
+                        id={`som-midia-${item.id}`}
+                        type="checkbox"
+                        checked={local.sound}
+                        onChange={(event) =>
+                          onPatch({
+                            mediaRef: withLocalMediaOptions(
+                              item.mediaRef ?? "",
+                              { sound: event.target.checked },
+                            ),
+                          })
+                        }
+                        className="h-5 w-5 accent-dourado"
+                      />
+                      Som do vídeo
+                      <span className="text-sm font-normal text-texto-suave">
+                        (desligado = mudo; se o navegador bloquear o som,
+                        toca mudo)
+                      </span>
+                    </label>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+        </>
+      ) : (
+        <Input
+          label={`URL ${item.type === "video" ? "do vídeo" : "da imagem"} (http/https)`}
+          wrapperClassName="sm:col-span-2"
+          value={item.mediaRef ?? ""}
+          placeholder="https://…"
+          hint={
+            item.type === "video"
+              ? "A projeção carrega esta URL em tela cheia, em loop e muda, sem controles. Precisa estar acessível neste computador na hora do culto."
+              : "A projeção carrega esta URL em tela cheia (cabendo inteira). GIF/WebP animado por URL repete como o arquivo manda. Precisa estar acessível neste computador na hora do culto."
+          }
+          error={item.mediaRef && urlCheck && !urlCheck.ok ? urlCheck.error : null}
+          onChange={(event) =>
+            onPatch({ mediaRef: event.target.value || undefined })
+          }
+        />
+      )}
+
+      <Textarea
+        label={`Legenda sobre ${item.type === "video" ? "o vídeo" : "a imagem"} (opcional)`}
+        rows={2}
+        wrapperClassName="sm:col-span-2"
+        value={item.body ?? ""}
+        placeholder="Ex.: Santa ceia — 19h"
+        onChange={(event) =>
+          onPatch({ body: event.target.value || undefined })
         }
       />
     </div>

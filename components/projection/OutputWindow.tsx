@@ -29,7 +29,7 @@ import type { OutputRole, ProjectionState, TempoInfo } from "@/lib/types";
  * se algo falhar) — nunca uma tela de erro.
  */
 const WAITING_STATE: ProjectionState = {
-  version: 12,
+  version: 14,
   phrase: "",
   nextPhrase: "",
   songTitle: "",

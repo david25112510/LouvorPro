@@ -24,6 +24,7 @@ import {
   streamViewModel,
   type StreamViewModel,
 } from "@/lib/stream";
+import { PlanMediaLayer } from "@/components/projection/PlanMediaLayer";
 import {
   backgroundCss,
   builtinThemeAt,
@@ -741,31 +742,44 @@ function PlanBody({
     );
   }
 
-  if (
-    (plan.kind === "image" || plan.kind === "video") &&
-    isLoadableMediaRef(plan.mediaRef) &&
-    !mediaFailed
-  ) {
-    return plan.kind === "image" ? (
-      // eslint-disable-next-line @next/next/no-img-element -- mídia informada pelo usuário, sem otimização do Next
-      <img
-        decoding="async"
-        src={plan.mediaRef}
-        alt={plan.title}
-        onError={() => setMediaFailed(true)}
-        className="mx-auto max-h-[70cqh] max-w-full object-contain"
-      />
-    ) : (
-      <video
-        src={plan.mediaRef}
-        autoPlay
-        muted
-        loop
-        playsInline
-        onError={() => setMediaFailed(true)}
-        className="mx-auto max-h-[70cqh] max-w-full"
-        aria-label={plan.title}
-      />
+  // D33 (+ movimento): mídia da biblioteca local chega resolvida
+  // (mediaDataUrl) neste computador; URL segue como antes. Imagem
+  // fixa/em movimento e vídeo em loop, sem controles, mudo por
+  // padrão (som só se o item pedir); Pausar animações mostra o
+  // quadro parado. Sem arquivo aqui, cai para título/texto — nunca
+  // referência técnica na live.
+  const mediaSrc =
+    plan.kind === "image" || plan.kind === "video"
+      ? (plan.mediaDataUrl ??
+        (isLoadableMediaRef(plan.mediaRef) ? plan.mediaRef : undefined))
+      : undefined;
+  if (mediaSrc && !mediaFailed) {
+    return (
+      <div
+        className="mx-auto w-full"
+        style={{ background: plan.mediaBackground ?? "transparent" }}
+      >
+        <PlanMediaLayer
+          plan={plan}
+          src={mediaSrc}
+          animationsPaused={view.animationsPaused}
+          frozen={view.frozen}
+          performance={view.performance}
+          className="relative block h-[70cqh] w-full"
+          onError={() => setMediaFailed(true)}
+        />
+        {plan.body && (
+          <p
+            className="mt-2 font-bold"
+            style={{
+              color: settings.textColor,
+              textShadow: textShadow(settings),
+            }}
+          >
+            {plan.body}
+          </p>
+        )}
+      </div>
     );
   }
 

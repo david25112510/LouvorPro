@@ -436,6 +436,69 @@ depender dela com a congregação esperando.
 
 ---
 
+## Bloco 12 — Biblioteca de mídia local no telão (imagem fixa, em movimento e vídeo em loop)
+
+**Objetivo:** provar no equipamento real que a mídia enviada do
+computador projeta em tela cheia — imagem fixa congelada, imagem em
+movimento e vídeo **repetindo em loop de verdade no projetor** —
+sobrevive a fechar/reabrir, sem internet, sem travar o computador
+da mesa e sem vazar para o celular da congregação.
+
+**Preparação:** 2–3 imagens reais da igreja (arte em PNG/JPG, foto
+vertical), 1 GIF/WebP animado real, 1–2 vídeos reais de fundo em
+loop (MP4 curto de 1080p e, se houver, um pesado/4K para o teste de
+desempenho); segundo monitor/projetor como no bloco 1; celular com
+`/acompanhar` aberto (bloco 10) para conferir o isolamento.
+
+**Roteiro:**
+
+- [ ] Aba **Mídia**: enviar imagem, GIF/WebP animado e MP4/WebM
+      (botão e arrastar-e-soltar); miniatura/poster, tipo, tamanho
+      e duração certos; medidor de uso anda.
+- [ ] Tentar enviar SVG, um arquivo renomeado (ex.: PDF como .png)
+      e um MOV/MKV: recusa clara orientando converter, nada
+      guardado.
+- [ ] **Adicionar ao plano** e projetar cada tipo: tela cheia no
+      projetor, prévia do operador idêntica, **sem controles**;
+      testar preencher / caber (com cor de fundo) / esticar e a
+      legenda.
+- [ ] **Loop de verdade:** deixar o fundo em movimento rodando
+      5 min no projetor — repete sem corte visível, sem som e sem
+      sair sozinho; avançar troca na hora. Desligar **Repetir em
+      loop**: vídeo fica no último quadro, animação volta ao
+      quadro parado.
+- [ ] **F** congela (movimento pausa no quadro; preparar outro item
+      sem trocar o telão), **F** de novo retoma; **A** (pausar
+      animações) mostra o quadro parado; emergência/preta/logo por
+      cima da mídia em movimento e volta limpa.
+- [ ] Som: item de vídeo com **Som do vídeo** ligado soa no culto;
+      desligado é mudo. (Se o navegador bloquear, toca mudo — anotar.)
+- [ ] **Desempenho:** com o vídeo pesado e desempenho leve, o telão
+      mostra o quadro parado e o operador continua respondendo sem
+      travar; no equilibrado/completo, anotar fluidez, ventoinha e
+      qualquer engasgo do loop no computador da mesa.
+- [ ] Fechar e reabrir a janela do telão: volta à mesma mídia
+      rodando. Fechar e reabrir o navegador inteiro: biblioteca e
+      plano continuam, mídia projeta de novo — tudo **sem internet**
+      (Wi-Fi desligado).
+- [ ] No celular (`/acompanhar`): só título/espera, nunca a mídia.
+      Na transmissão (se usar): mídia em loop sem controles; retorno
+      do palco só texto.
+- [ ] Excluir uma mídia em uso: aviso lista onde está; item mostra
+      “mídia não está neste computador” e o culto segue avançando.
+- [ ] Exportar backup: aviso de que a mídia não vai no arquivo;
+      restaurar neste computador mantém a biblioteca.
+- [ ] Segundo voluntário, só com o guia: enviar um fundo em loop
+      novo e colocá-lo no telão em menos de 3 minutos.
+
+**Aprovado quando:** todos os itens acima sem problema visível para a
+igreja, registrados na folha (inclusive desempenho do loop).
+**Plano B no culto:** imagem fixa ou URL da mídia, item de
+aviso/texto; nunca depender de mídia que só existe em outro
+computador nem de vídeo pesado sem testar no computador da mesa.
+
+---
+
 ## Critérios de aceite consolidados
 
 ### "Pronto para uso real na igreja do David"
@@ -492,6 +555,8 @@ Além de tudo acima:
 - [ ] Bloco 8 — Nuvem em banco de teste → definitivo
 - [ ] Bloco 9 — Acessibilidade/computador fraco
 - [ ] Bloco 10 — Letra no celular (dezenas de aparelhos, 2×)
+- [ ] Bloco 11 — Busca de música online (fontes reais)
+- [ ] Bloco 12 — Biblioteca de mídia local no telão (fixa, em movimento e vídeo em loop)
 - [ ] Restauração de backup em instalação limpa
 - [ ] Primeiro culto real com plano B, sem incidente visível
 - [ ] Segundo voluntário operando o básico sozinho

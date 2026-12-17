@@ -54,6 +54,17 @@ export function routeClassForPath(pathname: string): RouteClass {
  * - `style-src 'unsafe-inline'`: estilos inline do React/temas;
  *   CSS de tema importado passa por lista branca
  *   (lib/theme-studio.ts), nunca `url()` arbitrário;
+ * - `img-src` aceita `data:`/`blob:` só para imagem local do próprio
+ *   operador já validada (logo, fundo de tema e, desde a D33, mídia
+ *   da biblioteca local resolvida neste computador, inclusive GIF/
+ *   WebP animado e poster) — nenhum data URL de terceiro entra: o
+ *   estado é saneado por tipo/teto na leitura (lib/schemas.ts) e a
+ *   página pública nunca recebe arquivo;
+ * - `media-src` ganhou `data:` no adendo da D33 — única abertura
+ *   nova, estritamente necessária para o vídeo local MP4/WebM da
+ *   biblioteca (data URL validado por magic bytes na entrada e por
+ *   tipo/teto na leitura do estado); sem ela o navegador bloquearia
+ *   o próprio vídeo do operador. Nenhum host novo;
  * - `img-src`/`media-src` aceitam `https:` e `http:` porque o
  *   produto aceita fundo de tema por URL https e mídia do plano
  *   por URL http(s) da rede local (decisões das Fases 6/8) — quem
@@ -90,7 +101,7 @@ export function contentSecurityPolicy(routeClass: RouteClass): string {
     routeClass === "administrativo"
       ? "connect-src 'self' https://api.vagalume.com.br https://lrclib.net"
       : "connect-src 'self'",
-    "media-src 'self' blob: https: http:",
+    "media-src 'self' data: blob: https: http:",
     "worker-src 'self'",
     "manifest-src 'self'",
     "object-src 'none'",

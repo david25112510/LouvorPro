@@ -1102,6 +1102,93 @@ padrão; ligue só se couber no fluxo da sua igreja.
   QR estiver ligado). Muitas tentativas erradas pausam a entrada por
   alguns minutos.
 
+## Mídia do computador no telão (biblioteca de mídia)
+
+Para projetar uma arte, aviso, foto, **fundo/imagem em movimento em
+loop** ou **vídeo curto** que está no computador, use a aba
+**Mídia**. A mídia fica guardada **só neste computador e nesta
+conta** (funciona sem internet e sobrevive a fechar o navegador);
+ela **não sincroniza** para outro computador e **não vai no backup**
+(o app avisa na exportação). Em outro computador, envie de novo.
+
+### Enviar imagem, imagem em movimento ou vídeo
+
+1. Abra a aba **Mídia**.
+2. Arraste o arquivo para a área indicada ou clique em **Enviar
+   mídia do computador** e escolha. Pode selecionar vários.
+3. Formatos aceitos, conferidos pelo conteúdo real (não só pelo
+   nome):
+   - **Imagem fixa:** PNG, JPG ou WebP, até 10 MB;
+   - **Imagem em movimento:** GIF animado ou WebP animado, até
+     15 MB;
+   - **Vídeo:** MP4 ou WebM, até 30 MB e 10 minutos (fundo em loop
+     curto e comprimido funciona melhor; 1920×1080 já enche o
+     telão).
+   A biblioteca inteira vai até 200 MB / 200 itens — o medidor
+   mostra o uso. SVG não é aceito (exporte como PNG); MOV, MKV e
+   AVI também não tocam no navegador: **converta para MP4 (H.264)
+   ou WebM** antes de enviar.
+4. Na biblioteca dá para **buscar** pelo nome, **renomear** e
+   **excluir** (a miniatura mostra o tipo, tamanho e duração).
+   Excluir mídia em uso no plano avisa antes; o item continua no
+   plano e o telão mostra “mídia não está neste computador” até
+   você escolher outra — o culto não quebra.
+
+### Colocar fundo/imagem em movimento em loop no telão
+
+1. Na aba **Mídia**, clique em **Adicionar ao plano** na mídia — ela
+   entra no culto ativo como item de imagem (fixa ou em movimento)
+   ou de vídeo. (Ou, no editor do plano, crie um item **Imagem** ou
+   **Vídeo** e escolha **Biblioteca deste computador**; URL http(s)
+   continua funcionando como antes.)
+2. No item, ajuste:
+   - **Enquadramento:** *Preencher a tela* (corta as bordas),
+     *Caber inteira* (sobra borda, com a **cor de fundo**
+     escolhida) ou *Esticar* (distorce);
+   - **Repetir em loop** (ligado por padrão na mídia em movimento):
+     repete sozinho até você avançar. Desligado, o vídeo toca uma
+     vez e fica no último quadro; a imagem animada toca uma vez e
+     volta ao quadro parado;
+   - **Som do vídeo** (desligado = mudo, o padrão): ligue só se o
+     vídeo tiver que soar no culto. Se o navegador bloquear o som,
+     o vídeo toca mudo em vez de travar;
+   - **Legenda** sobre a mídia, opcional.
+   Os controles do vídeo **nunca aparecem no telão**.
+3. No **Operador**, selecione o item: a prévia mostra a mídia em
+   tela cheia do mesmo jeito, já rodando em loop. No modo direto
+   ela entra no telão na hora; no modo prévia, clique em **Enviar
+   ao vivo**. Avançar troca para o próximo item.
+4. **Congelar (F)** trava o telão na mídia e pausa o movimento no
+   quadro atual (aperte **F** de novo para retomar). **Pausar
+   animações (A)** mostra o quadro parado, sem movimento — o mesmo
+   acontece se o computador pedir movimento reduzido, e vídeo
+   pesado pausa sozinho no desempenho leve para não travar o
+   computador da mesa. Emergência, tela preta e logo continuam
+   mandando por cima de tudo.
+5. Se a janela do telão fechar e reabrir, ela volta para a mesma
+   mídia sozinha (com o operador aberto). Na transmissão, a mídia
+   aparece em loop e sem controles, como a imagem; o retorno do
+   palco segue só com texto.
+
+### Problemas comuns
+
+- **“Mídia não está neste computador”** — a mídia foi excluída da
+  biblioteca ou o plano veio de outro computador (só a referência
+  sincroniza, o arquivo não). Envie a mídia na aba **Mídia** deste
+  computador e escolha ela no item do plano.
+- **“O navegador negou espaço”** — armazenamento cheio neste
+  computador: exclua mídia da biblioteca que não usa mais (o
+  medidor mostra quanto ocupa; vídeo é o que mais pesa) e tente de
+  novo. Nada é apagado sem você mandar.
+- **Vídeo recusado ou que não lê** — confira o formato: precisa ser
+  MP4 (H.264) ou WebM de verdade. Converta e envie de novo; vídeo
+  muito grande/pesado também pode pausar no desempenho leve —
+  exporte menor (720p/1080p, trecho curto).
+- **Áudio do computador** ainda não entra na biblioteca: item de
+  áudio usa URL http(s).
+- A congregação no celular (**/acompanhar**) nunca recebe a mídia:
+  ela vê só o título do item e a tela de espera.
+
 ## Offline e sincronização (o culto não depende da internet)
 
 O LouvorPro foi feito para o Wi-Fi da igreja cair no meio do culto sem

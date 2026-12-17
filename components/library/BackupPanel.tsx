@@ -28,6 +28,7 @@ import {
   snoozeBackupReminderNow,
 } from "@/lib/repository";
 import { serializeServicePlan } from "@/lib/service-plan";
+import { localMediaBackupWarning } from "@/lib/media-library";
 import { serializeSongFile } from "@/lib/song-io";
 import { parseThemesPackage, serializeThemesPackage } from "@/lib/theme-studio";
 import type { Settings } from "@/lib/types";
@@ -150,7 +151,7 @@ export function BackupPanel({
     setReminderState(recordBackupExportNow());
     setFeedback({
       kind: "ok",
-      message: `Backup completo exportado com ${data.songs.length} música(s), ${data.services.length} culto(s), ${settings.customThemes.length} tema(s) personalizado(s) e os dados da Bíblia (favoritos, notas e listas). Arquivo de fundo local e texto de tradução importada não vão no backup. Guarde o arquivo fora deste computador (pendrive ou sua nuvem pessoal).`,
+      message: `Backup completo exportado com ${data.songs.length} música(s), ${data.services.length} culto(s), ${settings.customThemes.length} tema(s) personalizado(s) e os dados da Bíblia (favoritos, notas e listas). Arquivo de fundo local, mídia da biblioteca de mídia (imagem/vídeo) e texto de tradução importada não vão no backup.${localMediaBackupWarning(data.services) ? ` ${localMediaBackupWarning(data.services)}` : ""} Guarde o arquivo fora deste computador (pendrive ou sua nuvem pessoal).`,
     });
   };
 
@@ -170,7 +171,7 @@ export function BackupPanel({
       }
       fileName = "louvorpro-culto.json";
       content = serializeServicePlan(selectedService);
-      message = `Culto “${selectedService.name}” exportado. Volta pela importação na aba Plano do culto, como culto novo.`;
+      message = `Culto “${selectedService.name}” exportado. Volta pela importação na aba Plano do culto, como culto novo.${localMediaBackupWarning([selectedService]) ? ` ${localMediaBackupWarning([selectedService])}` : ""}`;
     } else {
       fileName = "louvorpro-temas.json";
       content = serializeThemesPackage(settings.customThemes);
@@ -387,6 +388,12 @@ export function BackupPanel({
           {reminder.daysSinceExport === null
             ? "Você ainda não exportou um backup neste computador. Se este navegador limpar os dados ou o disco falhar, a biblioteca vai junto."
             : `Faz ${reminder.daysSinceExport} dia(s) desde o último backup exportado neste computador.`}
+        </Alert>
+      )}
+
+      {localMediaBackupWarning(data.services) && (
+        <Alert tone="alerta" className="mb-4">
+          {localMediaBackupWarning(data.services)}
         </Alert>
       )}
 

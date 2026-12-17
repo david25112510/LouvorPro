@@ -102,9 +102,17 @@ import {
 } from "@/lib/platform/desktop";
 import { buildPhraseKey } from "@/lib/phraseKey";
 import {
+  encodeLocalMediaRef,
+  mediaKindOf,
+  resolvePlanMedia,
+  type MediaAsset,
+} from "@/lib/media-library";
+import {
   createRestorePoint,
   loadBackupReminderState,
   loadChurchLogo,
+  loadMediaLibrary,
+  saveMediaLibrary,
   loadOperatorSession,
   loadOutputWindowGeometries,
   loadThemeMedia,
@@ -188,7 +196,7 @@ import {
 import { useBeat, type BeatPulse } from "@/lib/useBeat";
 
 
-type Tab = "operador" | "musicas" | "plano";
+type Tab = "operador" | "musicas" | "plano" | "midia";
 
 // Fase 18: abas fora do caminho crítico baixam sob demanda (o
 // operador abre leve; "Preparar para offline" pré-carrega tudo).
@@ -199,6 +207,13 @@ const Library = lazyPanel(
 const BackupPanel = lazyPanel(
   () => import("@/components/library/BackupPanel").then((m) => ({ default: m.BackupPanel })),
   "o painel de backup",
+);
+const MediaLibraryPanel = lazyPanel(
+  () =>
+    import("@/components/media/MediaLibraryPanel").then((m) => ({
+      default: m.MediaLibraryPanel,
+    })),
+  "a biblioteca de mídia",
 );
 const ServicePlanEditor = lazyPanel(
   () => import("@/components/setlist/ServicePlanEditor").then((m) => ({ default: m.ServicePlanEditor })),
@@ -241,6 +256,39 @@ export function LouvorApp() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [reloadThemeMedia]);
+  // D33: biblioteca de mídia local (imagens do plano), isolada por
+  // conta/igreja no IndexedDB. Recarrega ao trocar de conta e quando
+  // outra aba altera (aviso no armazenamento); nunca mescla contextos.
+  const [mediaAssets, setMediaAssets] = useState<MediaAsset[]>([]);
+  const [mediaLoaded, setMediaLoaded] = useState(false);
+  const reloadMediaLibrary = useCallback(async () => {
+    const assets = await loadMediaLibrary();
+    setMediaAssets(assets);
+    setMediaLoaded(true);
+  }, []);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- biblioteca local (IndexedDB) carrega na abertura
+    void reloadMediaLibrary();
+  }, [reloadMediaLibrary]);
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.mediaLibraryPing)) {
+        void reloadMediaLibrary();
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [reloadMediaLibrary]);
+  const handleMediaChange = useCallback(
+    async (next: MediaAsset[]): Promise<string | null> => {
+      const result = await saveMediaLibrary(next);
+      if (!result.ok) return result.error;
+      setMediaAssets(next);
+      setMediaLoaded(true);
+      return null;
+    },
+    [],
+  );
   const [popupError, setPopupError] = useState<string | null>(null);
   // Fase 11: aviso exclusivo do palco e cronômetro do culto. São do
   // momento (não preferência): viajam no estado v8 por timestamp e a
@@ -276,6 +324,23 @@ export function LouvorApp() {
     settings,
     setSettings,
   } = app;
+  // D33: trocou de conta (namespace novo) → biblioteca é a daquela
+  // conta, recarregada do zero; a anterior fica isolada no namespace dela.
+  const mediaUserId = app.user?.id ?? null;
+  const mediaContextRef = useRef<string | null>(null);
+  useEffect(() => {
+    const contextKey = mediaUserId ?? "local";
+    if (mediaContextRef.current === null) {
+      mediaContextRef.current = contextKey;
+      return;
+    }
+    if (mediaContextRef.current !== contextKey) {
+      mediaContextRef.current = contextKey;
+      setMediaLoaded(false);
+      setMediaAssets([]);
+      void reloadMediaLibrary();
+    }
+  }, [mediaUserId, reloadMediaLibrary]);
   const bible = useBible(
     settings.bible,
     useCallback(
@@ -541,6 +606,18 @@ export function LouvorApp() {
           }
         : undefined;
     const bibleProjection = manualBible ?? fetchedBible;
+    // D33 (+ movimento): mídia da biblioteca local resolvida NESTE
+    // computador — o arquivo entra só neste estado (prévia/ao vivo
+    // entre operador e saídas do mesmo navegador); ausente/removida
+    // vira mediaMissing. Vale p/ item de imagem e de vídeo.
+    const planMedia =
+      item?.type === "image" || item?.type === "video"
+        ? resolvePlanMedia({
+            mediaRef: item.mediaRef,
+            assets: mediaAssets,
+            libraryLoaded: mediaLoaded,
+          })
+        : null;
     const planProjection: PlanProjection | undefined =
       item &&
       (item.type === "text" ||
@@ -556,6 +633,36 @@ export function LouvorApp() {
             title: item.title,
             body: item.body,
             mediaRef: item.mediaRef,
+            mediaDataUrl:
+              planMedia?.status === "local-ok" ? planMedia.src : undefined,
+            mediaName:
+              planMedia && "name" in planMedia ? planMedia.name : undefined,
+            mediaFit: planMedia && "fit" in planMedia ? planMedia.fit : undefined,
+            mediaBackground:
+              planMedia && "background" in planMedia
+                ? planMedia.background
+                : undefined,
+            mediaMissing: planMedia?.status === "local-missing" || undefined,
+            mediaKind:
+              planMedia?.status === "local-ok" ? planMedia.kind : undefined,
+            mediaLoop:
+              planMedia && "loop" in planMedia ? planMedia.loop : undefined,
+            mediaSound:
+              planMedia && "sound" in planMedia ? planMedia.sound : undefined,
+            mediaPosterDataUrl:
+              planMedia?.status === "local-ok"
+                ? planMedia.posterDataUrl
+                : undefined,
+            mediaDurationSec:
+              planMedia?.status === "local-ok"
+                ? planMedia.durationSec
+                : undefined,
+            mediaWidth:
+              planMedia?.status === "local-ok" ? planMedia.width : undefined,
+            mediaHeight:
+              planMedia?.status === "local-ok" ? planMedia.height : undefined,
+            mediaSize:
+              planMedia?.status === "local-ok" ? planMedia.size : undefined,
             countdownSec: item.countdownSec,
             countdownEndsAt:
               item.type === "countdown" && countdown?.itemId === item.id
@@ -603,7 +710,7 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 12,
+      version: 14,
       performance: performance.resolved.tier,
       phrase:
         currentPhrase?.text ??
@@ -729,6 +836,8 @@ export function LouvorApp() {
     settings,
     songs,
     themeMedia,
+    mediaAssets,
+    mediaLoaded,
     performance.resolved.tier,
   ]);
 
@@ -1612,6 +1721,49 @@ export function LouvorApp() {
     );
   };
 
+  /** D33: biblioteca de mídia → item de imagem/vídeo no culto ativo. */
+  const addMediaToPlan = (asset: MediaAsset) => {
+    const kind = mediaKindOf(asset.mime, asset.animated);
+    const item = createPlanItem({
+      type: kind === "video" ? "video" : "image",
+      title: asset.name,
+      mediaRef: encodeLocalMediaRef({
+        mediaId: asset.id,
+        fit: kind === "still" ? "contain" : "cover",
+        background: "#000000",
+        loop: true,
+        sound: false,
+        kind,
+        name: asset.name,
+      }),
+    });
+    if (!planService) {
+      const service = createServicePlan({
+        name: "Culto sem data",
+        type: "personalizado",
+        items: [item],
+      });
+      setServices([...services, service]);
+      setActiveServiceId(service.id);
+    } else {
+      setServices(
+        services.map((service) =>
+          service.id === planService.id
+            ? {
+                ...service,
+                items: [...service.items, item],
+                updatedAt: new Date().toISOString(),
+              }
+            : service,
+        ),
+      );
+    }
+    setBiblePlanNotice(
+      `“${asset.name}” adicionada ao plano do culto${planService ? ` (${planService.name})` : ""} como item de ${kind === "video" ? "vídeo" : "imagem"}. No operador, selecione o item para projetar em tela cheia${kind === "still" ? "" : " em loop (mudo; loop/som ajustáveis no item)"}; Congelar (F) trava no telão.`,
+    );
+    setTab("plano");
+  };
+
   /** Iniciar apresentação a partir do editor do plano. */
   const startPlan = (serviceId: string, itemId: string | null) => {
     setActiveServiceId(serviceId);
@@ -1727,6 +1879,7 @@ export function LouvorApp() {
             { value: "operador", label: "Operador" },
             { value: "musicas", label: "Músicas" },
             { value: "plano", label: "Plano do culto" },
+            { value: "midia", label: "Mídia" },
           ]}
         />
       </header>
@@ -2069,6 +2222,25 @@ export function LouvorApp() {
             onStart={startPlan}
             customThemes={settings.customThemes}
             onBeforeDestructive={ensureDestructiveRestorePoint}
+            mediaAssets={mediaAssets}
+            mediaLoaded={mediaLoaded}
+            onOpenMediaLibrary={() => setTab("midia")}
+          />
+        </div>
+      )}
+
+      {tab === "midia" && (
+        <div
+          role="tabpanel"
+          id="painel-secoes-midia"
+          aria-labelledby="aba-secoes-midia"
+        >
+          <MediaLibraryPanel
+            assets={mediaAssets}
+            loaded={mediaLoaded}
+            services={services}
+            onChange={handleMediaChange}
+            onAddToPlan={addMediaToPlan}
           />
         </div>
       )}

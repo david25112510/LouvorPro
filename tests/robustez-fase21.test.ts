@@ -137,7 +137,7 @@ for (let version = 1; version <= 10; version += 1) {
       updatedAt: 1000,
     });
     assert.ok(parsed, `v${version}`);
-    assert.equal(parsed.version, 12); // D31
+    assert.equal(parsed.version, 14); // adendo D33: estado normaliza para v14
     assert.equal(parsed.phrase, "Frase antiga");
     assert.equal(parsed.displayMode, "content");
     assert.equal(parsed.frozen, false);

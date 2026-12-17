@@ -41,6 +41,8 @@ import {
   formatCountdown,
   isLoadableMediaRef,
 } from "@/lib/service-plan";
+import { isLocalMediaRef } from "@/lib/media-library";
+import { PlanMediaLayer } from "@/components/projection/PlanMediaLayer";
 import type {
   OutputConfig,
   OutputRole,
@@ -205,6 +207,30 @@ function MainStage({
     ? (theme.background.mediaDataUrl ?? theme.background.mediaRef ?? null)
     : null;
   const showMedia = Boolean(mediaSrc) && failedMediaSrc !== mediaSrc;
+  // D33 (+ movimento): item de imagem/vídeo do plano em tela cheia —
+  // arquivo da biblioteca local resolvido neste computador
+  // (mediaDataUrl) ou URL http(s) como antes. Imagem fixa fica até
+  // avançar; mídia em movimento roda em loop sozinha (muda por
+  // padrão). Congelar (F) trava a troca como sempre e pausa a mídia
+  // no quadro/poster; Pausar (A)/reduced-motion/leve mostram o
+  // quadro parado (PlanMediaLayer). Emergência/preta/logo mandam
+  // por cima. Falha de carga cai para o estado digno do PlanStage.
+  const [failedPlanMediaSrc, setFailedPlanMediaSrc] = useState<string | null>(
+    null,
+  );
+  const planMedia =
+    displayMode === "content" &&
+    !state.emergency &&
+    (state.planItem?.kind === "image" || state.planItem?.kind === "video")
+      ? state.planItem
+      : null;
+  const planMediaSrc = planMedia
+    ? (planMedia.mediaDataUrl ??
+      (isLoadableMediaRef(planMedia.mediaRef) ? planMedia.mediaRef : null))
+    : null;
+  const showPlanMedia = Boolean(
+    planMedia && planMediaSrc && failedPlanMediaSrc !== planMediaSrc,
+  );
   const videoShouldPlay =
     showMedia &&
     mediaKind === "video" &&
@@ -668,6 +694,34 @@ function MainStage({
             }}
           />
         )}
+        {/* D33: mídia do plano em tela cheia, por cima do tema e
+            embaixo da legenda (área segura). Enquadramento e fundo
+            vêm do item; na prévia compacta ocupa a caixinha inteira,
+            para o operador ver exatamente o que vai ao telão. */}
+        {showPlanMedia && planMedia && planMediaSrc && (
+          <div
+            className="absolute inset-0 z-[5]"
+            style={{
+              background: keyed
+                ? "transparent"
+                : (planMedia.mediaBackground ?? "#000000"),
+            }}
+            role="img"
+            aria-label={planMedia.mediaName ?? planMedia.title}
+          >
+            <PlanMediaLayer
+              plan={planMedia}
+              src={planMediaSrc}
+              frozen={frozen}
+              animationsPaused={paused}
+              reducedMotion={reducedMotion}
+              calm={calm}
+              performance={profile.tier}
+              pageHidden={pageHidden}
+              onError={() => setFailedPlanMediaSrc(planMediaSrc)}
+            />
+          </div>
+        )}
         {/* Área segura + alinhamento configurados para esta saída */}
         <div
           className="absolute z-10 flex flex-col"
@@ -785,6 +839,7 @@ function MainStage({
               theme={theme}
               paused={paused || frozen}
               fontScale={config.fontScale}
+              mediaHandled={showPlanMedia}
             />
           </div>
         ) : state.bible ? (
@@ -997,10 +1052,11 @@ function MainStage({
 /**
  * Item do plano no telão (Fase 6): aviso/texto com o visual do telão,
  * contagem regressiva e relógio contando na própria janela de projeção
- * (o estado carrega só o instante final), e mídia por referência —
- * URL http(s)/caminho carrega; referência local ou que falha mostra
- * "mídia não carregada" sem quebrar o culto (biblioteca de mídia é
- * fase posterior).
+ * (o estado carrega só o instante final), e mídia — imagem fixa/em
+ * movimento e vídeo da biblioteca local (D33) ou URL em tela cheia
+ * (camada no MainStage, aqui só a legenda), áudio por URL como antes.
+ * Mídia removida/de outro aparelho ou que falha mostra estado digno,
+ * sem quebrar o culto.
  */
 function PlanStage({
   plan,
@@ -1008,12 +1064,15 @@ function PlanStage({
   theme,
   paused,
   fontScale,
+  mediaHandled = false,
 }: {
   plan: PlanProjection;
   compact: boolean;
   theme: ResolvedTheme;
   paused: boolean;
   fontScale: number;
+  /** A camada de tela cheia já está mostrando a mídia (D33). */
+  mediaHandled?: boolean;
 }) {
   const highlight = theme.highlightColor;
   const [now, setNow] = useState(() => Date.now());
@@ -1090,7 +1149,67 @@ function PlanStage({
     );
   }
 
-  if (plan.kind === "image" || plan.kind === "video" || plan.kind === "audio") {
+  if (plan.kind === "image" || plan.kind === "video") {
+    // Tela cheia já resolvida na camada do MainStage: aqui só a
+    // legenda opcional, por cima da mídia.
+    if (mediaHandled) {
+      return plan.body ? (
+        <p
+          className={`font-black tracking-wide uppercase ${compact ? "text-base" : ""}`}
+          style={{
+            fontSize: compact
+              ? undefined
+              : `calc(clamp(20px, 3cqw, 40px) * ${fontScale})`,
+            textShadow: "0 4px 34px rgba(0,0,0,.8)",
+          }}
+        >
+          {plan.body}
+        </p>
+      ) : (
+        <span className="sr-only">{plan.mediaName ?? plan.title}</span>
+      );
+    }
+    const localRef = isLocalMediaRef(plan.mediaRef);
+    return (
+      <div role="img" aria-label="Mídia não está neste computador">
+        <p className={titleClass} style={titleStyle}>
+          {plan.title}
+        </p>
+        <p
+          className={`${compact ? "mt-2 text-lg" : "mt-[3cqh]"} font-black tracking-wide uppercase`}
+          style={{
+            fontSize: compact
+              ? undefined
+              : `calc(clamp(24px, 4cqw, 52px) * ${fontScale})`,
+            textShadow: "0 4px 34px rgba(0,0,0,.65)",
+          }}
+        >
+          {localRef
+            ? "Mídia não está neste computador"
+            : "Mídia não carregada"}
+        </p>
+        <p
+          className={`mx-auto mt-3 max-w-2xl text-white/75 ${compact ? "text-xs" : ""}`}
+          style={{
+            fontSize: compact
+              ? undefined
+              : `calc(clamp(13px, 1.6cqw, 20px) * ${fontScale})`,
+          }}
+        >
+          {localRef
+            ? `A mídia${plan.mediaName ? ` “${plan.mediaName}”` : ""} é da biblioteca de outro computador ou foi excluída daqui. Envie a mídia na aba Mídia deste computador e escolha ela no item do plano — o culto segue, é só avançar.`
+            : plan.mediaRef
+              ? "Não consegui carregar esta mídia. Confira a URL no item do plano ou escolha uma mídia da biblioteca (aba Mídia)."
+              : "Nenhuma mídia escolhida neste item. Escolha uma da biblioteca (aba Mídia) ou informe uma URL http(s)."}
+        </p>
+        {plan.body && (
+          <p className="mt-3 font-bold">{plan.body}</p>
+        )}
+      </div>
+    );
+  }
+
+  if (plan.kind === "audio") {
     const loadable = isLoadableMediaRef(plan.mediaRef) && !mediaFailed;
     if (!loadable) {
       return (
@@ -1118,36 +1237,10 @@ function PlanStage({
             }}
           >
             {plan.mediaRef
-              ? `Referência: ${plan.mediaRef} — a biblioteca de mídia chega em fase posterior; por enquanto, use uma URL http(s) acessível neste computador.`
+              ? "Áudio local ainda não entra na biblioteca: por enquanto, use uma URL http(s) acessível neste computador."
               : "Nenhuma referência de mídia informada neste item."}
           </p>
         </div>
-      );
-    }
-    if (plan.kind === "image") {
-      return (
-        // eslint-disable-next-line @next/next/no-img-element -- mídia informada pelo usuário, sem otimização do Next
-        <img
-          decoding="async"
-          src={plan.mediaRef}
-          alt={plan.title}
-          onError={() => setMediaFailed(true)}
-          className={compact ? "max-h-40 max-w-full object-contain" : "max-h-[78cqh] max-w-[88cqw] object-contain"}
-        />
-      );
-    }
-    if (plan.kind === "video") {
-      return (
-        <video
-          src={plan.mediaRef}
-          controls
-          autoPlay
-          muted
-          playsInline
-          onError={() => setMediaFailed(true)}
-          className={compact ? "max-h-40 max-w-full" : "max-h-[78cqh] max-w-[88cqw]"}
-          aria-label={plan.title}
-        />
       );
     }
     return (

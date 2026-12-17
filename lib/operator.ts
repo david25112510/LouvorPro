@@ -469,7 +469,7 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // do conteúdo ao vivo.
     // Fase 18: desempenho (v11) — nível deste computador, imediato.
     // D31: letra no celular (v12) — QR entre músicas, imediato.
-    version: 12,
+    version: 14,
     // Chave presente manda (inclusive undefined = desligado, QR
     // some na hora); ausente preserva o conteúdo (chamador antigo).
     followAlong: normalizeFollowProjection(

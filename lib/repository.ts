@@ -39,11 +39,19 @@ import { browserChannel } from "./platform/channel";
 import { browserStorage } from "./platform/storage";
 import {
   estimateBrowserStorage,
+  idbGetEntry,
   idbGetMany,
   idbSet,
+  idbSetEntryResult,
   isIndexedDbAvailable,
   scheduleIdbMirror,
 } from "./platform/idb";
+import {
+  mediaLibraryUsage,
+  normalizeMediaLibrary,
+  serializeMediaLibrary,
+  type MediaAsset,
+} from "./media-library";
 import {
   appendHistory,
   createSyncMeta,
@@ -198,6 +206,13 @@ export const STORAGE_KEYS = {
   // backup e sessão do operador interrompida. Tudo só neste
   // navegador — nunca sobe para nuvem/backup/exportação (restaurar
   // em outro computador não traz ponto nem finge backup feito aqui).
+  // D33: biblioteca de mídia local (imagens do plano). O documento
+  // com os arquivos mora no IndexedDB (chave física com namespace da
+  // conta/igreja, como o resto); o localStorage guarda só o aviso de
+  // mudança entre abas e, sem IndexedDB, o documento de reserva.
+  // Fora de Settings/backup/nuvem/sync — nunca sincroniza.
+  mediaLibrary: "louvorpro.media-library.v1",
+  mediaLibraryPing: "louvorpro.media-library-ping.v1",
   restorePoints: "louvorpro.restore-points.v1",
   backupMeta: "louvorpro.backup-meta.v1",
   operatorSession: "louvorpro.operator-session.v1",
@@ -1127,6 +1142,90 @@ export function removeThemeMedia(themeId: string): boolean {
   if (!(themeId in media)) return true;
   delete media[themeId];
   return writeLocal(KEYS.themeMedia, media);
+}
+
+// ---- Biblioteca de mídia local (D33 + movimento, só neste navegador) ----
+
+/**
+ * Mídia enviada do computador (imagem fixa/em movimento e vídeo) para itens do plano. O documento
+ * inteiro (metadados + arquivos em data URL) fica no IndexedDB sob a
+ * chave física do contexto ativo — trocar de conta/igreja isola a
+ * biblioteca como o resto, sem mesclar. Sem IndexedDB, cai para o
+ * localStorage (cota menor; falha vira erro honesto na tela, nunca
+ * perda silenciosa). Não entra em backup, sync, nuvem nem exportação.
+ */
+export async function loadMediaLibrary(): Promise<MediaAsset[]> {
+  const entry = await idbGetEntry(physicalKey(KEYS.mediaLibrary));
+  if (entry) {
+    try {
+      return normalizeMediaLibrary(JSON.parse(entry.value) as unknown);
+    } catch {
+      return [];
+    }
+  }
+  return normalizeMediaLibrary(readJson(KEYS.mediaLibrary));
+}
+
+export type SaveMediaLibraryResult =
+  | { ok: true }
+  | { ok: false; error: string };
+
+export async function saveMediaLibrary(
+  assets: readonly MediaAsset[],
+): Promise<SaveMediaLibraryResult> {
+  const clean = normalizeMediaLibrary({ assets: [...assets] });
+  const text = serializeMediaLibrary(clean);
+  const result = await idbSetEntryResult(physicalKey(KEYS.mediaLibrary), {
+    value: text,
+    savedAt: Date.now(),
+  });
+  if (result.ok) {
+    pingMediaLibrary(clean);
+    return { ok: true };
+  }
+  if (result.reason === "quota") {
+    return {
+      ok: false,
+      error:
+        "O navegador negou espaço para guardar a biblioteca de mídia (armazenamento cheio). Nada foi alterado — exclua mídia da biblioteca ou libere espaço neste computador e tente de novo.",
+    };
+  }
+  if (result.reason === "erro") {
+    return {
+      ok: false,
+      error:
+        "Não consegui guardar a biblioteca de mídia neste navegador. Nada foi alterado — tente de novo; se continuar, exporte um backup e reinicie o navegador.",
+    };
+  }
+  // Sem IndexedDB: reserva no localStorage, com o mesmo aviso honesto.
+  try {
+    browserStorage.set(physicalKey(KEYS.mediaLibrary), text);
+    pingMediaLibrary(clean);
+    return { ok: true };
+  } catch {
+    return {
+      ok: false,
+      error:
+        "Este navegador não tem IndexedDB disponível e o armazenamento local negou espaço para a mídia. Nada foi guardado — use um arquivo menor ou outro navegador/computador.",
+    };
+  }
+}
+
+/** Avisa outras abas (evento storage) que a biblioteca mudou. */
+function pingMediaLibrary(assets: readonly MediaAsset[]): void {
+  const usage = mediaLibraryUsage(assets);
+  try {
+    browserStorage.set(
+      physicalKey(KEYS.mediaLibraryPing),
+      JSON.stringify({
+        updatedAt: Date.now(),
+        count: usage.count,
+        bytes: usage.bytes,
+      }),
+    );
+  } catch {
+    // Aviso entre abas é auxiliar; a biblioteca já está guardada.
+  }
 }
 
 // ---- Traduções bíblicas importadas (Fase 10, só local) ----
