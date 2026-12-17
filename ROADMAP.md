@@ -748,12 +748,35 @@ SaaS (22).
   está nas fontes e a letra pode vir errada — a revisão é do
   operador.
 
+### Fora das fases — Biblioteca de mídia local · implementada, aguardando piloto
+
+- **Origem:** pedido do David em 2026-12-17 (imagem do computador
+  congelada no telão; no mesmo dia, imagens em movimento em loop).
+- **Entrega:** aba Mídia com envio de imagem fixa PNG/JPG/WebP,
+  imagem em movimento GIF/WebP animado e vídeo local MP4/WebM em
+  loop (arrastar-e-soltar, busca, renomear, excluir com aviso,
+  medidor, tetos por tipo e magic bytes/container; SVG e
+  MOV/MKV/AVI recusados com orientação), biblioteca no IndexedDB
+  isolada por conta/igreja, item de imagem/vídeo do plano
+  escolhendo da biblioteca ou URL, enquadramento
+  preencher/caber/esticar + fundo + legenda, repetir em loop
+  (ligado por padrão) e som do vídeo (mudo por padrão), Congelar
+  (F) pausando no quadro/poster e Pausar (A)/leve mostrando o
+  quadro parado. Referência codificada em `mediaRef` sincroniza
+  como texto sem migration; arquivo nunca sincroniza, fora do
+  backup com aviso, nunca no público/remoto. Decisão D33 + adendo,
+  guia em `docs/USER_GUIDE.md`, 587 testes.
+- **Estado:** implementada e verificada por suíte/lint/typecheck/
+  builds; **não homologada** no equipamento real (bloco 12 de
+  `docs/PILOT.md`, incluindo loop de verdade no projetor e
+  desempenho). Áudio local segue por URL.
+
 ## Próximo ciclo — depende de decisão do David
 
 Nada abaixo está autorizado nem agendado; cada item é decisão do
 David, na ordem que ele escolher:
 
-1. **Piloto real** (`docs/PILOT.md`): os 11 blocos no equipamento e na rede
+1. **Piloto real** (`docs/PILOT.md`): os 12 blocos no equipamento e na rede
    da igreja, depois um culto real — é o que separa "pronto para a igreja
    do David" de "pronto para outras igrejas" (D30).
 2. **Nuvem ligada**: criar o Neon, preencher variáveis no Vercel, rodar

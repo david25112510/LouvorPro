@@ -1,4 +1,5 @@
 import { isActiveSong } from "./library";
+import { LOCAL_MEDIA_SCHEME, parseLocalMediaRef } from "./media-library";
 import { moveItem, newId } from "./lyrics";
 import { parseServices, resolveActiveServiceId } from "./schemas";
 import { verifyFileChecksum, withFileChecksum } from "./recovery";
@@ -492,18 +493,34 @@ export interface MediaRefCheck {
 }
 
 /**
- * Valida a referência de mídia informada pelo usuário. Só http(s) e
- * nome/caminho de arquivo local; esquemas perigosos (javascript:,
- * data:, file:…) são recusados. Nada é baixado pelo produto — quem
- * carrega é a janela de projeção, e só a URL que o usuário informou.
+ * Valida a referência de mídia informada pelo usuário. Só http(s),
+ * referência da biblioteca local (D33, `louvorpro-media:<id>…`,
+ * imagem fixa/em movimento ou vídeo) e
+ * nome/caminho de arquivo local legado; esquemas perigosos
+ * (javascript:, data:, file:…) são recusados. Nada é baixado pelo
+ * produto — quem carrega é a janela de projeção, e só a URL que o
+ * usuário informou ou o arquivo da biblioteca deste computador.
  */
 export function validateMediaRef(ref: string | undefined): MediaRefCheck {
   const value = ref?.trim() ?? "";
   if (!value) {
-    return { ok: false, kind: "invalid", loadable: false, error: "Informe a URL ou o nome do arquivo." };
+    return { ok: false, kind: "invalid", loadable: false, error: "Informe a URL ou escolha uma mídia da biblioteca." };
   }
   if (value.length > 2000 || /[\u0000-\u001f\u007f]/.test(value)) {
     return { ok: false, kind: "invalid", loadable: false, error: "Referência de mídia inválida." };
+  }
+  // D33: referência da biblioteca local — válida no plano e no sync
+  // (só o id viaja); quem resolve o arquivo é o operador, neste
+  // computador, antes de publicar o estado.
+  if (value.toLowerCase().startsWith(`${LOCAL_MEDIA_SCHEME}:`)) {
+    return parseLocalMediaRef(value)
+      ? { ok: true, kind: "local", loadable: false }
+      : {
+          ok: false,
+          kind: "invalid",
+          loadable: false,
+          error: "Referência da biblioteca de mídia inválida. Escolha a imagem de novo na aba Mídia.",
+        };
   }
   const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(value);
   if (scheme) {
@@ -513,7 +530,7 @@ export function validateMediaRef(ref: string | undefined): MediaRefCheck {
         ok: false,
         kind: "invalid",
         loadable: false,
-        error: "Só são aceitas URLs http(s) ou nome de arquivo local.",
+        error: "Só são aceitas URLs http(s) ou mídia da biblioteca deste computador.",
       };
     }
     try {
@@ -523,8 +540,8 @@ export function validateMediaRef(ref: string | undefined): MediaRefCheck {
     }
     return { ok: true, kind: "url", loadable: true };
   }
-  // Nome/caminho local: referência válida para o plano, mas a projeção
-  // ainda não tem biblioteca de mídia para carregá-la (fase posterior).
+  // Nome/caminho local legado: referência guardada no plano, mas sem
+  // arquivo na biblioteca o telão mostra o estado digno.
   return { ok: true, kind: "local", loadable: value.startsWith("/") };
 }
 

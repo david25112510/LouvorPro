@@ -94,7 +94,15 @@ do remoto em HTTP na rede da igreja (nunca expor à internet).
   importado por lista branca sem `url()`; mídia só https (tema) ou
   http(s) (plano), esquema perigoso removido na leitura; uploads de
   mídia/logo só como data URL validado por tipo e tamanho, guardados
-  no navegador — nenhum arquivo sobe para o servidor.
+  no navegador — nenhum arquivo sobe para o servidor. Biblioteca de
+  mídia local (D33 + movimento): PNG/JPG/WebP/GIF animado e vídeo
+  MP4/WebM conferidos por magic bytes/container (SVG e MOV/MKV/AVI
+  recusados), tetos por tipo/total/quantidade/dimensões/duração,
+  IndexedDB isolado por conta/igreja, referência do plano sem
+  arquivo, público (`/acompanhar`) e remoto nunca recebem a mídia;
+  única abertura nova de CSP é `media-src data:` para o vídeo local
+  validado/saneado, sem host novo e sem autoplay com som sem o item
+  pedir (mudo por padrão).
 - **Injeção:** Prisma parametrizado; único SQL manual é o incremento
   atômico do rate limit e o `SELECT 1` do health, ambos
   parametrizados/fixos. `db:check` usa SQL fixo do próprio script.

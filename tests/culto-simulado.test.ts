@@ -429,6 +429,6 @@ test("estado publicado no culto sobrevive à leitura da janela de projeção", (
   });
   const reread = parseProjectionState(JSON.parse(JSON.stringify(live)) as unknown);
   assert.equal(reread?.phrase, "Canta outra vez");
-  assert.equal(reread?.version, 12); // D31: estado v12
+  assert.equal(reread?.version, 14); // adendo D33: estado normaliza para v14
   assert.equal(reread?.songId, "musica-a");
 });

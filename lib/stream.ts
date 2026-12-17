@@ -778,6 +778,10 @@ export interface StreamViewModel {
   /** Referência bíblica visível (interruptor ligado e há versículo). */
   bibleReference: string | null;
   animationsPaused: boolean;
+  /** Congelar (F): mídia em movimento pausa no quadro/poster. */
+  frozen: boolean;
+  /** Desempenho deste computador (leve pausa mídia pesada). */
+  performance: "completo" | "equilibrado" | "leve";
 }
 
 export function streamViewModel(
@@ -817,5 +821,7 @@ export function streamViewModel(
         ? state.bible.label
         : null,
     animationsPaused: state.animationsPaused === true,
+    frozen: state.frozen === true,
+    performance: state.performance ?? "completo",
   };
 }

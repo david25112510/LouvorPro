@@ -60,7 +60,8 @@ test("CSP: mídia externa do operador carrega, script de terceiro não", () => {
   const csp = contentSecurityPolicy("administrativo");
   // Fundo de tema https e mídia do plano http(s) da rede local.
   assert.match(csp, /img-src 'self' data: blob: https: http:/);
-  assert.match(csp, /media-src 'self' blob: https: http:/);
+  // Adendo D33: media-src data: só p/ vídeo local validado da biblioteca.
+  assert.match(csp, /media-src 'self' data: blob: https: http:/);
   assert.match(csp, /script-src 'self' 'unsafe-inline'/);
   assert.doesNotMatch(csp, /script-src[^;]*https:/);
   // D32: únicos hosts externos nomeados, só no administrativo

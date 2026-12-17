@@ -55,7 +55,12 @@ O arquivo se chama `louvorpro-backup-AAAA-MM-DD.json` e contém:
 - arquivo de fundo local de tema e texto de tradução bíblica
   importada (ficam só no computador de origem; o backup guarda o
   nome/cadastro e a tela avisa para enviar/importar de novo);
-- logo da igreja e posição das janelas (deste computador).
+- logo da igreja e posição das janelas (deste computador);
+- mídia da biblioteca de mídia local (D33: imagem fixa/em movimento
+  e vídeo): só a referência do plano viaja, o arquivo fica neste
+  computador/conta — a exportação e a pré-visualização da importação
+  avisam; restaurar aqui mantém a biblioteca, em outro computador
+  envie a mídia de novo na aba Mídia.
 
 ### Lembrete configurável
 

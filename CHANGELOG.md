@@ -9,6 +9,41 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Biblioteca de mídia local, 2026-12-17 — decisão D33)
+
+- **Aba Mídia:** enviar mídia do computador (botão ou
+  arrastar-e-soltar, várias de uma vez) para projetar em tela cheia
+  no item de imagem/vídeo do plano: **imagem fixa** PNG/JPG/WebP
+  (até 10 MB), **imagem em movimento** GIF/WebP animado (até 15 MB)
+  e **vídeo local** MP4/WebM (até 30 MB/10 min) **repetindo em loop
+  e mudo por padrão** — loop desligável (vídeo fica no último
+  quadro, animação volta ao quadro parado) e som do vídeo opcional
+  no item; controles nunca aparecem no telão. Imagem fixa fica até
+  avançar; **Congelar (F)** trava a troca e pausa a mídia no
+  quadro/poster, **Pausar animações (A)**/movimento reduzido
+  mostram o quadro parado e o desempenho leve pausa vídeo pesado;
+  prévia do operador idêntica, saída reaberta volta à mesma mídia.
+  Miniatura/poster, nome, tamanho/dimensões/duração, busca,
+  renomear, excluir com aviso de uso (item vira “mídia não está
+  neste computador” sem quebrar o culto) e medidor de uso
+  (biblioteca até 200 MB/200 itens). Tipo real conferido por magic
+  bytes/container; SVG recusado (exportar PNG) e MOV/MKV/AVI
+  recusados com orientação de converter para MP4 (H.264)/WebM;
+  áudio local segue por URL.
+- **Só neste computador/conta:** biblioteca no IndexedDB isolada por
+  namespace (conta/igreja), offline, sobrevive a fechar o navegador,
+  erro honesto se o navegador negar espaço. O plano guarda só a
+  referência codificada em `mediaRef` (enquadramento/fundo/loop/
+  som/tipo/nome; sincroniza como texto, sem migration); o arquivo
+  nunca sincroniza, não entra no backup (exportação e
+  pré-visualização avisam) e nunca vai para `/acompanhar`/remoto.
+  Enquadramento preencher/caber/esticar + cor de fundo quando sobra
+  borda + legenda opcional; URL http(s) continua funcionando.
+  Estado de projeção v14 (única abertura nova de CSP: `media-src
+  data:` para o vídeo local validado); 21 testes novos da biblioteca
+  (total 587); homologação do loop no equipamento real é o bloco 12
+  de `docs/PILOT.md`.
+
 ### Adicionado (Busca de música online, 2026-12-17 — decisão D32)
 
 - **Buscar música online** na aba Músicas, com seletor de fonte:

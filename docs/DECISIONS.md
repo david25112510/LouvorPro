@@ -1169,3 +1169,97 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   sem homologação com a fonte real e chave real na rede da igreja
   (bloco 11 de `docs/PILOT.md` atualizado); a suíte testa com fonte
   simulada, textos e chave fictícios, sem rede.
+
+## D33 — Biblioteca de mídia local: imagem do computador no telão, arquivo só neste aparelho
+
+- **Data/contexto:** 2026-12-17, pedido do David: colocar imagem do
+  computador e deixá-la congelada no telão. Antes, item de imagem do
+  plano só aceitava URL http(s); referência local mostrava "mídia não
+  carregada". Exceção nomeada ao congelamento de funcionalidades,
+  como D31/D32; Fase 22 segue interrompida.
+- **Decisão:**
+  - **Biblioteca na aba Mídia** (operador): enviar PNG/JPG/WebP do
+    computador (botão ou arrastar-e-soltar, várias de uma vez),
+    miniatura, nome, tamanho/dimensões, busca, renomear, excluir com
+    aviso de uso no plano, medidor de uso. Tetos: 10 MB por imagem,
+    60 MB e 200 imagens por biblioteca, 12000 px por lado / 60 MP
+    (anti bomba de descompressão). **SVG recusado** com mensagem
+    clara (pode carregar script/referência externa; sem sanitizador
+    sem dependência nova — exportar PNG). **Vídeo/áudio locais fora
+    desta etapa** (próximo passo declarado): seguem por URL http(s).
+  - **Armazenamento local isolado:** documento da biblioteca no
+    IndexedDB sob a chave física do namespace ativo (conta/igreja,
+    saneamento P0-2; modo local nas chaves legadas), com reserva em
+    localStorage sem IndexedDB e erro honesto quando o navegador
+    nega espaço (cota) — nunca perda silenciosa. Funciona offline e
+    sobrevive a fechar/reabrir o navegador.
+  - **Referência no plano sem migration:** o item guarda em
+    `mediaRef` a referência codificada
+    `louvorpro-media:<id>?fit=cover|contain|fill&bg=#rrggbb&name=…`.
+    Ela sincroniza e entra no backup/exportação como texto (coluna
+    existente); **o arquivo nunca sincroniza, nunca entra no backup
+    e nunca vai para público/remoto**. Em outro aparelho ou após
+    excluir, o item mostra "imagem não está neste computador" com o
+    nome guardado, sem quebrar o culto nem o sync.
+  - **Backup fora, com aviso:** incluir arquivos de até 60 MB no
+    backup/pontos de restauração estouraria o formato atual; a
+    decisão é ficar fora **declarando** — aviso na exportação
+    (completa e de culto), na pré-visualização da importação e no
+    guia. Restaurar neste computador mantém a biblioteca intacta.
+  - **Projeção v13:** o operador resolve o arquivo neste computador e
+    injeta o data URL só no estado prévia/ao vivo
+    (`planItem.mediaDataUrl`/`mediaFit`/`mediaBackground`/
+    `mediaMissing`), como logo/mídia de tema. Imagem em tela cheia
+    nas saídas (telão/celular/transmissão; retorno do palco segue
+    textual), fixa até avançar, Congelar (F) trava, prévia do
+    operador idêntica, saída reaberta pede o estado e volta à mesma
+    imagem. Enquadramento preencher/caber/esticar + cor de fundo
+    quando sobra borda; legenda opcional sobre a imagem. URL http(s)
+    continua funcionando (tela cheia, cabendo inteira).
+  - **Segurança:** tipo real por magic bytes (extensão/MIME declarado
+    não mandam), SVG/HTML disfarçado recusados, tetos anti-DoS,
+    estado saneado na leitura (data URL só png/jpeg/webp dentro do
+    teto; esquema perigoso cai), CSP `img-src data:/blob:` já
+    existente e agora justificada também para esta imagem validada —
+    nenhuma abertura nova. `/acompanhar` e remoto nunca recebem
+    arquivo/referência (lista branca; provado por teste).
+- **Consequência:** o David projeta a arte do culto do próprio
+    computador e congela no telão, offline, sem conta nova nem
+    despesa. Limites declarados: arquivo é deste computador/conta
+    (trocar de aparelho = enviar de novo), fora do backup com aviso,
+    vídeo/áudio locais são próximo passo, e homologação no
+    equipamento real é o bloco 12 de `docs/PILOT.md`, não executado.
+- **Adendo (2026-12-17, pedido do David: "também tem que ter opção
+  de colocar imagens em movimento em loop"):** a biblioteca passa a
+  aceitar **imagem em movimento** (GIF/WebP animado, detectado pelo
+  conteúdo — quadros do GIF, pedaços ANIM/ANMF do WebP) e **vídeo
+  local MP4/WebM** (container conferido: caixa `ftyp` com marca
+  reproduzível / EBML com DocType `webm`; MOV/MKV/AVI/FLV recusados
+  com orientação de converter para MP4 H.264 ou WebM). Tetos
+  próprios: 15 MB por animação, 30 MB e 10 min por vídeo (até
+  3840×2160), biblioteca inteira 200 MB/200 itens com medidor e erro
+  de cota honesto. Poster/quadro parado capturado no envio (sem
+  travar a interface; falha vira mídia sem poster) para miniatura,
+  pausa e congelamento. Item do plano ganha **Repetir em loop**
+  (ligado por padrão em movimento; desligado, vídeo fica no último
+  quadro e animação volta ao poster — nunca troca de tela sozinha) e
+  **Som do vídeo** (mudo por padrão; som bloqueado pelo navegador
+  toca mudo), gravados na mesma referência `mediaRef`
+  (`loop`/`sound`/`kind`, sem migration; referência antiga lê loop
+  ligado/mudo). Projeção **v14**: selecionar projeta e o loop roda
+  sozinho, sem controles no telão; **Congelar (F)** trava a troca
+  como sempre **e** pausa a mídia (vídeo no quadro atual, animação
+  no poster; descongelar retoma); **Pausar animações (A)** e
+  `prefers-reduced-motion` mostram o quadro parado; desempenho
+  **leve** pausa mídia pesada (vídeo >720p/10 MB) no poster;
+  emergência/preta/logo por cima; saída reaberta volta à mídia;
+  transmissão como a mídia atual (loop, sem controles), palco
+  textual, `/acompanhar` e remoto nunca recebem arquivo. Única
+  abertura nova de CSP: `media-src data:` para o vídeo local já
+  validado por magic bytes e saneado por tipo/teto na leitura do
+  estado. Áudio local segue fora (URL). Limites: vídeo grande pesa
+  no computador da mesa e no espaço do navegador; formatos fora de
+  MP4/WebM/GIF/WebP precisam converter; GIF/WebP animado por URL
+  repete como o arquivo manda (sem poster); homologação do loop no
+  projetor real e desempenho é o bloco 12 de `docs/PILOT.md`, não
+  executado.

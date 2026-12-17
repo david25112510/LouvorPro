@@ -17,6 +17,7 @@ import {
   songsSchema,
 } from "./schemas";
 import { deriveSetlist, ensureServices } from "./service-plan";
+import { localMediaBackupWarning } from "./media-library";
 import { pruneSetlist } from "./setlist";
 import type {
   BibleSettings,
@@ -80,6 +81,10 @@ export const BACKUP_KIND = "backup-completo";
  * setlist vira um culto sem data, sem perda.
  * Arquivo de mídia local de tema nunca entra no backup (fica só neste
  * navegador); o tema guarda o nome para reenviar depois de restaurar.
+ * D33: mídia da biblioteca local (imagem/vídeo) também fica fora (arquivo grande,
+ * deste computador) — só a referência do plano viaja, e a
+ * pré-visualização/exportação avisa com todas as letras; restaurar
+ * neste computador mantém a biblioteca intacta.
  */
 export const BACKUP_VERSION = 11;
 export const SUPPORTED_BACKUP_VERSIONS = [
@@ -378,6 +383,8 @@ export function summarizeBackup(
   const themesWithLocalMedia = data.settings.customThemes.filter(
     (theme) => theme.background.mediaName && !theme.background.mediaRef,
   );
+  const mediaWarning = localMediaBackupWarning(data.services);
+  if (mediaWarning) warnings.push(mediaWarning);
   if (themesWithLocalMedia.length > 0) {
     warnings.push(
       `${themesWithLocalMedia.length} tema(s) usam arquivo de fundo local, que não viaja no backup: depois de restaurar, envie o arquivo de novo no estúdio de temas (o nome fica guardado).`,

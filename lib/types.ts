@@ -1149,10 +1149,12 @@ export interface PlanItem {
    */
   body?: string;
   /**
-   * type=image/video/audio: referência informada pelo usuário — URL
-   * http(s) ou nome/caminho de arquivo local. Nesta fase não há
-   * biblioteca de mídia: referência local ou que falha mostra
-   * "mídia não carregada" no telão, sem quebrar o culto.
+   * type=image/video/audio: referência da mídia — URL http(s) ou
+   * referência da biblioteca local deste computador
+   * (`louvorpro-media:<id>?fit=…&bg=…&loop=…&sound=…&kind=…&name=…`,
+   * decisão D33 + adendo de movimento; o arquivo fica só neste
+   * navegador e nunca sincroniza). Referência de outro aparelho ou
+   * mídia excluída mostra estado digno no telão, sem quebrar o culto.
    */
   mediaRef?: string;
   /** type=countdown: duração da contagem regressiva em segundos. */
@@ -1181,6 +1183,9 @@ export interface ServicePlan {
   updatedAt: string;
 }
 
+/** Enquadramento da mídia do plano no telão (D33). */
+export type MediaFit = "cover" | "contain" | "fill";
+
 /** Conteúdo de item do plano no telão (Fase 6, ProjectionState v3). */
 export interface PlanProjection {
   itemId: string;
@@ -1188,6 +1193,34 @@ export interface PlanProjection {
   title: string;
   body?: string;
   mediaRef?: string;
+  /**
+   * D33: mídia da biblioteca local resolvida NESTE computador — data
+   * URL injetado só no estado ao vivo/prévia (como logo/mídia de
+   * tema); nunca vai para nuvem, público ou remoto.
+   */
+  mediaDataUrl?: string;
+  /** D33: nome da mídia (biblioteca ou guardado no plano). */
+  mediaName?: string;
+  /** D33: enquadramento preencher/caber/esticar. */
+  mediaFit?: MediaFit;
+  /** D33: cor de fundo (#rrggbb) quando sobra borda. */
+  mediaBackground?: string;
+  /** D33: referência local sem arquivo neste computador (removida/outro aparelho). */
+  mediaMissing?: boolean;
+  /** Adendo D33: fixa, em movimento (GIF/WebP animado) ou vídeo. */
+  mediaKind?: "still" | "animated" | "video";
+  /** Adendo D33: repetir em loop (padrão ligado em movimento). */
+  mediaLoop?: boolean;
+  /** Adendo D33: som do vídeo (padrão mudo). */
+  mediaSound?: boolean;
+  /** Adendo D33: quadro parado (poster) p/ pausa/congelar/sem movimento. */
+  mediaPosterDataUrl?: string;
+  /** Adendo D33: duração conhecida (loop desligado de animação). */
+  mediaDurationSec?: number;
+  /** Adendo D33: dimensões/tamanho p/ decisão de desempenho leve. */
+  mediaWidth?: number;
+  mediaHeight?: number;
+  mediaSize?: number;
   /** Contagem: instante final (epoch ms); a projeção conta sozinha. */
   countdownEndsAt?: number;
   countdownSec?: number;
@@ -1267,7 +1300,11 @@ export interface VerseOfDayProjection {
  * Versão 12 (D31): letra no celular (`followAlong` — endereço público
  * e código para o QR entre músicas no telão), imediato como
  * saídas/remoto; ausente = acompanhamento desligado/sem QR, e
- * projeção antiga ignora o campo.
+ * projeção antiga ignora o campo. Versão 13 (D33): imagem da
+ * biblioteca local no item do plano (`planItem.mediaDataUrl`/
+ * `mediaFit`/`mediaBackground`/`mediaMissing`) — o arquivo resolvido
+ * neste computador viaja só neste estado entre operador e saídas do
+ * mesmo navegador; projeção antiga mostra "mídia não carregada".
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -1275,7 +1312,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
   phrase: string;
   nextPhrase: string;
   songTitle: string;

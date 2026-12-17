@@ -115,6 +115,47 @@ export async function idbSet(key: string, entry: IdbEntry): Promise<boolean> {
   return result !== null;
 }
 
+/** Lê uma entrada só (biblioteca de mídia D33); ausente/quebrada = null. */
+export async function idbGetEntry(key: string): Promise<IdbEntry | null> {
+  const entries = await idbGetMany([key]);
+  return entries.get(key) ?? null;
+}
+
+export type IdbWriteResult =
+  | { ok: true }
+  | { ok: false; reason: "indisponivel" | "quota" | "erro" };
+
+/**
+ * Grava distinguindo o motivo da falha (D33): biblioteca de mídia
+ * precisa dizer a verdade quando o navegador nega espaço, em vez de
+ * fingir que guardou. `indisponivel` = sem IndexedDB neste navegador.
+ */
+export async function idbSetEntryResult(
+  key: string,
+  entry: IdbEntry,
+): Promise<IdbWriteResult> {
+  const db = await openDb();
+  if (!db) return { ok: false, reason: "indisponivel" };
+  return new Promise<IdbWriteResult>((resolve) => {
+    try {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const request = transaction.objectStore(STORE_NAME).put(entry, key);
+      request.onsuccess = () => resolve({ ok: true });
+      const fail = (error: DOMException | null | undefined) =>
+        resolve({
+          ok: false,
+          reason:
+            error?.name === "QuotaExceededError" ? "quota" : "erro",
+        });
+      request.onerror = () => fail(request.error);
+      transaction.onerror = () => fail(transaction.error);
+      transaction.onabort = () => fail(transaction.error);
+    } catch {
+      resolve({ ok: false, reason: "erro" });
+    }
+  });
+}
+
 export async function idbDelete(key: string): Promise<boolean> {
   const db = await openDb();
   if (!db) return false;

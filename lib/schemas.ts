@@ -32,6 +32,15 @@ import {
 } from "./stream";
 import { normalizePerformanceTier } from "./performance";
 import {
+  isValidMediaDataUrl,
+  isValidMediaPosterDataUrl,
+  LOCAL_MEDIA_SCHEME,
+  MAX_VIDEO_DURATION_SEC,
+  normalizeMediaBackground,
+  normalizeMediaFit,
+  normalizeMediaKind,
+} from "./media-library";
+import {
   defaultBackupSettings,
   normalizeBackupSettings,
 } from "./recovery";
@@ -708,6 +717,8 @@ export const projectionStateSchema = z.object({
       z.literal(10),
       z.literal(11),
       z.literal(12),
+      z.literal(13),
+      z.literal(14),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -816,6 +827,54 @@ export const projectionStateSchema = z.object({
       title: z.string().max(500),
       body: optionalText(4000),
       mediaRef: optionalText(2000),
+      // D33: mídia da biblioteca local resolvida neste computador.
+      // Data URL fora do padrão/teto derruba só o campo (transform),
+      // nunca o estado inteiro — o telão mostra o estado digno.
+      mediaDataUrl: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          isValidMediaDataUrl(value) ? value : undefined,
+        ),
+      mediaName: optionalText(200),
+      mediaFit: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          value === undefined ? undefined : normalizeMediaFit(value),
+        ),
+      mediaBackground: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          value === undefined ? undefined : normalizeMediaBackground(value),
+        ),
+      mediaMissing: z.boolean().optional(),
+      // Adendo D33: mídia em movimento em loop. Campo quebrado cai
+      // para o padrão seguro (loop ligado, mudo), nunca derruba o estado.
+      mediaKind: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          value === undefined ? undefined : normalizeMediaKind(value),
+        ),
+      mediaLoop: z.boolean().optional(),
+      mediaSound: z.boolean().optional(),
+      mediaPosterDataUrl: z
+        .unknown()
+        .optional()
+        .transform((value) =>
+          isValidMediaPosterDataUrl(value) ? value : undefined,
+        ),
+      mediaDurationSec: z
+        .number()
+        .finite()
+        .min(0)
+        .max(MAX_VIDEO_DURATION_SEC)
+        .optional(),
+      mediaWidth: z.number().int().min(1).max(12000).optional(),
+      mediaHeight: z.number().int().min(1).max(12000).optional(),
+      mediaSize: z.number().int().min(1).max(64 * 1024 * 1024).optional(),
       countdownEndsAt: z.number().finite().min(0).optional(),
       countdownSec: z.number().int().min(1).max(86400).optional(),
     })
@@ -1211,7 +1270,7 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 12,
+    version: 14,
     // Estado anterior à Fase 18 ganha o visual completo aprovado.
     performance: raw.performance ?? "completo",
     // Estado anterior à Fase 13 ganha a transmissão padrão
@@ -1236,10 +1295,16 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
     transition: normalizeTransition(raw.transition),
   };
   // Referência de mídia com esquema perigoso (javascript:, data:…) é
-  // removida na leitura: o telão mostra "mídia não carregada".
+  // removida na leitura: o telão mostra o estado digno. A referência
+  // da biblioteca local (D33) é só id/enquadramento — fica.
   if (state.planItem?.mediaRef) {
     const scheme = /^([a-z][a-z0-9+.-]*):/i.exec(state.planItem.mediaRef.trim());
-    if (scheme && scheme[1].toLowerCase() !== "http" && scheme[1].toLowerCase() !== "https") {
+    if (
+      scheme &&
+      scheme[1].toLowerCase() !== "http" &&
+      scheme[1].toLowerCase() !== "https" &&
+      scheme[1].toLowerCase() !== LOCAL_MEDIA_SCHEME
+    ) {
       state.planItem = { ...state.planItem, mediaRef: undefined };
     }
   }

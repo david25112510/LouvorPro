@@ -112,7 +112,7 @@ test("estado v11/v12 carrega desempenho; antigo ganha completo; quebrado saneia"
     updatedAt: 0,
   };
   const old = parseProjectionState(base);
-  assert.equal(old?.version, 12); // D31
+  assert.equal(old?.version, 14); // adendo D33: estado normaliza para v14
   assert.equal(old?.performance, "completo");
   const leve = parseProjectionState({ ...base, version: 11, performance: "leve" });
   assert.equal(leve?.performance, "leve");
@@ -140,7 +140,7 @@ test("desempenho é comando imediato: vale em prévia e congelado", () => {
     commands: { ...DEFAULT_LIVE_COMMANDS, frozen: true },
     performance: "leve",
   });
-  assert.equal(resolved.version, 12); // D31
+  assert.equal(resolved.version, 14); // adendo D33: estado normaliza para v14
   assert.equal(resolved.phrase, "Atual"); // conteúdo congelado não muda
   assert.equal(resolved.performance, "leve"); // desempenho muda na hora
 });
