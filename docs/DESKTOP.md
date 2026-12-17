@@ -164,8 +164,10 @@ conferidas por teste):
 
 - **CSP** restritiva em `tauri.conf.json`, espelhando a da web
   (Fase 17): scripts/estilos do próprio app, mídia http(s)
-  informada pelo operador (fundo de tema/plano), `connect-src` só
-  `'self'` + `ipc:` (a API remota entra nomeada quando existir),
+  informada pelo operador (fundo de tema/plano), `connect-src`
+  `'self'` + `ipc:` + `https://api.vagalume.com.br` e
+  `https://lrclib.net` nomeados (busca de música online, D32 —
+  únicas APIs remotas; chave do Vagalume só no aparelho),
   `object-src 'none'`, sem `unsafe-eval`. A `devCsp` mais aberta
   vale só para o `desktop:dev` com HMR local.
 - Nenhuma credencial no código, nenhum endpoint inventado, nenhum

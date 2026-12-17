@@ -32,6 +32,9 @@ export const DEVICE_STORAGE_KEYS: ReadonlySet<string> = new Set([
   "louvorpro.performance-mode.v1",
   "louvorpro.output-windows.v1",
   "louvorpro.service-mode.v1",
+  // Chave de API do Vagalume (D32): credencial pessoal do operador,
+  // só neste aparelho — sem namespace de conta, fora de backup/sync.
+  "louvorpro.vagalume-api-key.v1",
   // Dono histórico da fila (legado pré-namespace): registro global.
   "louvorpro.sync-owner.v1",
 ]);

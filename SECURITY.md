@@ -134,6 +134,33 @@ do remoto em HTTP na rede da igreja (nunca expor à internet).
   existente). Página com CSP fechada e `noindex, nofollow`, fora do
   cache do service worker; QR gerado localmente, sem serviço
   externo.
+- **Busca de música online (D32):** única chamada a terceiro do
+  produto, direto do navegador do operador (sem proxy), só quando
+  ele busca, com o termo digitado e o IP da máquina visíveis para a
+  fonte escolhida (declarado em `docs/PRIVACY.md` e na página
+  `/privacidade`): **Vagalume** (padrão —
+  `GET https://api.vagalume.com.br/search.php` documentado, com a
+  chave de API pessoal do operador) ou **LRCLIB**
+  (`GET https://lrclib.net/api/search`, sem chave). CSP:
+  `https://api.vagalume.com.br` e `https://lrclib.net` nomeados só
+  no `connect-src` administrativo e do desktop (a imagem do captcha
+  do Vagalume, `www.vagalume.com.br`, cabe no `img-src https:`
+  existente); projeção e API seguem fechadas. A chave do Vagalume
+  fica só neste aparelho (chave de armazenamento própria, sem
+  namespace de conta, fora de Settings/backup/sync/nuvem/
+  exportação/espelho IndexedDB), nunca no código-fonte, nunca em
+  log, nunca ecoada em erro e nunca como chave de cache; a tela
+  oferece remover e quem acessa o navegador do aparelho pode lê-la
+  (chave pessoal, gratuita e revogável no Vagalume). Resposta de
+  terceiro é tratada como hostil: sanitização total (HTML/script
+  vira texto puro), link só do domínio da fonte, tetos de tamanho,
+  timeout/cancelamento, cache curto, intervalo mínimo entre buscas,
+  pausa honrando `Retry-After` (429/503) e captcha do Vagalume
+  resolvido pelo operador (imagem validada + `serial`/`udig`).
+  Importar abre rascunho para revisão — nada da fonte entra na
+  biblioteca sem o operador salvar; origem registrada com data e,
+  no Vagalume, com o link da música (termo de uso da API). Sem
+  scraping, sem endpoint não documentado e sem redistribuir acervo.
 - **Banco:** pool pequeno com timeouts, migrations aditivas com
   guardião schema × migrations, seed só de desenvolvimento com
   travas, dump sem imprimir URL e sem sobrescrever.
@@ -176,6 +203,7 @@ local sem conta: sem papéis, tudo no aparelho.
 | Sync de snapshot (por conta) | 60 / min |
 | Exportação de dados / exclusão de conta | 10 / h · 5 / h |
 | Comandos remotos (por dispositivo, processo) | 120 / min |
+| Busca online Vagalume/LRCLIB (por navegador) | intervalo mínimo de 600 ms entre buscas por fonte, cache de 5 min, pausa pelo `Retry-After` (429/503) e captcha do Vagalume resolvido pelo operador (limites por IP) |
 
 ## Resposta a incidente (esboço operacional)
 

@@ -21,7 +21,13 @@ código é a verdade e este documento deve ser corrigido.
   guarda hash da chave, nunca IP/e-mail em claro. Auditoria guarda
   metadados saneados, nunca senha/token/hash.
 - **Sem rastreamento:** nenhum analytics, anúncio ou script de
-  terceiros (CSP `connect-src 'self'`).
+  terceiros. A única chamada a terceiro é a busca de música online
+  (D32): quando o operador busca, o termo digitado e o IP da máquina
+  dele vão para a fonte escolhida — Vagalume (api.vagalume.com.br,
+  padrão; vai também a chave de API pessoal dele, guardada só neste
+  aparelho, fora de backup/sincronização/exportação) ou LRCLIB
+  (lrclib.net). São os dois únicos hosts nomeados no `connect-src`
+  administrativo/desktop, declarados no inventário.
 - **Direitos sem intermediário:** exportar e excluir a conta pelo
   painel, sem pedir para ninguém.
 - **Exclusão nunca imediata:** prazo de graça de 30 dias,
@@ -41,8 +47,9 @@ código é a verdade e este documento deve ser corrigido.
 | Auditoria | Eventos de conta/equipe, metadados saneados | Investigar abuso e incidente | Obrigação legal e legítimo interesse (7º, II/IX) | 365 dias; metadados apagados na exclusão |
 | Rate limit | Hash da chave (IP/e-mail) e contagem | Frear força bruta | Legítimo interesse — segurança (7º, IX) | Janelas de minutos; limpeza em até 2 dias |
 | E-mails da conta | Endereço e link de uso único | Confirmar/recuperar/trocar e-mail | Contrato (7º, V) | Link de 1–48h; retenção do provedor é a dele |
-| Só no navegador | Biblioteca, planos, fila offline, mídia local de tema | Funcionar sem conta/internet | Serviço no próprio aparelho (7º, V) | Até limpar os dados do site |
+| Só no navegador | Biblioteca, planos, fila offline, mídia local de tema, chave de API do Vagalume | Funcionar sem conta/internet; buscar no Vagalume | Serviço no próprio aparelho (7º, V) | Até limpar os dados do site ou remover a chave no painel |
 | Mídia externa | IP da máquina de projeção visto pelo host da mídia | Carregar fundo/mídia da URL informada | Legítimo interesse de quem informou (7º, IX) | A do host da mídia |
+| Busca de música online | Nome da música/artista digitados e IP da máquina do operador, vistos pela fonte escolhida (Vagalume ou LRCLIB); no Vagalume, também a chave de API pessoal do operador, guardada só neste aparelho | Encontrar a letra para importar e revisar | Legítimo interesse do operador que buscou (7º, IX) | A da fonte escolhida; no LouvorPro só a música importada e revisada, com fonte e link registrados, e a chave até o operador removê-la |
 
 Compartilhamento: provedor de banco de dados e de e-mail que o
 **mantenedor configurar** por variáveis de ambiente (ex.: Neon,

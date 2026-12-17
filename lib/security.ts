@@ -62,8 +62,16 @@ export function routeClassForPath(pathname: string): RouteClass {
  *   HTTPS, o navegador bloqueia mídia http por conteúdo misto;
  * - sem `upgrade-insecure-requests`: quebraria o servidor local da
  *   igreja em http://IP-da-rede e a mídia da rede local;
- * - `connect-src 'self'`: API, Bíblia e service worker são da
- *   própria origem; nenhum rastreador/analytics de terceiros.
+ * - `connect-src`: API, Bíblia e service worker são da própria
+ *   origem; nenhum rastreador/analytics de terceiros. As únicas
+ *   exceções, só na classe administrativa (operador), são os dois
+ *   hosts da busca de música online (D32):
+ *   `https://api.vagalume.com.br` (padrão; chave pessoal do
+ *   operador, só no aparelho) e `https://lrclib.net` — chamadas
+ *   diretas do navegador, com o termo que o operador digitar. A
+ *   imagem do captcha do Vagalume (`www.vagalume.com.br`) já cabe
+ *   no `img-src https:` acima. Projeção não ganha host nenhum:
+ *   telão não busca letra.
  */
 export function contentSecurityPolicy(routeClass: RouteClass): string {
   if (routeClass === "api") {
@@ -79,7 +87,9 @@ export function contentSecurityPolicy(routeClass: RouteClass): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    routeClass === "administrativo"
+      ? "connect-src 'self' https://api.vagalume.com.br https://lrclib.net"
+      : "connect-src 'self'",
     "media-src 'self' blob: https: http:",
     "worker-src 'self'",
     "manifest-src 'self'",

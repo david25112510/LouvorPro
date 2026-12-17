@@ -199,7 +199,8 @@ o título, ou o cabeçalho `Título: … / Tom: …` exportado pelo
 LouvorPro) ou escolha um arquivo **.txt/.json** seu. A prévia mostra o
 que entra e sinaliza duplicadas (mesmo título e intérprete): você
 importa só as novas ou todas como cópia — nada é sobrescrito. Só entra
-conteúdo que você fornecer; o LouvorPro não baixa letras de sites.
+conteúdo que você fornecer; a única busca externa é a da seção
+seguinte (Vagalume ou LRCLIB), quando você pede.
 
 Exportação: botões **JSON**/**Texto** em cada música e **Exportar
 JSON/texto** para a biblioteca inteira (sem a lixeira). O JSON é o
@@ -208,6 +209,65 @@ importação sem perda; arquivo alterado é recusado); o texto é
 legível e também importa de volta. Para guardar tudo junto
 (biblioteca, cultos, temas, preferências e dados da Bíblia), use o
 **Backup completo** da seção seguinte.
+
+### Buscar música online (Vagalume ou LRCLIB)
+
+Não tem a letra para colar? No painel **Buscar música online** da aba
+**Músicas** você escolhe a fonte: **Vagalume** (vagalume.com.br,
+recomendado — acervo brasileiro enorme, precisa da sua chave gratuita)
+ou **LRCLIB** (lrclib.net, sem chave, aceita buscar só por um termo).
+O que você digitar é enviado para a fonte escolhida, então precisa de
+internet neste passo.
+
+**Primeiro uso do Vagalume — criar a chave gratuita (uma vez só):**
+
+1. No painel, com a fonte **Vagalume** selecionada, clique no link
+   **auth.vagalume.com.br/settings/api** e entre ou crie sua conta
+   gratuita no Vagalume.
+2. Clique em **Adicionar Credencial**, dê um nome (ex.: LouvorPro) e
+   cadastre.
+3. Copie a chave gerada, cole no campo **Chave de API do Vagalume** do
+   painel e aperte **Salvar chave**. A chave fica **só neste aparelho**
+   — não entra no backup, não sincroniza para a nuvem e não aparece em
+   exportação; em outro computador, cole a mesma chave de novo. Para
+   trocar ou apagar, use **Salvar chave**/**Remover chave** no painel.
+   Sem chave, a busca na LRCLIB segue funcionando.
+
+**Buscar e importar (vale para as duas fontes):**
+
+1. No Vagalume, digite o **nome da música e o artista/ministério** (os
+   dois — é assim que a fonte procura); na LRCLIB, nome e/ou artista.
+   Aperte **Buscar** (ou espere um instante: a busca roda sozinha
+   depois que você para de digitar, com os campos preenchidos).
+2. Confira os resultados (título, artista, álbum/ano, idioma) e abra
+   **Ver prévia da letra**. Resultado marcado **aproximado** é
+   candidato do Vagalume quando o título não bateu exato — confira se
+   é a música certa. **Ver no Vagalume** abre a página da música lá.
+   Se houver **tradução**, ela aparece como opção separada, com prévia
+   e importação próprias — nunca misturada ao original.
+3. **Importar para revisar** (ou **Importar tradução para revisar**)
+   abre a música no editor já preenchida — título, artista, álbum,
+   idioma e letra dividida em frases e seções. **Ela ainda não está na
+   biblioteca:** confira cada frase com a versão que a igreja canta (a
+   fonte pode ter erros), ajuste tom/compositores/CCLI se souber e só
+   então salve. **Cancelar** descarta sem gravar nada.
+4. Se a música já existir na biblioteca, o painel avisa e oferece
+   **Abrir existente** ou **Importar mesmo assim**.
+5. Se o Vagalume pedir uma **verificação** (limite de buscas), digite
+   os números da imagem que aparece no painel e aperte **Continuar
+   busca** — é a mesma busca, sem recomeçar.
+
+A origem fica registrada na música ("Fonte: Vagalume (vagalume.com.br)
+— importada em … — link da música" ou "Fonte: LRCLIB (lrclib.net) —
+importada em …"), visível na lista e no editor; o link do Vagalume
+acompanha a música, como pedem os termos dele. Sem internet, sem
+chave, com a fonte fora do ar ou após muitas buscas seguidas (a fonte
+pede uma pausa, com contagem na tela), o painel diz o que houve e o
+cadastro manual continua funcionando; música já importada funciona
+offline como qualquer outra. Nem toda música está nas fontes — se não
+achar numa, tente a outra ou cole a letra manualmente como sempre.
+Respeite os direitos dos autores: a busca facilita o cadastro, não
+substitui a licença da igreja (CCLI etc.).
 
 ## Backup e recuperação (aba Músicas)
 

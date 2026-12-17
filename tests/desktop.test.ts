@@ -264,10 +264,18 @@ test("CSP do desktop: restritiva, com ipc e sem curinga de rede", () => {
     .map((part) => part.trim())
     .find((part) => part.startsWith("connect-src"));
   assert.ok(connect, "connect-src presente");
-  // Só a própria origem e o canal ipc do Tauri: nenhuma API remota
+  // Própria origem, canal ipc do Tauri e os dois hosts nomeados da
+  // busca online (Vagalume e LRCLIB, D32): nenhuma outra API remota
   // entra sem ser nomeada aqui (docs/DESKTOP.md).
   assert.ok(connect.includes("ipc:"));
-  assert.ok(!connect.includes("https:"));
+  assert.ok(connect.includes("https://api.vagalume.com.br"));
+  assert.ok(connect.includes("https://lrclib.net"));
+  assert.ok(
+    !connect
+      .replace("https://api.vagalume.com.br", "")
+      .replace("https://lrclib.net", "")
+      .includes("https:"),
+  );
   assert.ok(!connect.includes("*"));
 });
 

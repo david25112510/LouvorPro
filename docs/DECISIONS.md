@@ -1023,3 +1023,149 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   público depende dela ou do servidor local na rede; CI aguardando
   o David publicar o workflow; `npm audit` segue 403 neste
   ambiente.
+
+## D32 — Busca de música online: LRCLIB direto do navegador, importar é revisar
+
+- **Data:** 2026-12-17 (pedido do David).
+- **Contexto:** cadastrar louvor colando a letra funciona, mas é o
+  passo mais lento para música nova. A alternativa de baixar letra de
+  site qualquer é scraping — frágil e sem permissão. A LRCLIB
+  (lrclib.net, documentação conferida em 2026-12-17) é um banco
+  aberto e gratuito de letras com API pública: sem chave, sem conta,
+  sem custo, CORS aberto, `GET /api/search` com `q` ou
+  `track_name`/`artist_name`, máximo de 20 resultados, campos
+  título/artista/álbum/duração/letra (pura ou sincronizada)/
+  instrumental, identificação do cliente pedida (`User-Agent`, ou
+  `X-User-Agent` no navegador) e rate limit por IP com `429` +
+  `Retry-After`. Isso muda a regra antiga "o produto não busca letra
+  fora" (D9/D14) para uma exceção nomeada e pontual.
+- **Decisão:**
+  - **Chamada direta do navegador do operador, sem proxy do
+    servidor.** Proxy centralizaria todas as igrejas num IP só
+    (rate limit estourado para todo mundo junto), exigiria rota
+    autenticada nova e não funcionaria no desktop (exportação
+    estática, sem API própria) nem faria sentido no servidor local.
+    Direto funciona nos três modos — local, nuvem e desktop — e o
+    limite por IP fica por igreja. O preço é um único host nomeado
+    no `connect-src` da classe administrativa e do desktop
+    (`https://lrclib.net`); projeção e API seguem fechadas, nenhum
+    outro host externo entra. Identificação pelo `X-User-Agent`
+    documentado (`LouvorPro v0.1.0 (...)`), já que o navegador não
+    deixa editar `User-Agent`. Registro de app na LRCLIB (limite
+    maior) é opcional e fica para depois — sem conta/chave agora.
+  - **Importar é revisar, nunca salvar direto.** O resultado vira
+    rascunho (título, artista, álbum, duração e letra dividida em
+    frases/seções pelas regras do cadastro manual) e abre no editor
+    existente; só entra na biblioteca quando o operador salva.
+    Prévia da letra antes, duplicada avisada com escolha (abrir
+    existente ou importar mesmo assim), instrumental/sem letra não
+    importa. Seção só quando o texto traz cabeçalho explícito
+    (`[Verso]`, `Chorus:`); bloco repetido sem cabeçalho não ganha
+    rótulo inventado.
+  - **Origem registrada sem modelo novo:** `lyricsSource` ganha
+    "LRCLIB (lrclib.net) — importada em <data>", visível na lista da
+    biblioteca, no editor e na exportação em texto, e o histórico da
+    música registra a importação. Campo já existia em
+    local/backup/sync/nuvem — nenhuma migration, retrocompatível com
+    aba antiga. É importação pontual de uma música por vez pelo
+    operador; o app não redistribui acervo nem grava letra de
+    terceiros no repositório (testes usam textos fictícios).
+  - **Robustez e honestidade de estado:** timeout de 12s,
+    cancelamento, debounce na digitação, cache curto em memória
+    (5 min), intervalo mínimo entre buscas reais, pausa honrando
+    `Retry-After` em 429/503 com contagem na tela, sanitização total
+    (HTML/script da fonte vira texto puro), tetos de tamanho
+    (consulta, 20 resultados, letra, corpo da resposta) e estados
+    nomeados: buscando, sem resultado, sem internet, fonte fora do
+    ar, limite com espera. Sem internet a busca avisa e o cadastro
+    manual segue intacto; música importada funciona offline; a
+    busca nunca bloqueia o culto.
+  - **Privacidade declarada:** o termo digitado (nome/artista) e o IP
+    da máquina do operador vão para a LRCLIB quando ele busca —
+    inventário em `lib/privacy.ts`, página `/privacidade` (versão
+    2026-12-17), `docs/PRIVACY.md` e `SECURITY.md`. Nada passa pelo
+    servidor do LouvorPro e nenhuma busca acontece sem o operador
+    digitar.
+- **Consequência:** música nova entra em minutos com revisão humana
+  obrigatória, sem custo, conta ou chave. Limites declarados: nem
+  toda música está na LRCLIB e a letra pode vir errada ou de outra
+  versão (a revisão é do operador, inclusive direitos autorais/CCLI,
+  que a fonte não informa); idioma nasce pt-BR e pode precisar de
+  ajuste; sem homologação com a fonte real na rede da igreja (bloco
+  11 de `docs/PILOT.md`); a suíte testa com fonte simulada, sem rede.
+  Verificação manual fora da suíte em 2026-12-17: a consulta de
+  exemplo da documentação respondeu o array com os campos
+  documentados (duração pode vir decimal; o cliente arredonda) —
+  nenhuma letra de terceiros foi gravada no repositório.
+
+### Adendo à D32 (2026-12-17) — Vagalume como fonte padrão, LRCLIB como alternativa
+
+- **Contexto:** pedido do David no mesmo dia: Vagalume em destaque
+  (acervo brasileiro), LRCLIB continua. Documentação oficial do
+  Vagalume conferida em 2026-12-17
+  (https://api.vagalume.com.br/docs/letras/ e índice
+  https://api.vagalume.com.br/docs/): exige chave de API própria e
+  gratuita (auth.vagalume.com.br/settings/api/), CORS permitido no
+  navegador, `GET /search.php?art=&mus=&extra=alb&apikey=` com
+  `type` exact/aprox/song_notfound/notfound, `art{name,url}`,
+  `mus[]{id,name,lang,url,text,translate[],alb{name,year}}`, códigos
+  de idioma 1–9/999999, captcha de rate limit
+  `{captcha:true, serial, captcha_img}` com continuação via
+  `serial`+`udig`, e termos: uso acompanhando o link para o conteúdo
+  no Vagalume, sem transferir direitos de exibição. **Divergência
+  registrada:** a página "Buscas em geral" (busca por termo/trecho)
+  consta do índice, mas não pôde ser lida na documentação acessível
+  nesta data (sem link extraível, não indexada) — nenhum endpoint de
+  termo é usado sem confirmação documental. Consequência: no
+  Vagalume a busca é artista + música (o `search.php` documentado,
+  `mus` opcional na doc mas sem ele não há candidato); termo solto
+  continua na LRCLIB, e a tela diz isso. Sem scraping.
+- **Decisão:**
+  - **Seletor de fonte, Vagalume padrão/destaque**, mesmo fluxo da
+    D32: resultados, prévia, importar vira rascunho no editor,
+    duplicada avisa, origem registrada —
+    `lyricsSource` = "Vagalume (vagalume.com.br) — importada em
+    <data> — <link da música>" (tradução importada declara
+    "tradução (<idioma>)" e usa o link dela). O link também aparece
+    no resultado e na prévia ("Ver no Vagalume"), cumprindo o termo
+    do link. Exact/aprox tratados (aprox marcado "confira");
+    tradução é opção separada com prévia/importação próprias, nunca
+    misturada ao original; álbum/ano via `extra=alb`; idioma mapeado
+    dos códigos da API para o campo `language` da música.
+  - **Chave só no aparelho:** campo de configuração no painel com
+    link e passo a passo para criar a chave gratuita e botão
+    remover. Guardada em chave de armazenamento própria do aparelho
+    (`louvorpro.vagalume-api-key.v1`, DEVICE_STORAGE_KEYS, sem
+    namespace de conta), fora de Settings, backup exportado, fila/
+    snapshot de sync, nuvem, exportação e espelho IndexedDB —
+    provado por teste com chave fictícia. Nunca no código-fonte,
+    nunca em log, nunca exibida de volta, nunca ecoada em mensagem
+    de erro e nunca como chave do cache em memória. Limite honesto:
+    quem acessa o navegador do aparelho pode lê-la; é chave pessoal,
+    gratuita e revogável no Vagalume. Sem chave: estado honesto
+    orientando criar, LRCLIB segue funcionando. Chave
+    malformada/recusada (401/403 ou erro declarado): mensagem clara
+    sem expor a chave.
+  - **Captcha resolvido na tela:** imagem (URL só aceita de
+    `www.vagalume.com.br`, como a doc manda usar a URL informada) +
+    campo dos números; continuar repete a mesma busca com
+    `serial`+`udig`. Captcha sem imagem/serial utilizável vira pausa
+    honesta com orientação (aguardar ou usar a LRCLIB), sem inventar
+    requisição.
+  - **Robustez igual à LRCLIB, estado separado por fonte:** timeout
+    de 12s, cancelamento, debounce, cache curto de 5 min, intervalo
+    mínimo, pausa por `Retry-After`, sanitização total, link só do
+    domínio da fonte, tetos de tamanho. CSP ganha
+    `https://api.vagalume.com.br` só no `connect-src`
+    administrativo/desktop (imagem do captcha já cabe no
+    `img-src https:`); projeção e API seguem fechadas. Privacidade:
+    termo, IP e chave vão ao Vagalume quando essa fonte é usada —
+    inventário atualizado.
+- **Consequência:** o louvor brasileiro acha mais fácil, sem custo
+  para o produto e sem a chave sair do aparelho. Limites declarados:
+  sem busca por termo/trecho no Vagalume (endpoint não confirmado na
+  doc acessível); nem toda música está lá e a letra pode vir errada
+  ou de outra versão — revisão obrigatória, direitos/CCLI da igreja;
+  sem homologação com a fonte real e chave real na rede da igreja
+  (bloco 11 de `docs/PILOT.md` atualizado); a suíte testa com fonte
+  simulada, textos e chave fictícios, sem rede.

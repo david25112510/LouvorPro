@@ -16,8 +16,8 @@ import { z } from "zod";
  */
 
 /** Versão vigente da política de privacidade exibida no app. */
-export const PRIVACY_POLICY_VERSION = "2026-12-13";
-export const PRIVACY_POLICY_UPDATED_AT = "13 de dezembro de 2026";
+export const PRIVACY_POLICY_VERSION = "2026-12-17";
+export const PRIVACY_POLICY_UPDATED_AT = "17 de dezembro de 2026";
 
 /** Prazo de graça da exclusão de conta (cancelável entrando). */
 export const ACCOUNT_DELETION_GRACE_DAYS = 30;
@@ -159,7 +159,7 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataCategory[] = [
     id: "local",
     categoria: "Dados só no navegador",
     dados:
-      "Biblioteca, planos, preferências, fila offline, mídia de tema enviada do arquivo local, pontos de restauração locais, data do último backup exportado e sessão do operador interrompida (localStorage/IndexedDB)",
+      "Biblioteca, planos, preferências, fila offline, mídia de tema enviada do arquivo local, pontos de restauração locais, data do último backup exportado, sessão do operador interrompida e a chave de API do Vagalume da busca online (localStorage/IndexedDB; a chave fica só no localStorage deste aparelho, fora de backup/sincronização)",
     finalidade: "Funcionar sem conta e sem internet durante o culto",
     baseLegal: "Execução do serviço no próprio aparelho (art. 7º, V)",
     onde: "Somente no navegador do operador — não sobe para servidor nenhum",
@@ -175,6 +175,19 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataCategory[] = [
     onde: "Direto do navegador de projeção para o host da mídia",
     retencao: "A do host da mídia",
     compartilhamento: "O host da URL que o próprio operador informou",
+  },
+  {
+    id: "busca-online",
+    categoria: "Busca de música online (Vagalume ou LRCLIB)",
+    dados:
+      "Nome da música e/ou artista digitados pelo operador na busca, e o endereço IP da máquina dele, vistos pela fonte escolhida — Vagalume (api.vagalume.com.br, fonte padrão) ou LRCLIB (lrclib.net). No Vagalume vai também a chave de API pessoal do operador, guardada só neste aparelho (fora de backup, sincronização e exportação) e enviada direto ao Vagalume",
+    finalidade:
+      "Encontrar a letra para importar e revisar antes de salvar na biblioteca",
+    baseLegal: "Legítimo interesse do operador que buscou (art. 7º, IX)",
+    onde: "Direto do navegador do operador para a fonte escolhida; nada passa pelo servidor do LouvorPro e a busca só acontece quando o operador digita/busca",
+    retencao: "A da fonte escolhida; no LouvorPro fica só a música importada e revisada, com a fonte e o link registrados, e a chave do Vagalume até o operador removê-la neste aparelho",
+    compartilhamento:
+      "Vagalume (vagalume.com.br) ou LRCLIB (lrclib.net), serviços gratuitos de letras, conforme a fonte escolhida na busca",
   },
 ] as const;
 

@@ -370,6 +370,72 @@ rede na frente da congregação.
 
 ---
 
+## Bloco 11 — Busca de música online com as fontes reais (Vagalume + LRCLIB)
+
+**Preparação:** computador da mesa (ou o do ensaio) com internet,
+biblioteca com pelo menos uma música conhecida já cadastrada, uma
+lista de 5 louvores que a igreja canta (anote título/artista como a
+igreja conhece) e a conta gratuita do Vagalume do operador (para
+criar a chave). Nada aqui é feito durante o culto — é ensaio. **Não
+anotar a chave na folha de registro.**
+
+**Passos:**
+
+1. Aba Músicas → **Buscar música online**: conferir que o **Vagalume**
+   abre como fonte padrão e que, sem chave, o painel mostra o passo a
+   passo. Criar a chave gratuita pelo link
+   (auth.vagalume.com.br/settings/api → Adicionar Credencial), colar,
+   **Salvar chave** e buscar cada louvor da lista por **música +
+   artista**. Anotar quantos foram encontrados (exact ou aproximado),
+   quantos vieram com a letra certa para a versão da igreja e quanto
+   tempo cada busca levou. Conferir **Ver no Vagalume** abrindo a
+   página da música.
+2. Abrir a **prévia** de um resultado e conferir frases/seções;
+   **Importar para revisar**, corrigir o que precisar no editor,
+   salvar e projetar a música num ensaio. Conferir na lista
+   "Fonte: Vagalume (vagalume.com.br) — importada em … — link".
+   Se algum resultado tiver **tradução**, abrir a prévia dela e, se
+   fizer sentido para a igreja, importar a tradução para revisar
+   (origem declara a tradução) — depois excluir se for só teste.
+3. Trocar para a **LRCLIB** e repetir 2 buscas (uma só por termo):
+   resultados, prévia e importação iguais; "Fonte: LRCLIB…" na lista.
+4. Buscar a música que já está na biblioteca e importar: o aviso de
+   duplicada aparece; testar **Abrir existente** e, repetindo,
+   **Importar mesmo assim** (depois excluir a cópia). Cancelar uma
+   importação no editor: nada entra na biblioteca.
+5. **Remover chave** no painel: buscar no Vagalume mostra o estado
+   sem chave orientando criar; a LRCLIB continua buscando. Colar a
+   chave de novo e confirmar que volta a buscar. Exportar um backup
+   completo e abrir o arquivo: a chave **não** pode aparecer nele.
+6. Desligar a internet (Wi-Fi/cabo) e buscar nas duas fontes: aviso
+   claro de sem internet, cadastro manual funcionando, música
+   importada projetando offline. Religar e buscar de novo.
+7. Buscar um nome inventado (com artista inventado, no Vagalume):
+   "nenhuma música encontrada" sem erro feio. Buscar várias vezes
+   seguidas trocando o termo: se o Vagalume pedir **verificação**
+   (imagem com números), digitar os números e **Continuar busca**
+   deve concluir a mesma busca; se a LRCLIB pedir pausa, a contagem
+   aparece e a busca volta sozinha.
+8. Teclado apenas: Tab até fonte/campos, Enter busca, Tab até
+   prévia/importar; leitor de tela anuncia buscando/resultados.
+
+**Critério de sucesso:** pelo menos 3 dos 5 louvores encontrados com
+letra aproveitável após revisão rápida (somando as duas fontes);
+chave criada/guardada/removida sem aparecer em backup nem na tela
+depois de salva; duplicada, cancelamento e offline se comportando
+como descrito; nenhum travamento do painel.
+
+**Registro de problema:** folha no fim deste arquivo, anotando a
+fonte, o termo buscado, o que a fonte devolveu e o estado mostrado
+na tela (sem colar letra de terceiros nem a chave no registro — só
+título/artista).
+
+**Plano B no culto:** a busca é só cadastro — sem internet, sem
+chave ou sem resultado, colar a letra manualmente como sempre; nunca
+depender dela com a congregação esperando.
+
+---
+
 ## Critérios de aceite consolidados
 
 ### "Pronto para uso real na igreja do David"
