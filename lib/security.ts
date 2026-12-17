@@ -62,8 +62,12 @@ export function routeClassForPath(pathname: string): RouteClass {
  *   HTTPS, o navegador bloqueia mídia http por conteúdo misto;
  * - sem `upgrade-insecure-requests`: quebraria o servidor local da
  *   igreja em http://IP-da-rede e a mídia da rede local;
- * - `connect-src 'self'`: API, Bíblia e service worker são da
- *   própria origem; nenhum rastreador/analytics de terceiros.
+ * - `connect-src`: API, Bíblia e service worker são da própria
+ *   origem; nenhum rastreador/analytics de terceiros. A única
+ *   exceção, só na classe administrativa (operador), é
+ *   `https://lrclib.net` — a busca de música online (D32) chama a
+ *   LRCLIB direto do navegador, com o termo que o operador digitar.
+ *   Projeção não ganha o host: telão não busca letra.
  */
 export function contentSecurityPolicy(routeClass: RouteClass): string {
   if (routeClass === "api") {
@@ -79,7 +83,9 @@ export function contentSecurityPolicy(routeClass: RouteClass): string {
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data: blob: https: http:",
     "font-src 'self' data:",
-    "connect-src 'self'",
+    routeClass === "administrativo"
+      ? "connect-src 'self' https://lrclib.net"
+      : "connect-src 'self'",
     "media-src 'self' blob: https: http:",
     "worker-src 'self'",
     "manifest-src 'self'",

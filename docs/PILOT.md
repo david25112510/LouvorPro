@@ -370,6 +370,50 @@ rede na frente da congregação.
 
 ---
 
+## Bloco 11 — Busca de música online com a fonte real (LRCLIB)
+
+**Preparação:** computador da mesa (ou o do ensaio) com internet,
+biblioteca com pelo menos uma música conhecida já cadastrada e uma
+lista de 5 louvores que a igreja canta (anote título/artista como a
+igreja conhece). Nada aqui é feito durante o culto — é ensaio.
+
+**Passos:**
+
+1. Aba Músicas → **Buscar música online**: buscar cada louvor da
+   lista por nome (+ artista quando souber). Anotar quantos foram
+   encontrados, quantos vieram com a letra certa para a versão da
+   igreja e quanto tempo cada busca levou.
+2. Abrir a **prévia** de um resultado e conferir as frases/seções;
+   **Importar para revisar**, corrigir o que precisar no editor,
+   salvar e projetar a música num ensaio (frases legíveis, seções na
+   ordem). Conferir "Fonte: LRCLIB…" na lista da biblioteca.
+3. Buscar a música que já está na biblioteca e importar: o aviso de
+   duplicada aparece; testar **Abrir existente** e, repetindo,
+   **Importar mesmo assim** (depois excluir a cópia).
+4. Cancelar uma importação no editor: nada entra na biblioteca.
+5. Desligar a internet (Wi-Fi/cabo) e buscar: aviso claro de sem
+   internet, cadastro manual funcionando, música importada
+   projetando offline. Religar e buscar de novo.
+6. Buscar um nome inventado: "nenhuma música encontrada" sem erro
+   feio. Buscar várias vezes seguidas trocando o termo: se a fonte
+   pedir pausa, a contagem aparece e a busca volta sozinha.
+7. Teclado apenas: Tab até os campos, Enter busca, Tab até
+   prévia/importar; leitor de tela anuncia buscando/resultados.
+
+**Critério de sucesso:** pelo menos 3 dos 5 louvores encontrados com
+letra aproveitável após revisão rápida; duplicada, cancelamento e
+offline se comportando como descrito; nenhum travamento do painel.
+
+**Registro de problema:** folha no fim deste arquivo, anotando o
+termo buscado, o que a fonte devolveu e o estado mostrado na tela
+(sem colar letra de terceiros no registro — só título/artista).
+
+**Plano B no culto:** a busca é só cadastro — sem internet ou sem
+resultado, colar a letra manualmente como sempre; nunca depender
+dela com a congregação esperando.
+
+---
+
 ## Critérios de aceite consolidados
 
 ### "Pronto para uso real na igreja do David"

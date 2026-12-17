@@ -199,7 +199,8 @@ o título, ou o cabeçalho `Título: … / Tom: …` exportado pelo
 LouvorPro) ou escolha um arquivo **.txt/.json** seu. A prévia mostra o
 que entra e sinaliza duplicadas (mesmo título e intérprete): você
 importa só as novas ou todas como cópia — nada é sobrescrito. Só entra
-conteúdo que você fornecer; o LouvorPro não baixa letras de sites.
+conteúdo que você fornecer; a única busca externa é a da seção
+seguinte, na LRCLIB, quando você pede.
 
 Exportação: botões **JSON**/**Texto** em cada música e **Exportar
 JSON/texto** para a biblioteca inteira (sem a lixeira). O JSON é o
@@ -208,6 +209,36 @@ importação sem perda; arquivo alterado é recusado); o texto é
 legível e também importa de volta. Para guardar tudo junto
 (biblioteca, cultos, temas, preferências e dados da Bíblia), use o
 **Backup completo** da seção seguinte.
+
+### Buscar música online (LRCLIB)
+
+Não tem a letra para colar? No painel **Buscar música online** da aba
+**Músicas**, digite o nome da música e/ou do artista/ministério. A
+busca consulta a **LRCLIB** (lrclib.net), um banco aberto e gratuito de
+letras — o que você digitar é enviado para lá, então precisa de
+internet neste passo. Passo a passo:
+
+1. Digite nome e/ou artista e aperte **Buscar** (ou espere um instante:
+   a busca roda sozinha depois que você para de digitar).
+2. Confira os resultados (título, artista, álbum, duração) e abra
+   **Ver prévia da letra** para ver as primeiras frases como vão entrar.
+3. **Importar para revisar** abre a música no editor já preenchida —
+   título, artista e letra dividida em frases e seções. **Ela ainda não
+   está na biblioteca:** confira cada frase com a versão que a igreja
+   canta (a fonte pode ter erros), ajuste tom/compositores/CCLI se
+   souber e só então salve. **Cancelar** descarta sem gravar nada.
+4. Se a música já existir na biblioteca, o painel avisa e oferece
+   **Abrir existente** ou **Importar mesmo assim**.
+
+A origem fica registrada na música ("Fonte: LRCLIB (lrclib.net) —
+importada em …"), visível na lista e no editor. Sem internet, com a
+fonte fora do ar ou após muitas buscas seguidas (a fonte pede uma
+pausa, com contagem na tela), o painel diz o que houve e o cadastro
+manual continua funcionando; música já importada funciona offline
+como qualquer outra. Nem toda música está na LRCLIB — se não achar,
+cole a letra manualmente como sempre. Respeite os direitos dos
+autores: a busca facilita o cadastro, não substitui a licença da
+igreja (CCLI etc.).
 
 ## Backup e recuperação (aba Músicas)
 

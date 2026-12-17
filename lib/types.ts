@@ -25,8 +25,10 @@ export interface SongHistoryEntry {
  * (lib/schemas.ts): música antiga (local, backup v1 ou nuvem sem as
  * colunas novas) migra sem perda, ganhando listas vazias/false/0.
  * `artist` é o intérprete/ministério; compositores vão em `composers`.
- * CCLI/código interno, direitos e fonte só existem quando o usuário
- * informa — o produto nunca inventa nem busca letra fora (D9/D14).
+ * CCLI/código interno e direitos só existem quando o usuário
+ * informa — o produto nunca inventa. A fonte da letra também pode
+ * vir da busca online pontual do operador (LRCLIB, D32), sempre
+ * registrada em `lyricsSource` com a data da importação.
  */
 export interface Song {
   id: string;

@@ -9,6 +9,32 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Busca de música online, 2026-12-17 — decisão D32)
+
+- **Buscar música online** na aba Músicas: consulta a LRCLIB
+  (lrclib.net, API gratuita sem chave/conta) direto do navegador do
+  operador, por nome e/ou artista, com resultados
+  (título/artista/álbum/duração), prévia da letra e estados honestos
+  (buscando, sem resultado, sem internet, fonte fora do ar, pausa de
+  rate limit com contagem). Funciona no servidor local, na nuvem e no
+  desktop; único host externo nomeado no `connect-src`
+  administrativo/desktop.
+- **Importar é revisar:** o resultado vira rascunho preenchido
+  (título/artista/álbum/duração/letra em frases e seções) e abre no
+  editor existente — só entra na biblioteca quando o operador salva.
+  Duplicada é avisada com escolha (abrir existente ou importar mesmo
+  assim); instrumental/sem letra não importa. Origem registrada em
+  `lyricsSource` com a data ("LRCLIB (lrclib.net) — importada em …"),
+  sem campo novo nem migration — backup/sync/aba antiga intactos.
+- **Robustez:** timeout, cancelamento, debounce, cache curto,
+  intervalo mínimo entre buscas, `Retry-After` honrado, sanitização
+  total do texto da fonte e tetos de tamanho. Sem internet a busca
+  avisa e o cadastro manual segue; importada funciona offline.
+  Privacidade declarada: o termo buscado vai para a LRCLIB
+  (inventário e página `/privacidade` atualizados). 21 testes novos
+  com fonte simulada e textos fictícios (total 548); homologação com
+  a fonte real é o bloco 11 de `docs/PILOT.md`, ainda não executado.
+
 ### Adicionado (Letra no celular, 2026-12-17 — decisão D31)
 
 - **Acompanhamento pelo celular:** página pública `/acompanhar`

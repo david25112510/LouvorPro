@@ -1023,3 +1023,77 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   público depende dela ou do servidor local na rede; CI aguardando
   o David publicar o workflow; `npm audit` segue 403 neste
   ambiente.
+
+## D32 — Busca de música online: LRCLIB direto do navegador, importar é revisar
+
+- **Data:** 2026-12-17 (pedido do David).
+- **Contexto:** cadastrar louvor colando a letra funciona, mas é o
+  passo mais lento para música nova. A alternativa de baixar letra de
+  site qualquer é scraping — frágil e sem permissão. A LRCLIB
+  (lrclib.net, documentação conferida em 2026-12-17) é um banco
+  aberto e gratuito de letras com API pública: sem chave, sem conta,
+  sem custo, CORS aberto, `GET /api/search` com `q` ou
+  `track_name`/`artist_name`, máximo de 20 resultados, campos
+  título/artista/álbum/duração/letra (pura ou sincronizada)/
+  instrumental, identificação do cliente pedida (`User-Agent`, ou
+  `X-User-Agent` no navegador) e rate limit por IP com `429` +
+  `Retry-After`. Isso muda a regra antiga "o produto não busca letra
+  fora" (D9/D14) para uma exceção nomeada e pontual.
+- **Decisão:**
+  - **Chamada direta do navegador do operador, sem proxy do
+    servidor.** Proxy centralizaria todas as igrejas num IP só
+    (rate limit estourado para todo mundo junto), exigiria rota
+    autenticada nova e não funcionaria no desktop (exportação
+    estática, sem API própria) nem faria sentido no servidor local.
+    Direto funciona nos três modos — local, nuvem e desktop — e o
+    limite por IP fica por igreja. O preço é um único host nomeado
+    no `connect-src` da classe administrativa e do desktop
+    (`https://lrclib.net`); projeção e API seguem fechadas, nenhum
+    outro host externo entra. Identificação pelo `X-User-Agent`
+    documentado (`LouvorPro v0.1.0 (...)`), já que o navegador não
+    deixa editar `User-Agent`. Registro de app na LRCLIB (limite
+    maior) é opcional e fica para depois — sem conta/chave agora.
+  - **Importar é revisar, nunca salvar direto.** O resultado vira
+    rascunho (título, artista, álbum, duração e letra dividida em
+    frases/seções pelas regras do cadastro manual) e abre no editor
+    existente; só entra na biblioteca quando o operador salva.
+    Prévia da letra antes, duplicada avisada com escolha (abrir
+    existente ou importar mesmo assim), instrumental/sem letra não
+    importa. Seção só quando o texto traz cabeçalho explícito
+    (`[Verso]`, `Chorus:`); bloco repetido sem cabeçalho não ganha
+    rótulo inventado.
+  - **Origem registrada sem modelo novo:** `lyricsSource` ganha
+    "LRCLIB (lrclib.net) — importada em <data>", visível na lista da
+    biblioteca, no editor e na exportação em texto, e o histórico da
+    música registra a importação. Campo já existia em
+    local/backup/sync/nuvem — nenhuma migration, retrocompatível com
+    aba antiga. É importação pontual de uma música por vez pelo
+    operador; o app não redistribui acervo nem grava letra de
+    terceiros no repositório (testes usam textos fictícios).
+  - **Robustez e honestidade de estado:** timeout de 12s,
+    cancelamento, debounce na digitação, cache curto em memória
+    (5 min), intervalo mínimo entre buscas reais, pausa honrando
+    `Retry-After` em 429/503 com contagem na tela, sanitização total
+    (HTML/script da fonte vira texto puro), tetos de tamanho
+    (consulta, 20 resultados, letra, corpo da resposta) e estados
+    nomeados: buscando, sem resultado, sem internet, fonte fora do
+    ar, limite com espera. Sem internet a busca avisa e o cadastro
+    manual segue intacto; música importada funciona offline; a
+    busca nunca bloqueia o culto.
+  - **Privacidade declarada:** o termo digitado (nome/artista) e o IP
+    da máquina do operador vão para a LRCLIB quando ele busca —
+    inventário em `lib/privacy.ts`, página `/privacidade` (versão
+    2026-12-17), `docs/PRIVACY.md` e `SECURITY.md`. Nada passa pelo
+    servidor do LouvorPro e nenhuma busca acontece sem o operador
+    digitar.
+- **Consequência:** música nova entra em minutos com revisão humana
+  obrigatória, sem custo, conta ou chave. Limites declarados: nem
+  toda música está na LRCLIB e a letra pode vir errada ou de outra
+  versão (a revisão é do operador, inclusive direitos autorais/CCLI,
+  que a fonte não informa); idioma nasce pt-BR e pode precisar de
+  ajuste; sem homologação com a fonte real na rede da igreja (bloco
+  11 de `docs/PILOT.md`); a suíte testa com fonte simulada, sem rede.
+  Verificação manual fora da suíte em 2026-12-17: a consulta de
+  exemplo da documentação respondeu o array com os campos
+  documentados (duração pode vir decimal; o cliente arredonda) —
+  nenhuma letra de terceiros foi gravada no repositório.

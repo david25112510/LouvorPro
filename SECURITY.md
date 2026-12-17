@@ -134,6 +134,19 @@ do remoto em HTTP na rede da igreja (nunca expor à internet).
   existente). Página com CSP fechada e `noindex, nofollow`, fora do
   cache do service worker; QR gerado localmente, sem serviço
   externo.
+- **Busca de música online (D32):** única chamada a terceiro do
+  produto — `GET https://lrclib.net/api/search` direto do navegador
+  do operador (sem proxy, sem chave/conta), só quando ele busca, com
+  o termo digitado e o IP da máquina visíveis para a LRCLIB
+  (declarado em `docs/PRIVACY.md` e na página `/privacidade`). CSP:
+  `https://lrclib.net` nomeado só no `connect-src` administrativo e
+  do desktop; projeção e API seguem fechadas. Resposta de terceiro é
+  tratada como hostil: sanitização total (HTML/script vira texto
+  puro), tetos de tamanho, timeout/cancelamento, cache curto,
+  intervalo mínimo entre buscas e pausa honrando `Retry-After`
+  (429/503). Importar abre rascunho para revisão — nada da fonte
+  entra na biblioteca sem o operador salvar; origem registrada com
+  data. Sem scraping e sem redistribuir acervo.
 - **Banco:** pool pequeno com timeouts, migrations aditivas com
   guardião schema × migrations, seed só de desenvolvimento com
   travas, dump sem imprimir URL e sem sobrescrever.
@@ -176,6 +189,7 @@ local sem conta: sem papéis, tudo no aparelho.
 | Sync de snapshot (por conta) | 60 / min |
 | Exportação de dados / exclusão de conta | 10 / h · 5 / h |
 | Comandos remotos (por dispositivo, processo) | 120 / min |
+| Busca online na LRCLIB (por navegador) | intervalo mínimo de 600 ms entre buscas, cache de 5 min e pausa pelo `Retry-After` da fonte (limite dela é por IP) |
 
 ## Resposta a incidente (esboço operacional)
 

@@ -16,8 +16,8 @@ import { z } from "zod";
  */
 
 /** Versão vigente da política de privacidade exibida no app. */
-export const PRIVACY_POLICY_VERSION = "2026-12-13";
-export const PRIVACY_POLICY_UPDATED_AT = "13 de dezembro de 2026";
+export const PRIVACY_POLICY_VERSION = "2026-12-17";
+export const PRIVACY_POLICY_UPDATED_AT = "17 de dezembro de 2026";
 
 /** Prazo de graça da exclusão de conta (cancelável entrando). */
 export const ACCOUNT_DELETION_GRACE_DAYS = 30;
@@ -175,6 +175,18 @@ export const PERSONAL_DATA_INVENTORY: readonly PersonalDataCategory[] = [
     onde: "Direto do navegador de projeção para o host da mídia",
     retencao: "A do host da mídia",
     compartilhamento: "O host da URL que o próprio operador informou",
+  },
+  {
+    id: "busca-online",
+    categoria: "Busca de música online (LRCLIB)",
+    dados:
+      "Nome da música e/ou artista digitados pelo operador na busca, e o endereço IP da máquina dele, vistos pela LRCLIB (lrclib.net)",
+    finalidade:
+      "Encontrar a letra para importar e revisar antes de salvar na biblioteca",
+    baseLegal: "Legítimo interesse do operador que buscou (art. 7º, IX)",
+    onde: "Direto do navegador do operador para a LRCLIB; nada passa pelo servidor do LouvorPro e a busca só acontece quando o operador digita/busca",
+    retencao: "A da LRCLIB; no LouvorPro fica só a música importada e revisada, com a fonte registrada",
+    compartilhamento: "LRCLIB (lrclib.net), serviço gratuito de letras",
   },
 ] as const;
 

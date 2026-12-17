@@ -63,7 +63,13 @@ test("CSP: mídia externa do operador carrega, script de terceiro não", () => {
   assert.match(csp, /media-src 'self' blob: https: http:/);
   assert.match(csp, /script-src 'self' 'unsafe-inline'/);
   assert.doesNotMatch(csp, /script-src[^;]*https:/);
-  assert.match(csp, /connect-src 'self'/);
+  // D32: único host externo nomeado, só no administrativo (busca
+  // online na LRCLIB); projeção segue sem ele.
+  assert.match(csp, /connect-src 'self' https:\/\/lrclib\.net/);
+  assert.doesNotMatch(
+    contentSecurityPolicy("projecao"),
+    /lrclib/,
+  );
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /worker-src 'self'/);
   // Sem upgrade-insecure-requests: servidor local http não quebra.

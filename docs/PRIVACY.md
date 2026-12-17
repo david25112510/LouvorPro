@@ -21,7 +21,10 @@ código é a verdade e este documento deve ser corrigido.
   guarda hash da chave, nunca IP/e-mail em claro. Auditoria guarda
   metadados saneados, nunca senha/token/hash.
 - **Sem rastreamento:** nenhum analytics, anúncio ou script de
-  terceiros (CSP `connect-src 'self'`).
+  terceiros. A única chamada a terceiro é a busca de música online
+  (D32): quando o operador busca, o termo digitado e o IP da máquina
+  dele vão para a LRCLIB (lrclib.net) — único host nomeado no
+  `connect-src` administrativo/desktop, declarado no inventário.
 - **Direitos sem intermediário:** exportar e excluir a conta pelo
   painel, sem pedir para ninguém.
 - **Exclusão nunca imediata:** prazo de graça de 30 dias,
@@ -43,6 +46,7 @@ código é a verdade e este documento deve ser corrigido.
 | E-mails da conta | Endereço e link de uso único | Confirmar/recuperar/trocar e-mail | Contrato (7º, V) | Link de 1–48h; retenção do provedor é a dele |
 | Só no navegador | Biblioteca, planos, fila offline, mídia local de tema | Funcionar sem conta/internet | Serviço no próprio aparelho (7º, V) | Até limpar os dados do site |
 | Mídia externa | IP da máquina de projeção visto pelo host da mídia | Carregar fundo/mídia da URL informada | Legítimo interesse de quem informou (7º, IX) | A do host da mídia |
+| Busca de música online | Nome da música/artista digitados e IP da máquina do operador, vistos pela LRCLIB (lrclib.net) | Encontrar a letra para importar e revisar | Legítimo interesse do operador que buscou (7º, IX) | A da LRCLIB; no LouvorPro só a música importada e revisada, com a fonte registrada |
 
 Compartilhamento: provedor de banco de dados e de e-mail que o
 **mantenedor configurar** por variáveis de ambiente (ex.: Neon,

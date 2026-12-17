@@ -264,10 +264,12 @@ test("CSP do desktop: restritiva, com ipc e sem curinga de rede", () => {
     .map((part) => part.trim())
     .find((part) => part.startsWith("connect-src"));
   assert.ok(connect, "connect-src presente");
-  // Só a própria origem e o canal ipc do Tauri: nenhuma API remota
-  // entra sem ser nomeada aqui (docs/DESKTOP.md).
+  // Própria origem, canal ipc do Tauri e o único host nomeado da
+  // busca online (LRCLIB, D32): nenhuma outra API remota entra sem
+  // ser nomeada aqui (docs/DESKTOP.md).
   assert.ok(connect.includes("ipc:"));
-  assert.ok(!connect.includes("https:"));
+  assert.ok(connect.includes("https://lrclib.net"));
+  assert.ok(!connect.replace("https://lrclib.net", "").includes("https:"));
   assert.ok(!connect.includes("*"));
 });
 

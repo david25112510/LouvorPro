@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   archiveSong,
   createSong,
@@ -50,6 +50,10 @@ const ThemeStudio = lazyPanel(
 const ImportPanel = lazyPanel(
   () => import("./ImportPanel").then((m) => ({ default: m.ImportPanel })),
   "a importação de músicas",
+);
+const OnlineSearchPanel = lazyPanel(
+  () => import("./OnlineSearchPanel").then((m) => ({ default: m.OnlineSearchPanel })),
+  "a busca de música online",
 );
 const SongEditor = lazyPanel(
   () => import("./SongEditor").then((m) => ({ default: m.SongEditor })),
@@ -117,6 +121,16 @@ export function Library({
   // Fase 18: renderização incremental da lista (biblioteca grande).
   const [visibleCount, setVisibleCount] = useState(LIST_PAGE_SIZE);
   const [feedback, setFeedback] = useState<string | null>(null);
+  // D32: rascunho importado da busca online, aguardando revisão no
+  // editor — só entra na biblioteca quando o operador salva.
+  const [reviewDraft, setReviewDraft] = useState<Song | null>(null);
+  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (reviewDraft) {
+      reviewHeadingRef.current?.focus();
+      reviewHeadingRef.current?.scrollIntoView({ block: "center" });
+    }
+  }, [reviewDraft]);
 
   const [title, setTitle] = useState("");
   const [artist, setArtist] = useState("");
@@ -393,6 +407,7 @@ export function Library({
             {page.visible.map((song) => (
               <li
                 key={song.id}
+                id={`musica-${song.id}`}
                 className="rounded-campo border border-linha/70 bg-superficie-fundo p-4 transition duration-200 ease-suave hover:border-linha-forte"
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
@@ -433,6 +448,9 @@ export function Library({
                           : undefined,
                         song.deletedAt
                           ? `na lixeira (restam ${trashDaysLeft(song)} dias)`
+                          : undefined,
+                        song.lyricsSource
+                          ? `Fonte: ${song.lyricsSource}`
                           : undefined,
                       ]
                         .filter(Boolean)
@@ -598,6 +616,61 @@ export function Library({
           )}
         </Card>
       </section>
+
+      <OnlineSearchPanel
+        existing={songs}
+        onReviewDraft={(draft) => {
+          setFeedback(null);
+          setReviewDraft(draft);
+        }}
+        onOpenExisting={(songId) => {
+          setView("todas");
+          setSearch("");
+          setCategory("");
+          setTag("");
+          setMusicalKey("");
+          setLanguage("");
+          setEditingId(songId);
+          requestAnimationFrame(() =>
+            document
+              .getElementById(`musica-${songId}`)
+              ?.scrollIntoView({ block: "center" }),
+          );
+        }}
+      />
+
+      {reviewDraft && (
+        <Card as="section" className="mt-6">
+          <h3
+            ref={reviewHeadingRef}
+            tabIndex={-1}
+            className="font-display text-lg font-bold text-texto outline-none"
+          >
+            Revisar música importada
+          </h3>
+          <p className="mt-1 text-sm leading-relaxed text-texto-suave">
+            “{reviewDraft.title}” veio da busca online e ainda{" "}
+            <strong>não está na biblioteca</strong>. Confira título,
+            artista e cada frase da letra (a fonte pode ter erros),
+            complete tom/compositores se souber e salve. Cancelar descarta
+            a importação sem gravar nada.
+          </p>
+          <SongEditor
+            key={reviewDraft.id}
+            song={reviewDraft}
+            customThemes={settings.customThemes}
+            onSave={(next) => {
+              onChange([...songs, next]);
+              setReviewDraft(null);
+              setFeedback(`"${next.title}" entrou na biblioteca.`);
+            }}
+            onCancel={() => {
+              setReviewDraft(null);
+              setFeedback("Importação cancelada — nada foi gravado.");
+            }}
+          />
+        </Card>
+      )}
 
       <Card as="section" className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
