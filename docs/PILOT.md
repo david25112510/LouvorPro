@@ -6,7 +6,7 @@ igreja, OBS/vMix, culto offline de 2h, instalador Windows e nuvem em
 banco de teste.
 
 Até aqui tudo foi provado por teste automatizado sobre a lógica
-(495 testes — ver `docs/TESTING.md`). **Teste verde não é
+(527 testes — ver `docs/TESTING.md`). **Teste verde não é
 homologação.** Nenhum item deste roteiro foi executado ainda; ele
 existe para ser executado, anotado e só então dado como provado.
 
@@ -310,6 +310,66 @@ reserva — acessibilidade não é enfeite, é quem consegue servir.
 
 ---
 
+## Bloco 10 — Letra no celular com a congregação (dezenas de aparelhos)
+
+**Preparação:** servidor local na rede da igreja com o opt-in ligado
+(`LOUVORPRO_ACOMPANHAR_LOCAL=1`, ver `docs/USER_GUIDE.md` — ou nuvem
+ligada com login), operador aberto pelo IP da rede local, plano do
+culto com música, leitura bíblica e aviso. Junte o máximo de
+celulares reais que conseguir (meta: 20+; anote quantos foram, de
+que marcas/idades e como estava o Wi-Fi). Um voluntário no fundo da
+igreja observa; outro fica com um celular antigo/fraco.
+
+**Passos:**
+
+1. Ligar a letra no celular no painel e mostrar o QR (painel ou
+   telão entre músicas, se for usar). Todos escaneiam ao mesmo
+   tempo: anote quanto tempo até a letra abrir no mais lento.
+2. Rodar uma música inteira avançando frases no ritmo do culto:
+   frase atual e próxima conferem no telão e nos celulares, sem
+   atraso perceptível; rolagem acompanha sem brigar com o dedo.
+3. Fonte A−/A+ no celular fraco e no de quem enxerga mal: legível
+   sem zoom da página; tema escuro confortável com a igreja acesa
+   e apagada.
+4. Leitura bíblica, aviso e contagem do plano no telão: celular
+   acompanha; mídia do plano vira espera digna (nenhum arquivo).
+5. Mensagem exclusiva do palco durante a música: **não** aparece em
+   nenhum celular da congregação (conferir em 3 aparelhos).
+6. Emergência e tela preta: celular mostra mensagem neutra/tela
+   neutra, nunca a letra anterior; voltar ao normal retoma sozinho.
+7. Código de acesso: ligar a exigência, entrar com código certo e
+   errado, girar o código (quem entrou com o antigo cai), desligar
+   a exigência.
+8. Wi-Fi instável: desligar o Wi-Fi de 2 celulares por 30s no meio
+   da música (reconectando esmaece; sem conexão esconde a letra) e
+   religar — volta sozinho, na frase certa. Repetir afastando um
+   celular até o sinal ficar fraco.
+9. Desligar a letra no celular no painel: leitura corta na hora em
+   todos, inclusive quem entrou com código. Religar: volta a abrir
+   pelo mesmo QR.
+10. Fechar a aba do operador por 1 minuto: celular mostra
+    “aguardando o operador”, sem letra velha; reabrir retoma.
+11. Observar o computador da mesa durante tudo: telão fluido, sem
+    travada ao avançar frase com todos os celulares conectados.
+
+**Critério de sucesso:** duas execuções (ensaios diferentes) com
+20+ celulares simultâneos — ou o máximo realista da igreja,
+registrado — sem atraso perceptível, sem vazamento do palco, com
+reconexão sozinha e desligar cortando na hora; ninguém precisou de
+ajuda além de escanear o QR (e digitar o código, se exigido).
+
+**Registro de problema:** folha no fim deste arquivo, anotando
+quantos celulares, modelo do que falhou, distância do roteador e o
+que o painel mostrava (contagem de celulares, modo, avisos).
+
+**Plano B no culto:** desligar a letra no celular e seguir só no
+telão (o culto nunca depende dela); se o Wi-Fi da igreja não
+aguentar, reduzir para código de acesso só para quem precisa
+(baixa visão, fundo da igreja) ou adiar a estreia — não depurar
+rede na frente da congregação.
+
+---
+
 ## Critérios de aceite consolidados
 
 ### "Pronto para uso real na igreja do David"
@@ -326,10 +386,10 @@ Todos estes, sem exceção:
       (avançar, tela preta, emergência) depois de um ensaio.
 - [ ] Folha de registro sem problema grave aberto.
 
-Blocos 3, 4, 5, 7 e 9 aprovam **o recurso**, não o uso básico:
-áudio reativo, remoto, live, instalador e acessibilidade só entram
-no culto depois do bloco deles aprovado. Sem o bloco, o recurso
-fica desligado — o culto não depende dele.
+Blocos 3, 4, 5, 7, 9 e 10 aprovam **o recurso**, não o uso básico:
+áudio reativo, remoto, live, instalador, acessibilidade e letra no
+celular só entram no culto depois do bloco deles aprovado. Sem o
+bloco, o recurso fica desligado — o culto não depende dele.
 
 ### "Pronto para outras igrejas"
 
@@ -350,8 +410,8 @@ Além de tudo acima:
 
 | Situação | Itens |
 | --- | --- |
-| **Provado por teste automatizado** (495 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão, fila offline/conflitos, pareamento/permissões do remoto (lógica), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
-| **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa |
+| **Provado por teste automatizado** (527 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão × celular da congregação, fila offline/conflitos, pareamento/permissões do remoto (lógica), letra no celular (estado público, código, desligar, teto de leitores, QR), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
+| **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, dezenas de celulares simultâneos na letra no celular, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa |
 | **Depende de decisão/passo do David** | Ligar a nuvem (Neon/Vercel), provedor de e-mail, assinatura do instalador (despesa), permissão de workflows para o CI, backup automático em nuvem externa (serviço a escolher), quando estrear cada recurso no culto real |
 
 ## Checklist geral do piloto (resumo marcável)
@@ -365,6 +425,7 @@ Além de tudo acima:
 - [ ] Bloco 7 — Instalador Windows
 - [ ] Bloco 8 — Nuvem em banco de teste → definitivo
 - [ ] Bloco 9 — Acessibilidade/computador fraco
+- [ ] Bloco 10 — Letra no celular (dezenas de aparelhos, 2×)
 - [ ] Restauração de backup em instalação limpa
 - [ ] Primeiro culto real com plano B, sem incidente visível
 - [ ] Segundo voluntário operando o básico sozinho

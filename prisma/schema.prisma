@@ -60,6 +60,8 @@ model User {
   remoteDevices      RemoteDevice[]
   remoteCommands     RemoteCommand[]
   remoteRoom         RemoteRoom?
+  // D31: letra no celular (sala pública de acompanhamento).
+  followRoom         FollowRoom?
   // Fase 15: preparação multi-igreja e auditoria (sem cobrança).
   churchMemberships  ChurchMember[]
   auditLogs          AuditLog[]
@@ -256,6 +258,10 @@ model UserSettings {
   // exportado, pontos de restauração locais e sessão do operador
   // são do aparelho e nunca sobem.
   backup         Json   @default(dbgenerated("'{}'::jsonb"))
+  // D31: letra no celular (ligado/código/QR no telão) em JSON,
+  // saneada na leitura. Código vigente, endereço da sala e leitores
+  // vivem na tabela FollowRoom/servidor e nunca sobem por aqui.
+  followAlong    Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 
@@ -549,4 +555,26 @@ model RateLimitBucket {
   updatedAt       DateTime @default(now()) @updatedAt
 
   @@index([expiresAt])
+}
+
+/// Sala pública de acompanhamento pelo celular (D31): um estado
+/// público (lista branca derivada do ao vivo) por conta, lido por
+/// dezenas de celulares com polling + versão/ETag. `publicToken` é
+/// o endereço do QR (rotacionável pelo operador); o código curto
+/// nunca é guardado em claro (derivado no servidor, `codeVersion`
+/// revoga sessões ao girar/desligar). Nenhum dado pessoal do
+/// público é guardado — leitores são contagem efêmera em memória.
+model FollowRoom {
+  userId          String    @id
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  publicToken     String    @unique
+  enabled         Boolean   @default(false)
+  requireCode     Boolean   @default(false)
+  codeVersion     Int       @default(1)
+  principalInstanceId String?
+  principalSeenAt DateTime?
+  state           Json      @default(dbgenerated("'{}'::jsonb"))
+  stateVersion    Int       @default(0)
+  stateUpdatedAt  DateTime?
+  updatedAt       DateTime  @updatedAt
 }

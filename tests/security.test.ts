@@ -339,8 +339,10 @@ test("auditoria estática: sem innerHTML/eval nem segredo no código", () => {
 
 test("auditoria estática: toda rota mutável exige autenticação ou é pública declarada", () => {
   // Rotas públicas por desenho (sem sessão): autenticação em si,
-  // confirmação/recuperação por token de uso único e pareamento
-  // por código + aprovação. Todas têm rate limit próprio.
+  // confirmação/recuperação por token de uso único, pareamento
+  // por código + aprovação e entrada da letra no celular por
+  // código curto (D31, somente leitura depois). Todas têm rate
+  // limit próprio.
   const publicRoutes = new Set([
     "app/api/auth/login/route.ts",
     "app/api/auth/register/route.ts",
@@ -349,9 +351,10 @@ test("auditoria estática: toda rota mutável exige autenticação ou é públic
     "app/api/auth/confirmar/route.ts",
     "app/api/auth/logout/route.ts",
     "app/api/remoto/parear/route.ts",
+    "app/api/acompanhar/entrar/route.ts",
   ]);
   const authMarkers =
-    /currentUser|currentSession|resolveOperator|resolveRemoteDevice/;
+    /currentUser|currentSession|resolveOperator|resolveRemoteDevice|resolveFollowOperator/;
   const routes = readTree("app/api", [".ts"]).filter((file) =>
     file.path.endsWith("route.ts"),
   );

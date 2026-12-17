@@ -7,6 +7,7 @@ import {
 import { normalizeRemoteProjection } from "./remote";
 import { mergeStreamProjection, type StreamImmediate } from "./stream";
 import { normalizePerformanceTier } from "./performance";
+import { normalizeFollowProjection } from "./follow-along";
 import type {
   DisplayMode,
   OperatorMode,
@@ -14,6 +15,7 @@ import type {
   OutputSettings,
   ProjectionAudio,
   PerformanceTier,
+  FollowProjection,
   ProjectionState,
   RemoteProjection,
   PulseMode,
@@ -414,6 +416,12 @@ export interface ResolveLiveInput {
    * hora nos dois modos e mesmo congelado, como saídas/áudio.
    */
   performance?: PerformanceTier;
+  /**
+   * Letra no celular (D31): endereço/código do QR entre músicas —
+   * status do operador, vale na hora nos dois modos e mesmo
+   * congelado. Ausente = sem QR no telão (desligado ou oculto).
+   */
+  followAlong?: FollowProjection;
 }
 
 /** Modo da transmissão que vai valer neste estado (imediato > conteúdo). */
@@ -460,7 +468,13 @@ export function resolveLiveState(input: ResolveLiveInput): ProjectionState {
     // Fase 13: transmissão (v10) — modo/contagem imediatos, créditos
     // do conteúdo ao vivo.
     // Fase 18: desempenho (v11) — nível deste computador, imediato.
-    version: 11,
+    // D31: letra no celular (v12) — QR entre músicas, imediato.
+    version: 12,
+    // Chave presente manda (inclusive undefined = desligado, QR
+    // some na hora); ausente preserva o conteúdo (chamador antigo).
+    followAlong: normalizeFollowProjection(
+      "followAlong" in input ? input.followAlong : content.followAlong,
+    ),
     performance: normalizePerformanceTier(
       input.performance ?? content.performance,
     ),

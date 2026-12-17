@@ -1,9 +1,8 @@
 # Arquitetura — LouvorPro
 
-Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–19
-da evolução mergeadas, a Fase 19 no PR #23; Fase 20 da evolução —
-aplicativo Windows com Tauri — implementada em 2026-12-14, aguardando
-publicação/merge e homologação em Windows real; nuvem ainda desligada). Se este documento
+Como o sistema é **hoje** (MVP Fases 0–3 + redesign do telão + Fases 1–21
+da evolução mergeadas; nuvem ainda desligada e piloto real não
+executado). Se este documento
 divergir do código, o código vence — e o documento deve ser corrigido no
 mesmo PR.
 
@@ -218,7 +217,7 @@ vem de `public/biblia/<codigo>.json` sob demanda. Crédito da licença
 
 Ver "Áudio reativo e sincronização musical (Fase 9)" abaixo.
 
-## Aplicativo Windows com Tauri (Fase 20, implementada, aguardando publicação/merge)
+## Aplicativo Windows com Tauri (Fase 20, mergeada no PR #24)
 
 O mesmo front-end como programa instalável offline (decisão D29;
 arquitetura, instalação, build, segurança e checklist de
@@ -582,6 +581,69 @@ configuração/contagem são imediatos na resolução ao vivo (alternar a
 live vale em modo prévia/congelado, sem afetar telão/retorno; o logo
 da igreja viaja também para a tela de espera), os créditos seguem o
 conteúdo ao vivo. Decisão D22.
+
+## Letra no celular (D31, 2026-12-17)
+
+Página pública somente leitura em `/acompanhar` (sem conta, sem
+instalação) sobre o **servidor do próprio app**, no mesmo desenho de
+transporte do controle remoto: polling curto (celular a cada 1,5s,
+operador publica ao mudar e confirma presença a cada 5s) com
+versão/ETag e resposta 304 — SSE/WebSocket exigiriam conexão longa
+que a hospedagem serverless não sustenta. Um snapshot público por
+sala, muitos leitores: o corpo é serializado uma vez por versão
+(cache em memória por ETag) e o payload típico de frase fica abaixo
+de 600 bytes (medido em teste; com ETag, a maioria das leituras é
+304 sem corpo). Teto de 300 leitores simultâneos por sala com
+degradação graciosa, rate limit por leitor na leitura e por IP/sala
+na entrada com código; contagem de leitores é efêmera em memória
+(na nuvem com várias instâncias, o teto vale por instância).
+
+O núcleo puro é `lib/follow-along.ts`: configuração
+(`Settings.followAlong`, nasce desligada, padrão `followAbsent` em
+backup/sync/aba antiga), derivação do **estado público em lista
+branca** a partir do estado ao vivo — letra, Bíblia com crédito,
+aviso, contagem e espera; mensagem do palco, plano, remoto,
+biblioteca e dados da equipe não têm campo para entrar, e o schema
+zod do servidor descarta qualquer campo fora da lista (isolamento
+provado por teste, padrão da transmissão) —, decisão de leitura
+(ok/desligado/código/aguardando), sincronia honesta do cliente
+(sincronizado/reconectando/sem-conexão), registro de leitores com
+teto e expiração, endereço por modo e regra do QR no telão (só
+telão principal, só logo/ocultar, nunca sobre letra/emergência/
+preta). Emergência vira mensagem neutra, tela preta estado neutro,
+operador fora do ar vira "aguardando" — nunca letra velha como
+atual. Servidor em `lib/server/follow-along.ts` com dois
+armazenamentos da mesma interface: PostgreSQL/Prisma na nuvem
+(tabela `FollowRoom`, sala por conta, token público rotacionável de
+16 caracteres, endereço `/acompanhar?sala=<token>` — query para não
+quebrar a exportação estática do desktop) e memória do processo no
+servidor local sem banco (sala única, endereço `/acompanhar`, posse
+do operador por cookie httpOnly, só com opt-in explícito
+`LOUVORPRO_ACOMPANHAR_LOCAL=1` ou o do remoto). Só o operador
+principal publica (mesma regra do remoto); desligar limpa o estado,
+gira código/versão e corta a leitura na hora. Código curto opcional
+de 6 dígitos derivado por HMAC (segredo + sala + versão do código,
+nunca em claro) com sessão pública em cookie httpOnly revogável ao
+desligar/girar/alternar a exigência; nenhum dado pessoal do público
+é coletado (id efêmero de aba, sem analytics). Rotas em
+`app/api/acompanhar/` (operador, estado somente leitura com
+ETag/304, entrar com código), headers administrativos com CSP
+fechada e `X-Robots-Tag: noindex, nofollow`, fora do cache do
+service worker (não guarda token nem letra velha). QR code próprio
+em `lib/qr.ts` (byte/UTF-8, correção M, versões 1–10), sem
+dependência nova e sem API externa, renderizado como SVG local no
+painel (`components/operator/FollowPanel.tsx`), no telão entre
+músicas (opcional, desligado por padrão) e com link copiável como
+reserva. Página em `components/follow/FollowAlong.tsx` (leve,
+fonte ajustável salva no aparelho, rolagem automática que respeita
+o dedo e reduced-motion, `aria-live`, wake lock quando o navegador
+permite). Preferência viaja na nuvem pela coluna JSON `followAlong`
+de `UserSettings`; migration aditiva
+`20261217010000_letra_no_celular` escrita à mão (nuvem desligada) e
+`ProjectionState` v12 retrocompatível (resumo do QR opcional,
+imediato). Sem servidor acessível não há acompanhamento — a
+interface declara o limite. Decisão D31; homologação com celulares
+reais é o bloco 10 do piloto.
 
 ## Controle remoto (Fase 12, mergeada no PR #16)
 

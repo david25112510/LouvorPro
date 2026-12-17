@@ -40,7 +40,7 @@ import type { SyncSnapshot } from "./sync";
  * versão em segundo plano — ela só assume com confirmação do usuário
  * (ou na próxima abertura fora do culto), nunca no meio do culto.
  */
-export const APP_CACHE_NAME = "louvorpro-v10";
+export const APP_CACHE_NAME = "louvorpro-v11";
 export const APP_CACHE_PREFIX = "louvorpro-";
 
 /** Rotas do app que precisam abrir sem rede (shell do PWA). */
@@ -92,9 +92,14 @@ export function cachesToDelete(
   return cacheNames.filter((name) => shouldDeleteCache(name, currentCache));
 }
 
-/** O service worker nunca cacheia a API (conta/sync são sempre rede). */
+/**
+ * O service worker nunca cacheia a API (conta/sync são sempre rede)
+ * nem a página pública da letra no celular (D31: o endereço carrega
+ * a sala da igreja e a letra é sempre rede — cache aqui guardaria
+ * o token e mostraria letra velha).
+ */
 export function isCacheablePath(pathname: string): boolean {
-  return !pathname.startsWith("/api/");
+  return !pathname.startsWith("/api/") && pathname !== "/acompanhar";
 }
 
 /**

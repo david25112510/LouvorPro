@@ -940,6 +940,8 @@ export interface LocalState {
   syncAbsent?: boolean;
   /** Aba antiga sem backup/recuperação: preservar o atual (Fase 19). */
   backupAbsent?: boolean;
+  /** Aba antiga sem letra no celular: preservar o atual (D31). */
+  followAbsent?: boolean;
 }
 
 /**
@@ -1003,6 +1005,7 @@ export function subscribeLocalState(
       streamAbsent: message.streamAbsent,
       syncAbsent: message.syncAbsent,
       backupAbsent: message.backupAbsent,
+      followAbsent: message.followAbsent,
     });
   });
 }

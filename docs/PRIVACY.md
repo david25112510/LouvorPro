@@ -37,6 +37,7 @@ código é a verdade e este documento deve ser corrigido.
 | Igreja e equipe | Nome da igreja, papel, nome/e-mail visíveis aos membros | Equipe com permissões | Contrato e legítimo interesse (7º, V/IX) | Enquanto o vínculo existir |
 | Convites | E-mail alvo opcional, papel, validade, hash do código | Convidar para a equipe | Legítimo interesse (7º, IX) | Vale até 30 dias; histórico limpo após 180 dias |
 | Controle remoto | Nome do aparelho, papel, hash do token, comandos quem/quando/o quê | Voluntários comandarem com aprovação | Contrato e legítimo interesse (7º, V/IX) | Sessão 1–12h; comandos 7 dias |
+| Letra no celular | **Nenhum dado pessoal:** id efêmero de aba em memória (contagem/teto), preferência de fonte só no aparelho, cookie de sessão do código sem identificação | Congregação acompanhar a letra sem conta | Legítimo interesse (7º, IX) — sem identificação | Id expira em segundos sem leitura; nada persistido do público |
 | Auditoria | Eventos de conta/equipe, metadados saneados | Investigar abuso e incidente | Obrigação legal e legítimo interesse (7º, II/IX) | 365 dias; metadados apagados na exclusão |
 | Rate limit | Hash da chave (IP/e-mail) e contagem | Frear força bruta | Legítimo interesse — segurança (7º, IX) | Janelas de minutos; limpeza em até 2 dias |
 | E-mails da conta | Endereço e link de uso único | Confirmar/recuperar/trocar e-mail | Contrato (7º, V) | Link de 1–48h; retenção do provedor é a dele |
@@ -114,9 +115,9 @@ Depende de **decisão jurídica do David** (o agente não decide):
       (art. 33) conforme a região escolhida ao ligar a nuvem.
 - [ ] **Menores** na equipe (voluntários adolescentes): política de
       idade/consentimento dos responsáveis (art. 14).
-- [ ] **Termos de uso** comerciais (planos, cobrança da Fase 22,
-      responsabilidade pelo conteúdo cadastrado e direitos autorais
-      das letras — CCLI e afins).
+- [ ] **Termos de uso**: se um dia houver oferta comercial, termos
+      com revisão jurídica, responsabilidade pelo conteúdo
+      cadastrado e direitos autorais das letras — CCLI e afins.
 - [ ] Plano de **resposta a incidente** com comunicação à ANPD e
       aos titulares (art. 48) — esboço operacional em SECURITY.md.
 - [ ] Revisão jurídica final da página `/privacidade` e deste

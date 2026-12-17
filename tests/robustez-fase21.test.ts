@@ -124,7 +124,7 @@ test("backup de versão futura é recusado com orientação, sem importar metade
 // ------------------------------------------- projeção antiga/ordenação
 
 for (let version = 1; version <= 10; version += 1) {
-  test(`estado de projeção antigo v${version} lê e normaliza para v11 com padrões seguros`, () => {
+  test(`estado de projeção antigo v${version} lê e normaliza para v12 com padrões seguros`, () => {
     const parsed = parseProjectionState({
       version,
       phrase: "Frase antiga",
@@ -137,7 +137,7 @@ for (let version = 1; version <= 10; version += 1) {
       updatedAt: 1000,
     });
     assert.ok(parsed, `v${version}`);
-    assert.equal(parsed.version, 11);
+    assert.equal(parsed.version, 12); // D31
     assert.equal(parsed.phrase, "Frase antiga");
     assert.equal(parsed.displayMode, "content");
     assert.equal(parsed.frozen, false);

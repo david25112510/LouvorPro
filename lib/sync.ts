@@ -32,6 +32,8 @@ export interface SyncSnapshot {
   syncAbsent?: boolean;
   /** Fase 19: snapshot antigo sem backup/recuperação (preservar o local). */
   backupAbsent?: boolean;
+  /** D31: snapshot antigo sem letra no celular (preservar o local). */
+  followAbsent?: boolean;
   /**
    * Fase 14: metadados de sincronização (aparelho, base comum,
    * impressões digitais). Opcional: cliente antigo não envia nem lê.

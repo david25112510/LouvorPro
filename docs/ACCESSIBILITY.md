@@ -64,6 +64,11 @@ temas embutidos.
   partículas/palavra/transições) e a interface inteira troca
   transições por troca instantânea. Modo de desempenho "leve"
   também reduz movimento para quem não configurou o sistema.
+- Letra no celular (D31): fonte ajustável pela pessoa (A−/A+,
+  salva no aparelho), frase atual anunciada via `aria-live`
+  educado, alvos de toque ≥44px, rolagem automática que respeita
+  o dedo e o reduced-motion, contraste AA dos tokens auditado em
+  teste (`tests/follow-along.test.ts`).
 
 ## Atalhos (padrão, personalizáveis em Ajustes)
 
@@ -109,6 +114,10 @@ verdade:
       (Bíblia, temas, transmissão, equipe) sem erro.
 - [ ] Toque no celular do remoto com a mão ocupada: avançar sem
       acertar o botão vizinho.
+- [ ] Letra no celular (`/acompanhar`) com pessoa de baixa visão:
+      fonte A+ legível sem zoom da página, contraste no banco com
+      a igreja acesa/apagada, leitor de tela do celular anunciando
+      a frase sem atropelar, código de acesso digitável com uma mão.
 
 ## Limites honestos
 

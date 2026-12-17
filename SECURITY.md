@@ -117,6 +117,23 @@ do remoto em HTTP na rede da igreja (nunca expor à internet).
   pareamento com rate limit distribuído na nuvem.
 - **Transmissão:** nenhuma chave de plataforma guardada; captura
   OBS/vMix é da janela na máquina da igreja.
+- **Letra no celular (D31):** superfície pública somente leitura
+  (`/acompanhar`), desligada por padrão e só com opt-in do operador
+  (no servidor local, opt-in explícito do servidor também — nunca
+  exposição acidental). O público recebe apenas o estado público em
+  lista branca revalidado por schema: biblioteca, plano, conta,
+  remoto, APIs internas e mensagem do palco não têm campo para
+  entrar (isolamento provado por teste). Código curto opcional de 6
+  dígitos derivado por HMAC (nunca em claro), sessão pública em
+  cookie `httpOnly` revogável — desligar, girar código/endereço ou
+  alternar a exigência corta a leitura na hora; entrada com código
+  tem rate limit por IP e por sala e resposta genérica que não
+  revela a sala. Teto de 300 leitores por sala e rate limit por
+  leitor contêm flood; nenhum dado pessoal do público é coletado
+  (id efêmero de aba, sem analytics, sem IP em log além do já
+  existente). Página com CSP fechada e `noindex, nofollow`, fora do
+  cache do service worker; QR gerado localmente, sem serviço
+  externo.
 - **Banco:** pool pequeno com timeouts, migrations aditivas com
   guardião schema × migrations, seed só de desenvolvimento com
   travas, dump sem imprimir URL e sem sobrescrever.
@@ -152,6 +169,8 @@ local sem conta: sem papéis, tudo no aparelho.
 | Reenvio de confirmação | 3 / 15 min |
 | Troca de senha / troca de e-mail | 5 / 15 min |
 | Pareamento remoto (por IP) | 10 / 15 min |
+| Código da letra no celular (por IP · por sala) | 15 / 15 min · 30 / 15 min |
+| Leitura da letra no celular (por leitor, em memória) | teto de 300 leitores/sala + limite por leitor |
 | Criar convite / aceitar-recusar convite | 30 / 15 min · 20 / 15 min |
 | Escrita autenticada (por conta) | 300 / min |
 | Sync de snapshot (por conta) | 60 / min |

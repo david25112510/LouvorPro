@@ -776,7 +776,7 @@ test("ProjectionState segue v10 retrocompatível (sem campo novo)", () => {
     phraseKey: "teste",
     updatedAt: Date.parse(T0),
   });
-  assert.equal(parsed?.version, 11); // Fase 18: estado v11
+  assert.equal(parsed?.version, 12); // D31: estado v12
 });
 
 // ------------------------------------------- repositório com localStorage

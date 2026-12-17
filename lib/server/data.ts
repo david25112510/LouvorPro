@@ -368,6 +368,10 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // a preferência de lembrete/retenção na nuvem. Último backup,
     // pontos de restauração e sessão são do aparelho e nunca sobem.
     backup: settings.backup,
+    // D31: cliente antigo não envia followAlong — undefined preserva
+    // a preferência da letra no celular na nuvem. Código/endereço da
+    // sala e leitores nunca sobem por aqui (são do servidor).
+    followAlong: settings.followAlong,
   };
   await db.userSettings.upsert({
     where: { userId },
