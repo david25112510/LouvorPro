@@ -63,13 +63,17 @@ test("CSP: mídia externa do operador carrega, script de terceiro não", () => {
   assert.match(csp, /media-src 'self' blob: https: http:/);
   assert.match(csp, /script-src 'self' 'unsafe-inline'/);
   assert.doesNotMatch(csp, /script-src[^;]*https:/);
-  // D32: único host externo nomeado, só no administrativo (busca
-  // online na LRCLIB); projeção segue sem ele.
-  assert.match(csp, /connect-src 'self' https:\/\/lrclib\.net/);
+  // D32: únicos hosts externos nomeados, só no administrativo
+  // (busca online no Vagalume e na LRCLIB); projeção segue sem eles.
+  assert.match(
+    csp,
+    /connect-src 'self' https:\/\/api\.vagalume\.com\.br https:\/\/lrclib\.net/,
+  );
   assert.doesNotMatch(
     contentSecurityPolicy("projecao"),
-    /lrclib/,
+    /lrclib|vagalume/,
   );
+  assert.doesNotMatch(contentSecurityPolicy("api"), /lrclib|vagalume/);
   assert.match(csp, /object-src 'none'/);
   assert.match(csp, /worker-src 'self'/);
   // Sem upgrade-insecure-requests: servidor local http não quebra.

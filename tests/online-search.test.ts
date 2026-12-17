@@ -415,13 +415,13 @@ test("limites: no máximo 20 resultados e letra cortada sinalizada", () => {
   assert.ok((longa.lyrics?.length ?? 0) <= 30_000);
 });
 
-test("CSP: LRCLIB só no administrativo, nunca na projeção", () => {
+test("CSP: Vagalume+LRCLIB só no administrativo, nunca na projeção", () => {
   assert.match(
     contentSecurityPolicy("administrativo"),
-    /connect-src 'self' https:\/\/lrclib\.net/,
+    /connect-src 'self' https:\/\/api\.vagalume\.com\.br https:\/\/lrclib\.net/,
   );
-  assert.doesNotMatch(contentSecurityPolicy("projecao"), /lrclib/);
-  assert.doesNotMatch(contentSecurityPolicy("api"), /lrclib/);
+  assert.doesNotMatch(contentSecurityPolicy("projecao"), /lrclib|vagalume/);
+  assert.doesNotMatch(contentSecurityPolicy("api"), /lrclib|vagalume/);
 });
 
 test("painel: aria-live, revisão antes de salvar e duplicada com escolha", () => {

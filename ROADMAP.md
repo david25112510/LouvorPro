@@ -733,16 +733,20 @@ SaaS (22).
 ### Fora das fases — Busca de música online · implementada, aguardando piloto
 
 - **Origem:** pedido do David em 2026-12-17.
-- **Entrega:** painel "Buscar música online" na biblioteca consultando
-  a LRCLIB (API gratuita, sem chave/conta/custo) direto do navegador
-  do operador — local, nuvem e desktop —, com prévia, duplicada
-  avisada e importação como rascunho para revisão no editor (nunca
-  salva direto). Origem registrada em `lyricsSource` com data, sem
-  migration. Decisão D32, guia em `docs/USER_GUIDE.md`, 548 testes.
+- **Entrega:** painel "Buscar música online" na biblioteca com
+  seletor de fonte — **Vagalume** (padrão; chave gratuita pessoal do
+  operador, só no aparelho, artista + música, tradução como opção,
+  link registrado, captcha na tela) ou **LRCLIB** (sem chave, termo
+  solto) — direto do navegador do operador, local, nuvem e desktop,
+  com prévia, duplicada avisada e importação como rascunho para
+  revisão no editor (nunca salva direto). Origem registrada em
+  `lyricsSource` com data (e link, no Vagalume), sem migration.
+  Decisão D32 + adendo, guia em `docs/USER_GUIDE.md`, 566 testes.
 - **Estado:** implementada e verificada por suíte com fonte simulada,
-  lint, typecheck e builds; **não homologada** com a fonte real na
-  rede da igreja (bloco 11 de `docs/PILOT.md`). Nem toda música está
-  na LRCLIB e a letra pode vir errada — a revisão é do operador.
+  lint, typecheck e builds; **não homologada** com as fontes reais
+  na rede da igreja (bloco 11 de `docs/PILOT.md`). Nem toda música
+  está nas fontes e a letra pode vir errada — a revisão é do
+  operador.
 
 ## Próximo ciclo — depende de decisão do David
 

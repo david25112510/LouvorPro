@@ -3,27 +3,49 @@ import { foldText, newId, normalizeSectionName, splitLongLine } from "./lyrics";
 import type { Phrase, Song } from "./types";
 
 /**
- * Busca de música online (decisão D32) — núcleo puro + cliente da
- * LRCLIB, sem React e sem rede real nos testes (o `fetch` é
- * injetável e a suíte usa fonte simulada).
+ * Busca de música online (decisão D32 + adendo Vagalume) — núcleo
+ * puro + clientes das duas fontes, sem React e sem rede real nos
+ * testes (o `fetch` é injetável e a suíte usa fonte simulada).
  *
- * Fonte: LRCLIB (https://lrclib.net/docs, conferida em 2026-12-17).
- * API gratuita, sem chave e sem conta, CORS aberto
- * (`Access-Control-Allow-Origin: *`), `GET /api/search` com `q` ou
- * `track_name` (+ `artist_name`), máximo de 20 resultados, campos
- * trackName/artistName/albumName/duration/plainLyrics/syncedLyrics/
- * instrumental. A doc pede identificação do cliente: no navegador o
- * `User-Agent` não é editável, então vai o alternativo documentado
- * `X-User-Agent`. Rate limit por IP com `429` + `Retry-After`, que
- * este cliente honra (pausa local até o prazo, sem martelar).
+ * Fontes (documentações conferidas em 2026-12-17):
+ * - **Vagalume** (destaque/padrão na tela):
+ *   https://api.vagalume.com.br/docs/letras/ — exige chave de API
+ *   própria e gratuita (cadastro em
+ *   https://auth.vagalume.com.br/settings/api/), CORS permitido no
+ *   navegador, `GET /search.php?art=&mus=&extra=alb&apikey=` com
+ *   `type` exact/aprox/song_notfound/notfound, `art{name,url}` e
+ *   `mus[]{id,name,lang,url,text,translate[],alb}`. Rate limit pode
+ *   voltar `{captcha:true, serial, captcha_img}`; a requisição
+ *   seguinte leva `serial` + `udig` (números digitados). Termos:
+ *   uso acompanhando o link para o conteúdo no Vagalume, sem
+ *   transferir direitos de exibição — por isso o link da música é
+ *   guardado na origem registrada e exibido no resultado/prévia.
+ *   A página "Buscas em geral" (busca por termo/trecho) não pôde
+ *   ser confirmada na documentação acessível em 2026-12-17, então
+ *   NENHUM endpoint de termo é usado: no Vagalume a busca é
+ *   artista + música (o `search.php` documentado); termo solto
+ *   continua na LRCLIB. Sem scraping.
+ * - **LRCLIB** (https://lrclib.net/docs): API gratuita, sem chave e
+ *   sem conta, CORS aberto, `GET /api/search` com `q` ou
+ *   `track_name` (+ `artist_name`), máximo de 20 resultados.
+ *   Identificação pelo `X-User-Agent` documentado. Rate limit por
+ *   IP com `429` + `Retry-After`, honrado com pausa local.
  *
  * Chamada direta do navegador do operador — sem proxy do servidor:
  * funciona no servidor local da igreja, na nuvem e no desktop
  * (exportação estática, sem API própria); o limite por IP fica por
- * igreja, em vez de todas dividirem o IP do servidor. O preço é um
- * único host nomeado no `connect-src` administrativo/desktop
- * (`https://lrclib.net`, lib/security.ts e src-tauri/tauri.conf.json);
- * projeção e API seguem fechadas.
+ * igreja, em vez de todas dividirem o IP do servidor. O preço são
+ * dois hosts nomeados no `connect-src` administrativo/desktop
+ * (`https://api.vagalume.com.br` e `https://lrclib.net`,
+ * lib/security.ts e src-tauri/tauri.conf.json); projeção e API
+ * seguem fechadas. A imagem do captcha vem de
+ * `www.vagalume.com.br`, já coberta pelo `img-src https:` existente.
+ *
+ * A chave do Vagalume é do operador e fica SOMENTE neste aparelho
+ * (chave de armazenamento própria, fora de Settings/backup/sync/
+ * nuvem/exportação — ver VAGALUME_API_KEY_STORAGE_KEY abaixo).
+ * Nunca vai para código-fonte nem para log; mensagens de erro
+ * nunca a ecoam, e o cache em memória não a usa como chave.
  *
  * Nada aqui salva música: importar monta um rascunho para revisão no
  * editor (components/library/OnlineSearchPanel.tsx). É importação
@@ -32,6 +54,15 @@ import type { Phrase, Song } from "./types";
  */
 
 export const LRCLIB_ORIGIN = "https://lrclib.net";
+export const VAGALUME_API_ORIGIN = "https://api.vagalume.com.br";
+export const VAGALUME_SITE_ORIGIN = "https://www.vagalume.com.br";
+/** Onde o operador cria a chave gratuita (link mostrado na tela). */
+export const VAGALUME_API_KEY_URL =
+  "https://auth.vagalume.com.br/settings/api/";
+
+/** Fonte da busca online; o Vagalume é o padrão/destaque na tela. */
+export type OnlineSearchSource = "vagalume" | "lrclib";
+export const DEFAULT_ONLINE_SEARCH_SOURCE: OnlineSearchSource = "vagalume";
 export const LRCLIB_CLIENT_ID =
   "LouvorPro v0.1.0 (https://github.com/david25112510/LouvorPro)";
 
@@ -56,9 +87,35 @@ export const ONLINE_SEARCH_LIMITS = {
   minIntervalMs: 600,
 } as const;
 
+/** Tradução oferecida pela fonte — opção separada, nunca misturada. */
+export interface OnlineTranslation {
+  /** Código de idioma para a música (ex.: "pt-BR"), quando conhecido. */
+  language?: string;
+  /** Rótulo legível (ex.: "Português (Brasil)"). */
+  languageLabel: string;
+  /** Link da tradução na fonte, quando a fonte informa (validado). */
+  url?: string;
+  /** Letra traduzida saneada (texto puro). */
+  lyrics: string;
+  lyricsTruncated: boolean;
+}
+
 export interface OnlineSongResult {
-  /** Id do registro na LRCLIB (estável na fonte). */
-  id: number;
+  /** Id do registro na fonte (estável nela), como texto. */
+  id: string;
+  /** Fonte de onde veio o resultado. */
+  source: OnlineSearchSource;
+  /** Link da música na fonte (Vagalume: termo de uso exige o link). */
+  sourceUrl?: string;
+  /** Idioma da letra (ex.: "pt-BR"), quando a fonte informa. */
+  language?: string;
+  languageLabel?: string;
+  /** Ano do álbum, quando a fonte informa. */
+  year?: number;
+  /** Vagalume: "exact" (achou) ou "aprox" (candidato aproximado). */
+  match?: "exact" | "aprox";
+  /** Traduções disponíveis (só Vagalume); importar é escolha à parte. */
+  translations: OnlineTranslation[];
   title: string;
   artist?: string;
   album?: string;
@@ -72,6 +129,10 @@ export interface OnlineSongResult {
 
 export type OnlineSearchErrorKind =
   | "consulta-vazia"
+  | "consulta-incompleta"
+  | "sem-chave"
+  | "chave-invalida"
+  | "captcha"
   | "sem-internet"
   | "tempo-esgotado"
   | "limite-da-fonte"
@@ -79,20 +140,31 @@ export type OnlineSearchErrorKind =
   | "resposta-invalida"
   | "cancelada";
 
+/** Desafio de captcha do Vagalume (rate limit), já saneado. */
+export interface OnlineCaptchaChallenge {
+  serial: string;
+  /** Imagem dos números (só https://www.vagalume.com.br); pode faltar. */
+  imageUrl?: string;
+}
+
 export class OnlineSearchError extends Error {
   readonly kind: OnlineSearchErrorKind;
   /** Segundos a esperar, quando a fonte pediu (429/503). */
   readonly retryAfterSec?: number;
+  /** Desafio a resolver, quando kind === "captcha". */
+  readonly captcha?: OnlineCaptchaChallenge;
 
   constructor(
     kind: OnlineSearchErrorKind,
     message: string,
     retryAfterSec?: number,
+    captcha?: OnlineCaptchaChallenge,
   ) {
     super(message);
     this.name = "OnlineSearchError";
     this.kind = kind;
     this.retryAfterSec = retryAfterSec;
+    this.captcha = captcha;
   }
 }
 
@@ -245,7 +317,7 @@ export function parseOnlineResults(payload: unknown): OnlineSongResult[] {
     );
   }
   const results: OnlineSongResult[] = [];
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   for (const item of payload) {
     if (results.length >= ONLINE_SEARCH_LIMITS.results) break;
     if (!item || typeof item !== "object") continue;
@@ -254,8 +326,8 @@ export function parseOnlineResults(payload: unknown): OnlineSongResult[] {
     if (!title) continue;
     const id =
       typeof raw.id === "number" && Number.isFinite(raw.id)
-        ? Math.floor(raw.id)
-        : results.length + 1;
+        ? String(Math.floor(raw.id))
+        : `lrclib-${results.length + 1}`;
     if (seen.has(id)) continue;
     seen.add(id);
 
@@ -273,6 +345,8 @@ export function parseOnlineResults(payload: unknown): OnlineSongResult[] {
       : "";
     results.push({
       id,
+      source: "lrclib",
+      translations: [],
       title,
       artist: sanitizeField(raw.artistName) || undefined,
       album: sanitizeField(raw.albumName) || undefined,
@@ -285,12 +359,18 @@ export function parseOnlineResults(payload: unknown): OnlineSongResult[] {
   return results;
 }
 
-/** Prévia da letra: primeiras frases, como vão entrar no editor. */
+/**
+ * Prévia da letra: primeiras frases, como vão entrar no editor.
+ * `lyricsOverride` pré-visualiza uma tradução sem misturá-la ao
+ * original.
+ */
 export function previewPhrases(
   result: OnlineSongResult,
   max = 12,
+  lyricsOverride?: string,
 ): { phrases: Phrase[]; total: number } {
-  const all = result.lyrics ? phrasesFromOnlineLyrics(result.lyrics) : [];
+  const lyrics = lyricsOverride ?? result.lyrics;
+  const all = lyrics ? phrasesFromOnlineLyrics(lyrics) : [];
   return { phrases: all.slice(0, max), total: all.length };
 }
 
@@ -317,9 +397,27 @@ export function findExistingDuplicate(
 
 // ------------------------------------------------------------ rascunho
 
-/** Crédito de origem gravado na música (campo `lyricsSource`). */
-export function onlineSourceCredit(now: Date = new Date()): string {
+/**
+ * Crédito de origem gravado na música (campo `lyricsSource`).
+ * Vagalume: "Vagalume (vagalume.com.br) — importada em <data>" +
+ * link da música no Vagalume (termo de uso da API: acompanhar o
+ * link para o conteúdo). Tradução importada é declarada como tal,
+ * com o link dela quando houver.
+ */
+export function onlineSourceCredit(
+  result: Pick<OnlineSongResult, "source" | "sourceUrl">,
+  now: Date = new Date(),
+  translation?: OnlineTranslation,
+): string {
   const date = now.toLocaleDateString("pt-BR");
+  if (result.source === "vagalume") {
+    const base = `Vagalume (vagalume.com.br) — importada em ${date}`;
+    const link = translation?.url ?? result.sourceUrl;
+    const kind = translation
+      ? ` — tradução (${translation.languageLabel})`
+      : "";
+    return link ? `${base}${kind} — ${link}` : `${base}${kind}`;
+  }
   return `LRCLIB (lrclib.net) — importada em ${date}`;
 }
 
@@ -331,19 +429,29 @@ export function onlineSourceCredit(now: Date = new Date()): string {
 export function draftSongFromOnline(
   result: OnlineSongResult,
   now: string = new Date().toISOString(),
+  options: { translation?: OnlineTranslation } = {},
 ): Song {
+  const translation = options.translation;
+  const lyrics = translation?.lyrics ?? result.lyrics;
+  const sourceName = result.source === "vagalume" ? "Vagalume" : "LRCLIB";
   return createSong(
     {
       title: result.title,
       artist: result.artist,
       album: result.album,
+      year: result.year,
+      // Idioma que a fonte declarou (tradução manda no dela); sem
+      // declaração, o padrão pt-BR do cadastro — o operador ajusta.
+      language: translation?.language ?? result.language ?? "pt-BR",
       durationSec: result.durationSec,
-      phrases: result.lyrics ? phrasesFromOnlineLyrics(result.lyrics) : [],
-      lyricsSource: onlineSourceCredit(new Date(now)),
+      phrases: lyrics ? phrasesFromOnlineLyrics(lyrics) : [],
+      lyricsSource: onlineSourceCredit(result, new Date(now), translation),
       history: [
         {
           at: now,
-          summary: "Importada da busca online (LRCLIB) — revisar a letra",
+          summary: translation
+            ? `Importada da busca online (${sourceName}, tradução ${translation.languageLabel}) — revisar a letra`
+            : `Importada da busca online (${sourceName}) — revisar a letra`,
         },
       ],
     },
@@ -382,6 +490,353 @@ export function buildOnlineSearchUrl(query: OnlineSearchQuery): string {
   return `${LRCLIB_ORIGIN}/api/search?${params.toString()}`;
 }
 
+
+// ------------------------------------------------------------ Vagalume
+
+/**
+ * Códigos de idioma da API do Vagalume (doc de letras): 1 pt-BR,
+ * 2 inglês, 3 espanhol, 4 francês, 5 alemão, 6 italiano, 7
+ * holandês, 8 japonês, 9 pt-PT, 999999 outros.
+ */
+const VAGALUME_LANGUAGES: Record<
+  number,
+  { language?: string; label: string }
+> = {
+  1: { language: "pt-BR", label: "Português (Brasil)" },
+  2: { language: "en", label: "Inglês" },
+  3: { language: "es", label: "Espanhol" },
+  4: { language: "fr", label: "Francês" },
+  5: { language: "de", label: "Alemão" },
+  6: { language: "it", label: "Italiano" },
+  7: { language: "nl", label: "Holandês" },
+  8: { language: "ja", label: "Japonês" },
+  9: { language: "pt-PT", label: "Português (Portugal)" },
+  999999: { label: "Outro idioma" },
+};
+
+export function vagalumeLanguage(code: unknown): {
+  language?: string;
+  label?: string;
+} {
+  const numeric =
+    typeof code === "number"
+      ? code
+      : typeof code === "string"
+        ? Number.parseInt(code, 10)
+        : Number.NaN;
+  const found = VAGALUME_LANGUAGES[numeric];
+  return found ? { language: found.language, label: found.label } : {};
+}
+
+/**
+ * URL vinda da fonte só é aceita se for https do próprio Vagalume —
+ * link de terceiro disfarçado na resposta nunca vira link clicável
+ * nem entra na origem registrada.
+ */
+export function safeVagalumeUrl(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  const trimmed = value.trim().slice(0, 500);
+  try {
+    const url = new URL(trimmed);
+    if (
+      url.protocol === "https:" &&
+      (url.hostname === "www.vagalume.com.br" ||
+        url.hostname === "vagalume.com.br") &&
+      !url.username &&
+      !url.password
+    ) {
+      return url.toString();
+    }
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function cleanLyrics(value: unknown): {
+  lyrics?: string;
+  truncated: boolean;
+} {
+  if (typeof value !== "string" || !value.trim()) {
+    return { truncated: false };
+  }
+  const lyrics = sanitizeOnlineText(value, ONLINE_SEARCH_LIMITS.lyricsChars)
+    .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  return {
+    lyrics: lyrics || undefined,
+    truncated: value.length > ONLINE_SEARCH_LIMITS.lyricsChars,
+  };
+}
+
+/**
+ * Resposta de captcha do Vagalume (`{captcha:true, serial,
+ * captcha_img}`), saneada — ou null se não for captcha. A imagem
+ * só é aceita do domínio do Vagalume (a doc manda usar a URL
+ * informada, sem montar a própria); serial é texto curto seguro.
+ */
+export function parseVagalumeCaptcha(
+  payload: unknown,
+): OnlineCaptchaChallenge | null {
+  if (!payload || typeof payload !== "object") return null;
+  const raw = payload as Record<string, unknown>;
+  if (raw.captcha !== true) return null;
+  const serial =
+    typeof raw.serial === "number" && Number.isFinite(raw.serial)
+      ? String(Math.floor(raw.serial))
+      : typeof raw.serial === "string"
+        ? raw.serial.trim()
+        : "";
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(serial)) {
+    // Captcha sem serial utilizável: desafio vazio sinaliza a pausa
+    // honesta na tela, sem inventar requisição.
+    return { serial: "" };
+  }
+  return { serial, imageUrl: safeVagalumeUrl(raw.captcha_img) };
+}
+
+/**
+ * Resposta do `search.php` do Vagalume → resultados saneados.
+ * `notfound` (artista) e `song_notfound` (música) são lista vazia,
+ * não erro; `exact`/`aprox` trazem `mus[]` (aprox pode trazer
+ * vários candidatos). Traduções viram opção separada. Álbum/ano
+ * vêm de `extra=alb`. Nada de HTML da fonte sobrevive.
+ */
+export function parseVagalumeResults(payload: unknown): OnlineSongResult[] {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    throw new OnlineSearchError(
+      "resposta-invalida",
+      "O Vagalume respondeu num formato inesperado. Tente de novo em instantes.",
+    );
+  }
+  const raw = payload as Record<string, unknown>;
+  const type = typeof raw.type === "string" ? raw.type : "";
+  if (type === "notfound" || type === "song_notfound") return [];
+  if (type !== "exact" && type !== "aprox") {
+    // Erro declarado pela fonte sem `type`: chave recusada tem
+    // mensagem própria — sem ecoar o texto da fonte (nem a chave).
+    const declared =
+      typeof raw.error === "string"
+        ? raw.error
+        : typeof raw.message === "string"
+          ? raw.message
+          : "";
+    if (/key|chave|auth|credencial|credential/i.test(declared)) {
+      throw new OnlineSearchError(
+        "chave-invalida",
+        "O Vagalume recusou a chave de API deste aparelho. Confira se ela foi copiada inteira ou crie uma nova — a busca na LRCLIB segue funcionando sem chave.",
+      );
+    }
+    throw new OnlineSearchError(
+      "resposta-invalida",
+      "O Vagalume respondeu num formato inesperado. Tente de novo em instantes.",
+    );
+  }
+  const art =
+    raw.art && typeof raw.art === "object"
+      ? (raw.art as Record<string, unknown>)
+      : {};
+  const artist = sanitizeField(art.name) || undefined;
+  const songs = Array.isArray(raw.mus) ? raw.mus : [];
+  const results: OnlineSongResult[] = [];
+  const seen = new Set<string>();
+  for (const item of songs) {
+    if (results.length >= ONLINE_SEARCH_LIMITS.results) break;
+    if (!item || typeof item !== "object") continue;
+    const song = item as Record<string, unknown>;
+    const title = sanitizeField(song.name);
+    if (!title) continue;
+    const id =
+      typeof song.id === "string" && song.id.trim()
+        ? sanitizeField(song.id).slice(0, 120)
+        : `vagalume-${results.length + 1}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const lang = vagalumeLanguage(song.lang);
+    const alb =
+      song.alb && typeof song.alb === "object"
+        ? (song.alb as Record<string, unknown>)
+        : {};
+    const yearRaw =
+      typeof alb.year === "string"
+        ? Number.parseInt(alb.year, 10)
+        : typeof alb.year === "number"
+          ? alb.year
+          : Number.NaN;
+    const { lyrics, truncated } = cleanLyrics(song.text);
+    const translations: OnlineTranslation[] = [];
+    const rawTranslations = Array.isArray(song.translate)
+      ? song.translate
+      : [];
+    for (const entry of rawTranslations) {
+      if (translations.length >= 5) break;
+      if (!entry || typeof entry !== "object") continue;
+      const tr = entry as Record<string, unknown>;
+      const trLyrics = cleanLyrics(tr.text);
+      if (!trLyrics.lyrics) continue;
+      const trLang = vagalumeLanguage(tr.lang);
+      translations.push({
+        language: trLang.language,
+        languageLabel: trLang.label ?? "Outro idioma",
+        url: safeVagalumeUrl(tr.url),
+        lyrics: trLyrics.lyrics,
+        lyricsTruncated: trLyrics.truncated,
+      });
+    }
+    results.push({
+      id,
+      source: "vagalume",
+      sourceUrl: safeVagalumeUrl(song.url),
+      language: lang.language,
+      languageLabel: lang.label,
+      year:
+        Number.isFinite(yearRaw) && yearRaw >= 1000 && yearRaw <= 2100
+          ? Math.floor(yearRaw)
+          : undefined,
+      match: type,
+      translations,
+      title,
+      artist,
+      album: sanitizeField(alb.name) || undefined,
+      instrumental: false,
+      lyrics,
+      lyricsTruncated: truncated,
+    });
+  }
+  return results;
+}
+
+/** Resposta do captcha: serial do desafio + números digitados. */
+export interface VagalumeCaptchaAnswer {
+  serial: string;
+  udig: string;
+}
+
+/**
+ * URL da busca no Vagalume (`search.php` documentado, com
+ * `extra=alb` para álbum/ano). Exige artista E música: sem os dois
+ * o endpoint documentado não devolve candidatos — termo solto é na
+ * LRCLIB. A chave vai só nesta URL da requisição direta ao
+ * Vagalume; nunca é registrada em log nem usada como chave de cache.
+ */
+export function buildVagalumeSearchUrl(
+  query: OnlineSearchQuery,
+  apiKey: string,
+  captcha?: VagalumeCaptchaAnswer,
+): string {
+  const title = (query.title ?? "")
+    .trim()
+    .slice(0, ONLINE_SEARCH_LIMITS.queryChars);
+  const artist = (query.artist ?? "")
+    .trim()
+    .slice(0, ONLINE_SEARCH_LIMITS.queryChars);
+  if (!title && !artist) {
+    throw new OnlineSearchError(
+      "consulta-vazia",
+      "Digite o nome da música e o artista para buscar no Vagalume.",
+    );
+  }
+  if (!title || !artist) {
+    throw new OnlineSearchError(
+      "consulta-incompleta",
+      "No Vagalume a busca precisa do nome da música E do artista/ministério. Para buscar só por um termo, troque a fonte para a LRCLIB.",
+    );
+  }
+  const key = normalizeVagalumeApiKey(apiKey);
+  if (!key) {
+    throw new OnlineSearchError(
+      apiKey.trim() ? "chave-invalida" : "sem-chave",
+      apiKey.trim()
+        ? "A chave de API guardada neste aparelho parece incompleta. Confira a cópia ou remova e cole de novo."
+        : "Para buscar no Vagalume falta a chave de API gratuita deste aparelho. Crie a sua e cole aqui — ou busque na LRCLIB, que não pede chave.",
+    );
+  }
+  const params = new URLSearchParams();
+  params.set("art", artist);
+  params.set("mus", title);
+  params.set("extra", "alb");
+  if (captcha) {
+    if (
+      !/^[A-Za-z0-9_-]{1,64}$/.test(captcha.serial) ||
+      !/^\d{1,10}$/.test(captcha.udig.trim())
+    ) {
+      throw new OnlineSearchError(
+        "captcha",
+        "Digite os números da imagem para continuar a busca no Vagalume.",
+      );
+    }
+    params.set("serial", captcha.serial);
+    params.set("udig", captcha.udig.trim());
+  }
+  params.set("apikey", key);
+  return `${VAGALUME_API_ORIGIN}/search.php?${params.toString()}`;
+}
+
+// ------------------------------------------- chave de API (só aparelho)
+
+/**
+ * Chave física da chave de API do Vagalume. É do APARELHO: está em
+ * DEVICE_STORAGE_KEYS (lib/namespace.ts, sem namespace de conta) e
+ * propositalmente FORA de STORAGE_KEYS/MIRRORED_STORAGE_KEYS
+ * (lib/repository.ts), de Settings, do backup exportado, da fila/
+ * snapshot de sync e de qualquer exportação. Quem tem acesso ao
+ * navegador deste aparelho lê a chave — por isso ela é pessoal,
+ * gratuita e revogável no site do Vagalume, e a tela oferece
+ * remover. Nunca entra no código-fonte nem em log.
+ */
+export const VAGALUME_API_KEY_STORAGE_KEY =
+  "louvorpro.vagalume-api-key.v1";
+
+/** Formato aceito: texto curto sem espaços (a chave é um token). */
+export function normalizeVagalumeApiKey(
+  value: string | null | undefined,
+): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return /^[A-Za-z0-9._~+/=-]{8,200}$/.test(trimmed) ? trimmed : null;
+}
+
+/** Armazenamento chave-valor mínimo (lib/platform/storage.ts). */
+export interface ApiKeyStorage {
+  get(key: string): string | null;
+  set(key: string, value: string): void;
+  remove(key: string): void;
+}
+
+export function loadVagalumeApiKey(storage: ApiKeyStorage): string | null {
+  try {
+    return normalizeVagalumeApiKey(
+      storage.get(VAGALUME_API_KEY_STORAGE_KEY),
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Guarda a chave só neste aparelho; devolve false se não coube. */
+export function saveVagalumeApiKey(
+  storage: ApiKeyStorage,
+  value: string,
+): boolean {
+  const key = normalizeVagalumeApiKey(value);
+  if (!key) return false;
+  try {
+    storage.set(VAGALUME_API_KEY_STORAGE_KEY, key);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function removeVagalumeApiKey(storage: ApiKeyStorage): void {
+  try {
+    storage.remove(VAGALUME_API_KEY_STORAGE_KEY);
+  } catch {
+    // Remover é best-effort: sem acesso ao armazenamento, nada a fazer.
+  }
+}
+
 type FetchFn = (
   input: string,
   init: {
@@ -407,12 +862,24 @@ export interface OnlineSearcherOptions {
 }
 
 export interface OnlineSearcher {
+  /** Busca na LRCLIB (sem chave; aceita termo solto). */
   search(
     query: OnlineSearchQuery,
     signal?: AbortSignal,
   ): Promise<OnlineSongResult[]>;
+  /**
+   * Busca no Vagalume (artista + música, chave do aparelho).
+   * Rate limit volta como erro kind "captcha" com o desafio;
+   * repetir com `captcha` {serial, udig} continua a mesma busca.
+   */
+  searchVagalume(
+    query: OnlineSearchQuery,
+    apiKey: string,
+    signal?: AbortSignal,
+    captcha?: VagalumeCaptchaAnswer,
+  ): Promise<OnlineSongResult[]>;
   /** Segundos restantes da pausa pedida pela fonte (0 = livre). */
-  cooldownRemainingSec(): number;
+  cooldownRemainingSec(source?: OnlineSearchSource): number;
 }
 
 function retryAfterSec(headers: { get(name: string): string | null }): number {
@@ -423,10 +890,18 @@ function retryAfterSec(headers: { get(name: string): string | null }): number {
     : 60;
 }
 
+interface SourceState {
+  lastRequestAt: number;
+  blockedUntil: number;
+}
+
 /**
- * Buscador com timeout, cancelamento, cache curto, intervalo mínimo
- * entre buscas reais e pausa honrando `Retry-After` (429/503). Erros
- * são tipados para a tela mostrar o estado honesto de cada um.
+ * Buscador das duas fontes com timeout, cancelamento, cache curto,
+ * intervalo mínimo entre buscas reais e pausa honrando
+ * `Retry-After` (429/503) — estado separado por fonte, para a pausa
+ * de uma não travar a outra. Erros são tipados para a tela mostrar
+ * o estado honesto de cada um. O cache nunca guarda a chave do
+ * Vagalume: a chave do mapa é fonte+consulta, sem credencial.
  */
 export function createOnlineSearcher(
   options: OnlineSearcherOptions = {},
@@ -447,21 +922,23 @@ export function createOnlineSearcher(
     options.minIntervalMs ?? ONLINE_SEARCH_LIMITS.minIntervalMs;
 
   const cache = new Map<string, { at: number; results: OnlineSongResult[] }>();
-  let lastRequestAt = 0;
-  let blockedUntil = 0;
+  const states: Record<OnlineSearchSource, SourceState> = {
+    vagalume: { lastRequestAt: 0, blockedUntil: 0 },
+    lrclib: { lastRequestAt: 0, blockedUntil: 0 },
+  };
 
-  const cooldownRemainingSec = () =>
-    Math.max(0, Math.ceil((blockedUntil - now()) / 1000));
+  const cooldownRemainingSec = (source: OnlineSearchSource = "lrclib") =>
+    Math.max(0, Math.ceil((states[source].blockedUntil - now()) / 1000));
 
-  async function search(
-    query: OnlineSearchQuery,
+  async function requestJson(
+    source: OnlineSearchSource,
+    url: string,
+    headers: Record<string, string>,
     signal?: AbortSignal,
-  ): Promise<OnlineSongResult[]> {
-    const url = buildOnlineSearchUrl(query);
-    const cached = cache.get(url);
-    if (cached && now() - cached.at < cacheTtlMs) return cached.results;
-
-    const cooldown = cooldownRemainingSec();
+  ): Promise<unknown> {
+    const state = states[source];
+    const sourceName = source === "vagalume" ? "Vagalume" : "LRCLIB";
+    const cooldown = cooldownRemainingSec(source);
     if (cooldown > 0) {
       throw new OnlineSearchError(
         "limite-da-fonte",
@@ -480,9 +957,9 @@ export function createOnlineSearcher(
     }
 
     // Rate limiting próprio: buscas reais espaçadas, nunca em rajada.
-    const wait = lastRequestAt + minIntervalMs - now();
+    const wait = state.lastRequestAt + minIntervalMs - now();
     if (wait > 0) await sleep(wait);
-    lastRequestAt = now();
+    state.lastRequestAt = now();
 
     const controller = new AbortController();
     let timedOut = false;
@@ -496,18 +973,13 @@ export function createOnlineSearcher(
     try {
       const response = await fetchFn(url, {
         method: "GET",
-        headers: {
-          Accept: "application/json",
-          // Identificação pedida pela doc da LRCLIB; no navegador o
-          // User-Agent é proibido, X-User-Agent é o alternativo oficial.
-          "X-User-Agent": LRCLIB_CLIENT_ID,
-        },
+        headers,
         signal: controller.signal,
       });
 
       if (response.status === 429 || response.status === 503) {
         const waitSec = retryAfterSec(response.headers);
-        blockedUntil = now() + waitSec * 1000;
+        state.blockedUntil = now() + waitSec * 1000;
         throw new OnlineSearchError(
           "limite-da-fonte",
           response.status === 429
@@ -516,10 +988,19 @@ export function createOnlineSearcher(
           waitSec,
         );
       }
+      if (
+        source === "vagalume" &&
+        (response.status === 401 || response.status === 403)
+      ) {
+        throw new OnlineSearchError(
+          "chave-invalida",
+          "O Vagalume recusou a chave de API deste aparelho. Confira se ela foi copiada inteira ou crie uma nova — a busca na LRCLIB segue funcionando sem chave.",
+        );
+      }
       if (!response.ok) {
         throw new OnlineSearchError(
           "fonte-fora-do-ar",
-          `A fonte de letras respondeu com erro (${response.status}). Tente de novo em instantes — ou cadastre manualmente.`,
+          `A fonte de letras (${sourceName}) respondeu com erro (${response.status}). Tente de novo em instantes — ou cadastre manualmente.`,
         );
       }
 
@@ -530,18 +1011,14 @@ export function createOnlineSearcher(
           "A fonte devolveu uma resposta grande demais e ela foi recusada.",
         );
       }
-      let payload: unknown;
       try {
-        payload = JSON.parse(body);
+        return JSON.parse(body) as unknown;
       } catch {
         throw new OnlineSearchError(
           "resposta-invalida",
           "A fonte respondeu num formato inesperado. Tente de novo em instantes.",
         );
       }
-      const results = parseOnlineResults(payload);
-      cache.set(url, { at: now(), results });
-      return results;
     } catch (error) {
       if (error instanceof OnlineSearchError) throw error;
       if (signal?.aborted) {
@@ -555,6 +1032,7 @@ export function createOnlineSearcher(
       }
       // fetch rejeita assim sem rede, DNS ou CORS: não dá para
       // distinguir com certeza, e a mensagem diz exatamente isso.
+      // A URL (que no Vagalume leva a chave) nunca entra na mensagem.
       throw new OnlineSearchError(
         "sem-internet",
         "Não consegui falar com a fonte de letras — pode ser a internet daqui ou a fonte fora do ar. O cadastro manual continua funcionando.",
@@ -565,7 +1043,73 @@ export function createOnlineSearcher(
     }
   }
 
-  return { search, cooldownRemainingSec };
+  function cacheKey(source: OnlineSearchSource, query: OnlineSearchQuery) {
+    const title = (query.title ?? "").trim().toLowerCase();
+    const artist = (query.artist ?? "").trim().toLowerCase();
+    return `${source}\n${title}\n${artist}`;
+  }
+
+  async function search(
+    query: OnlineSearchQuery,
+    signal?: AbortSignal,
+  ): Promise<OnlineSongResult[]> {
+    const url = buildOnlineSearchUrl(query);
+    const key = cacheKey("lrclib", query);
+    const cached = cache.get(key);
+    if (cached && now() - cached.at < cacheTtlMs) return cached.results;
+    const payload = await requestJson(
+      "lrclib",
+      url,
+      {
+        Accept: "application/json",
+        // Identificação pedida pela doc da LRCLIB; no navegador o
+        // User-Agent é proibido, X-User-Agent é o alternativo oficial.
+        "X-User-Agent": LRCLIB_CLIENT_ID,
+      },
+      signal,
+    );
+    const results = parseOnlineResults(payload);
+    cache.set(key, { at: now(), results });
+    return results;
+  }
+
+  async function searchVagalume(
+    query: OnlineSearchQuery,
+    apiKey: string,
+    signal?: AbortSignal,
+    captcha?: VagalumeCaptchaAnswer,
+  ): Promise<OnlineSongResult[]> {
+    // Valida consulta e chave antes de qualquer rede (sem chave /
+    // chave malformada / falta artista ou música: erro honesto).
+    const url = buildVagalumeSearchUrl(query, apiKey, captcha);
+    const key = cacheKey("vagalume", query);
+    if (!captcha) {
+      const cached = cache.get(key);
+      if (cached && now() - cached.at < cacheTtlMs) return cached.results;
+    }
+    const payload = await requestJson(
+      "vagalume",
+      url,
+      { Accept: "application/json" },
+      signal,
+    );
+    const challenge = parseVagalumeCaptcha(payload);
+    if (challenge) {
+      throw new OnlineSearchError(
+        "captcha",
+        challenge.serial && challenge.imageUrl
+          ? "O Vagalume pediu uma verificação rápida (limite de buscas): digite os números da imagem para continuar."
+          : "O Vagalume pediu uma verificação de limite de buscas que não deu para mostrar aqui. Aguarde um pouco e tente de novo — ou busque na LRCLIB enquanto isso.",
+        undefined,
+        challenge,
+      );
+    }
+    const results = parseVagalumeResults(payload);
+    cache.set(key, { at: now(), results });
+    return results;
+  }
+
+  return { search, searchVagalume, cooldownRemainingSec };
 }
 
 /** Buscador compartilhado da tela (cache/pausa valem entre aberturas). */

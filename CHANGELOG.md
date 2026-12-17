@@ -11,29 +11,45 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ### Adicionado (Busca de música online, 2026-12-17 — decisão D32)
 
-- **Buscar música online** na aba Músicas: consulta a LRCLIB
-  (lrclib.net, API gratuita sem chave/conta) direto do navegador do
-  operador, por nome e/ou artista, com resultados
-  (título/artista/álbum/duração), prévia da letra e estados honestos
-  (buscando, sem resultado, sem internet, fonte fora do ar, pausa de
-  rate limit com contagem). Funciona no servidor local, na nuvem e no
-  desktop; único host externo nomeado no `connect-src`
-  administrativo/desktop.
+- **Buscar música online** na aba Músicas, com seletor de fonte:
+  **Vagalume** (vagalume.com.br, padrão/destaque — artista + música
+  via `search.php` documentado com `extra=alb`, exact/aprox,
+  tradução como opção separada, link da música acompanhando
+  resultado e origem registrada, captcha de rate limit resolvido na
+  tela com imagem + números) ou **LRCLIB** (lrclib.net, API gratuita
+  sem chave/conta, aceita termo solto). Consulta direta do navegador
+  do operador, com resultados (título/artista/álbum/ano/idioma/
+  duração), prévia da letra e estados honestos (buscando, sem
+  resultado, sem internet, sem chave, chave recusada, fonte fora do
+  ar, pausa de rate limit com contagem). Funciona no servidor local,
+  na nuvem e no desktop; dois hosts nomeados no `connect-src`
+  administrativo/desktop (`api.vagalume.com.br`, `lrclib.net`).
+- **Chave do Vagalume só no aparelho:** campo de configuração com
+  passo a passo para criar a chave gratuita
+  (auth.vagalume.com.br/settings/api) e botão remover; guardada em
+  chave de armazenamento própria, fora de Settings/backup/sync/
+  nuvem/exportação, nunca exibida de volta, nunca em log nem em
+  mensagem de erro. Sem chave, o painel orienta e a LRCLIB segue
+  funcionando.
 - **Importar é revisar:** o resultado vira rascunho preenchido
   (título/artista/álbum/duração/letra em frases e seções) e abre no
   editor existente — só entra na biblioteca quando o operador salva.
   Duplicada é avisada com escolha (abrir existente ou importar mesmo
   assim); instrumental/sem letra não importa. Origem registrada em
-  `lyricsSource` com a data ("LRCLIB (lrclib.net) — importada em …"),
-  sem campo novo nem migration — backup/sync/aba antiga intactos.
+  `lyricsSource` com a data ("Vagalume (vagalume.com.br) — importada
+  em … — <link da música>" ou "LRCLIB (lrclib.net) — importada em
+  …"), sem campo novo nem migration — backup/sync/aba antiga
+  intactos.
 - **Robustez:** timeout, cancelamento, debounce, cache curto,
   intervalo mínimo entre buscas, `Retry-After` honrado, sanitização
   total do texto da fonte e tetos de tamanho. Sem internet a busca
   avisa e o cadastro manual segue; importada funciona offline.
-  Privacidade declarada: o termo buscado vai para a LRCLIB
-  (inventário e página `/privacidade` atualizados). 21 testes novos
-  com fonte simulada e textos fictícios (total 548); homologação com
-  a fonte real é o bloco 11 de `docs/PILOT.md`, ainda não executado.
+  Privacidade declarada: o termo buscado (e, no Vagalume, a chave do
+  aparelho) vai para a fonte escolhida (inventário e página
+  `/privacidade` atualizados). 39 testes da busca com fonte simulada
+  e textos fictícios (21 LRCLIB + 18 Vagalume; total 566);
+  homologação com as fontes reais é o bloco 11 de `docs/PILOT.md`,
+  ainda não executado.
 
 ### Adicionado (Letra no celular, 2026-12-17 — decisão D31)
 

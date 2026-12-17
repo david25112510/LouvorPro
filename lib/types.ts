@@ -27,8 +27,9 @@ export interface SongHistoryEntry {
  * `artist` é o intérprete/ministério; compositores vão em `composers`.
  * CCLI/código interno e direitos só existem quando o usuário
  * informa — o produto nunca inventa. A fonte da letra também pode
- * vir da busca online pontual do operador (LRCLIB, D32), sempre
- * registrada em `lyricsSource` com a data da importação.
+ * vir da busca online pontual do operador (Vagalume ou LRCLIB,
+ * D32), sempre registrada em `lyricsSource` com a data da
+ * importação — no Vagalume, também com o link da música lá.
  */
 export interface Song {
   id: string;

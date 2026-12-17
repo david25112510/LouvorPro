@@ -369,8 +369,9 @@ achados em `SECURITY.md`; decisão D26; privacidade em
   (captura OBS/vMix é navegação de topo); API sem cache e CSP
   fechada. CSP aceita mídia externa https/http informada pelo
   operador, nenhum script de terceiro e, só no administrativo,
-  `https://lrclib.net` no `connect-src` (busca de música online,
-  D32, direto do navegador do operador, sem proxy).
+  `https://api.vagalume.com.br` e `https://lrclib.net` no
+  `connect-src` (busca de música online, D32, direto do navegador
+  do operador, sem proxy; chave do Vagalume só no aparelho).
 - **Proxy** (`proxy.ts`) nas mutações `/api/*`: Origin de outro
   host, corpo não-JSON e corpo gigante são recusados antes da rota.
 - **Rate limit distribuído** (`lib/server/rate-limit.ts`): tabela
