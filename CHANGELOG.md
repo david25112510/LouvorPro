@@ -9,6 +9,40 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Adicionado (Letra no celular, 2026-12-17 — decisão D31)
+
+- **Acompanhamento pelo celular:** página pública `/acompanhar`
+  somente leitura, sem conta e sem instalação — a congregação
+  acompanha no próprio celular, no Wi-Fi da igreja, a letra que está
+  no telão (frase atual destacada, próxima visível, rolagem
+  automática suave, fonte ajustável, tema escuro). Leitura bíblica,
+  aviso e contagem do plano acompanham; emergência vira mensagem
+  neutra e tela preta estado neutro, nunca letra velha. Wi-Fi
+  instável reconecta sozinho com estado honesto (reconectando
+  esmaece, sem conexão esconde a letra).
+- **Painel “Letra no celular”** no operador: ligar/desligar (nasce
+  desligado; desligar corta a leitura na hora), QR code gerado
+  localmente sem serviço externo, link copiável, contagem de
+  celulares, código curto de acesso opcional (6 dígitos, girável,
+  revoga sessões) e QR no telão entre músicas opcional e desligado
+  por padrão (só logo/ocultar, nunca sobre a letra).
+- **Escala e isolamento:** polling com versão/ETag (304), um
+  snapshot público por sala serializado uma vez por versão, teto de
+  300 leitores simultâneos com degradação graciosa e rate limiting;
+  estado público em lista branca revalidado no servidor — mensagem
+  do palco, plano, biblioteca e dados da equipe nunca entram
+  (provado por teste). Modo local só com opt-in explícito do
+  servidor; modo nuvem com sala por conta e endereço rotacionável.
+  Nenhum dado pessoal do público é coletado.
+- **Base:** QR próprio em `lib/qr.ts` (sem dependência nova),
+  núcleo puro `lib/follow-along.ts`, servidor
+  `lib/server/follow-along.ts`, rotas `app/api/acompanhar/*`,
+  migration aditiva `20261217010000_letra_no_celular` (tabela
+  `FollowRoom` + coluna JSON `followAlong`), `ProjectionState` v12
+  retrocompatível e 32 testes novos (total 527). Homologação com
+  celulares reais é o bloco 10 de `docs/PILOT.md`, ainda não
+  executado; nuvem segue desligada.
+
 ### Corrigido (Consolidação da estabilização, 2026-12-14)
 
 - **Merges empilhados não chegaram à `main`:** os PRs #27–#35 foram

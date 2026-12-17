@@ -35,6 +35,13 @@ Integração PostgreSQL (`tests-integration/`) e E2E Playwright
 (`docs/CI.md`) — aqui são implementados, não executados contra
 banco/navegador reais.
 
+**Estado após a letra no celular (2026-12-17, D31): 527 testes,
+todos verdes** (495 + 32 novos: `tests/qr.test.ts` com decodificação
+independente e síndrome Reed–Solomon, `tests/follow-along.test.ts`
+com isolamento do estado público, código/desligar/revogação, teto
+de leitores e custo por cliente, servidor em memória). Dezenas de
+celulares reais seguem sendo o bloco 10 do piloto, não teste.
+
 ## Princípio
 
 **Regra de negócio em `lib/` como função pura, com teste.** O que é

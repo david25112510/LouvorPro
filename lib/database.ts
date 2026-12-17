@@ -380,6 +380,8 @@ export const EXPECTED_TABLES = [
   "RemoteDevice",
   "RemoteCommand",
   "RemoteRoom",
+  // D31: sala pública da letra no celular.
+  "FollowRoom",
   "AuditLog",
   // Fase 16: tokens de conta e convites de equipe.
   "AccountToken",

@@ -936,3 +936,90 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   declarado que nenhum bloco foi executado ainda, o CI aguarda
   permissão de workflows, integração da API/E2E dependem de nuvem
   e navegador no CI, e `npm audit` segue 403 neste ambiente.
+
+
+## D31 — Letra no celular: página pública somente leitura, snapshot único e QR local
+
+- **Data:** 2026-12-17 (pedido do David; exceção autorizada à regra de
+  estabilização, sem retomar a Fase 22).
+- **Contexto:** a congregação quer acompanhar no próprio celular a
+  letra que está no telão, na mesma rede Wi-Fi da igreja, sem instalar
+  nada e sem conta. Isso abre uma superfície pública nova num sistema
+  que até aqui só tinha operador, palco, transmissão e remoto
+  pareado — dezenas de leitores simultâneos, celular fraco, Wi-Fi
+  instável e o risco óbvio de vazar o que não é público (mensagem do
+  palco, plano, biblioteca, dados da equipe).
+- **Decisão:**
+  - **Página pública `/acompanhar`**, somente leitura, sem conta e
+    sem instalação: frase atual destacada, próxima visível, anterior
+    esmaecida, rolagem automática suave, fonte ajustável, tema
+    escuro, `aria-live` educado, alvos de toque de 44px e
+    reduced-motion respeitado. Wi-Fi instável tem estado honesto:
+    reconectando esmaece com aviso; sem conexão esconde a letra —
+    nunca letra velha como se fosse a atual. Operador fora do ar
+    vira "aguardando", emergência vira mensagem neutra, tela preta
+    vira estado neutro.
+  - **Estado público em lista branca** (`lib/follow-along.ts`):
+    derivado do estado ao vivo (nunca da prévia) por uma função que
+    só copia campos públicos — letra, Bíblia com crédito, aviso,
+    contagem, espera — e revalidado por schema no servidor, que
+    descarta qualquer campo fora da lista. Isolamento provado por
+    teste no mesmo padrão da transmissão: mensagem do palco, plano,
+    remoto e biblioteca não entram no JSON público. Mídia do plano
+    nunca envia arquivo nem referência.
+  - **Transporte leve coerente com a arquitetura:** polling curto
+    (1,5s) com versão/ETag e resposta 304 — sem SSE/WebSocket, que
+    não combinam com a hospedagem serverless da nuvem. Um snapshot
+    por sala, muitos leitores: o corpo é serializado uma vez por
+    versão e servido igual para todos; payload típico de frase fica
+    abaixo de 600 bytes (medido em teste). Teto de 300 leitores
+    simultâneos por sala com degradação graciosa (quem já lê
+    continua; novo leitor acima do teto recebe aviso), rate limit
+    por leitor e contagem efêmera em memória — na nuvem com várias
+    instâncias, o teto vale por instância.
+  - **Dois modos, como o remoto:** local (servidor na rede da
+    igreja, sala única em memória, endereço `/acompanhar`, só com
+    opt-in explícito `LOUVORPRO_ACOMPANHAR_LOCAL=1` ou o opt-in do
+    remoto já ligado — nunca exposição pública acidental) e nuvem
+    (operador logado, sala por conta em PostgreSQL, endereço
+    `/acompanhar?sala=<token>` com token público rotacionável que
+    não expõe o usuário). Query em vez de rota dinâmica para não
+    quebrar a exportação estática do desktop; no desktop sem API a
+    página declara indisponível. `APP_URL` configurada vence;
+    senão vale a origem do operador, com aviso quando ela é
+    `localhost` (o QR apontaria para o próprio celular).
+  - **Código curto opcional** de 6 dígitos, derivado no servidor
+    (HMAC de segredo + sala + versão do código, nunca guardado em
+    claro), com sessão pública em cookie httpOnly revogável:
+    desligar, girar código, girar endereço ou alternar a exigência
+    revoga as sessões anteriores e corta a leitura na hora. Entrada
+    com código tem rate limit por IP e por sala e resposta genérica
+    que não revela se a sala existe. Nenhum dado pessoal do público
+    é coletado: leitor é um id efêmero de aba, sem analytics.
+  - **QR code gerado localmente** (`lib/qr.ts`), sem dependência
+    nova e sem API externa: codificador próprio (byte/UTF-8,
+    correção M, versões 1–10, até 213 bytes). Conferido na
+    implementação contra biblioteca de referência (matriz idêntica
+    na versão 10) e decodificado por leitor real (OpenCV) fora da
+    suíte; dentro da suíte, prova estrutural + decodificação
+    independente com síndrome Reed–Solomon zerada. Endereço longo
+    demais mostra link copiável em vez de QR quebrado.
+  - **QR no telão opcional e desligado por padrão:** só no telão
+    principal, só entre músicas (logo/ocultar), nunca sobre letra,
+    emergência ou tela preta, nunca em palco/transmissão/celular.
+    O resumo viaja no estado de projeção v12 (campo opcional,
+    retrocompatível) e a preferência segue o padrão `followAbsent`
+    de backup/sync/aba antiga.
+  - **Migration aditiva** (`20261217010000_letra_no_celular`):
+    tabela `FollowRoom` e coluna JSON `followAlong` em
+    `UserSettings`, com o guardião schema × migrations verde. O
+    estado público da nuvem vive nessa tabela (um snapshot por
+    conta); no local, só em memória.
+- **Consequência:** a congregação acompanha sem custo de serviço e
+  sem pesar no computador da mesa, com a superfície pública isolada
+  por construção e desligável na hora. Limites declarados: sem
+  teste com dezenas de celulares reais na rede da igreja (bloco 10
+  do piloto, ainda não executado); nuvem desligada — endereço
+  público depende dela ou do servidor local na rede; CI aguardando
+  o David publicar o workflow; `npm audit` segue 403 neste
+  ambiente.

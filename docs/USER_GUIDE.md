@@ -958,6 +958,90 @@ encerre o servidor com Ctrl+C.
   operador principal” no painel) e se a projeção não está congelada
   ou em modo prévia aguardando “Enviar ao vivo”.
 
+## Letra no celular (a congregação acompanha)
+
+Quem está no banco pode acompanhar no próprio celular a letra que
+está no telão — sem instalar nada, sem conta e sem comandar nada: é
+só leitura. A página mostra a frase atual destacada, a próxima
+embaixo, a leitura bíblica quando ela está no telão e avisos do
+plano. Mensagem do palco, plano do culto e biblioteca **nunca**
+aparecem no celular da congregação.
+
+### Ligar e mostrar o QR
+
+1. No painel do operador, em **“Letra no celular”**, clique em
+   **Ligar letra no celular**. Nasce desligado e só publica o que
+   está ao vivo no telão (prévia não vaza).
+2. O painel mostra um **QR code** e o endereço (ex.:
+   `http://192.168.0.10:3000/acompanhar`). A pessoa aponta a câmera
+   do celular — no mesmo Wi-Fi da igreja — e a letra abre no
+   navegador. O botão **Copiar endereço** serve para colar no grupo
+   da igreja ou num aviso impresso.
+3. O painel conta quantos celulares estão acompanhando. A aba do
+   operador precisa ficar aberta: é ela que publica a frase; se ela
+   fechar, o celular mostra “aguardando o operador” em vez de letra
+   velha.
+
+Pré-requisito, um dos dois cenários do controle remoto:
+
+- **Servidor local na rede da igreja:** o mesmo servidor do passo a
+  passo do remoto, com o opt-in ligado na partida —
+  `LOUVORPRO_ACOMPANHAR_LOCAL=1 npx next start -H 0.0.0.0 -p 3000`
+  (se o remoto local já roda com `LOUVORPRO_REMOTE_LOCAL=1`, o mesmo
+  servidor serve os dois). Abra o operador pelo **IP da rede**
+  (`http://192.168.0.10:3000`), não por `localhost`: o painel avisa
+  quando o QR apontaria para o próprio celular.
+- **Nuvem ligada:** faça login na conta da igreja; o endereço ganha
+  uma sala própria (`/acompanhar?sala=…`) e funciona de qualquer
+  internet. **Gerar novo endereço** invalida o QR antigo.
+
+### Código de acesso (opcional)
+
+Marque **“Exigir código de acesso”** para a letra não abrir fora da
+igreja: o painel mostra um código de 6 dígitos que a pessoa digita
+uma vez no celular. **Girar código** troca o código e derruba quem
+entrou com o anterior. Sem código, quem tiver o endereço acompanha
+— na rede local, isso significa quem está no Wi-Fi da igreja.
+
+### QR no telão entre músicas (opcional)
+
+Marque **“Mostrar QR no telão entre músicas”** e o cartão com o QR
+(e o código, se exigido) aparece no canto do telão só nas telas de
+logo/ocultar — nunca sobre a letra, nunca na emergência ou na tela
+preta, e nunca no retorno do palco nem na transmissão. Desligado por
+padrão; ligue só se couber no fluxo da sua igreja.
+
+### No celular da pessoa
+
+- Botões **A−/A+** ajustam o tamanho da fonte (fica salvo naquele
+  celular). A rolagem acompanha a frase sozinha, sem arrancar a
+  página de quem está rolando com o dedo.
+- Wi-Fi instável: aparece “reconectando…” e a letra esmaece; se a
+  conexão cair de vez, a letra some e volta sozinha quando a rede
+  voltar — nunca uma frase errada como se fosse a atual.
+- Emergência no telão vira uma mensagem neutra no celular; tela
+  preta vira tela neutra. Ao **desligar** no painel, a leitura corta
+  na hora para todo mundo, inclusive quem já tinha entrado com
+  código.
+
+### Problemas comuns
+
+- **“Letra no celular indisponível neste servidor”** — o servidor
+  local foi iniciado sem o opt-in, ou o app está aberto sem servidor
+  (arquivo/desktop sem API). Reinicie o servidor com
+  `LOUVORPRO_ACOMPANHAR_LOCAL=1` ou use a nuvem com login.
+- **QR abre mas não carrega no celular** — celular fora do Wi-Fi da
+  igreja, operador aberto por `localhost`, ou firewall bloqueando a
+  porta 3000 na rede local. Confira o endereço no painel: ele
+  precisa ser o IP do computador da cabine.
+- **“Aguardando o operador”** — a aba do operador fechou, dormiu ou
+  outra aba assumiu como principal. Reabra e, se preciso, clique em
+  **Assumir nesta aba**.
+- **Código recusado** — código girado depois que a pessoa leu o
+  antigo: confira os 6 dígitos atuais no painel (ou no telão, se o
+  QR estiver ligado). Muitas tentativas erradas pausam a entrada por
+  alguns minutos.
+
 ## Offline e sincronização (o culto não depende da internet)
 
 O LouvorPro foi feito para o Wi-Fi da igreja cair no meio do culto sem

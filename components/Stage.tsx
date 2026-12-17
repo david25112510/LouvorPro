@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LogoSymbol } from "@/components/brand/Logo";
+import { QrCode } from "@/components/follow/QrCode";
+import { shouldShowQrOnScreen } from "@/lib/follow-along";
 import { StageMonitor } from "@/components/projection/StageMonitor";
 import { StreamStage } from "@/components/projection/StreamStage";
 import {
@@ -937,6 +939,56 @@ function MainStage({
         )}
           </div>
         </div>
+        {/* D31: QR da letra no celular só entre músicas (logo/ocultar
+            do telão principal) — nunca sobre a letra, emergência ou
+            tela preta, e só se o operador ligou a opção. */}
+        {shouldShowQrOnScreen({
+          role,
+          displayMode,
+          emergency: state.emergency,
+          follow: state.followAlong,
+        }) &&
+          state.followAlong && (
+            <div
+              className="absolute right-[4cqw] bottom-[5cqh] z-20 flex items-center gap-[1.2cqw] rounded-2xl bg-black/55 px-[1.4cqw] py-[1.4cqh] backdrop-blur-sm"
+              role="img"
+              aria-label={`Acompanhe a letra no celular: ${state.followAlong.url}${state.followAlong.code ? `, código ${state.followAlong.code}` : ""}`}
+            >
+              <QrCode
+                value={state.followAlong.url}
+                size={compact ? 72 : 168}
+                label="QR code para acompanhar a letra no celular"
+              />
+              <div className="text-left">
+                <p
+                  className="font-black tracking-wide text-white"
+                  style={{
+                    fontSize: compact
+                      ? 12
+                      : "calc(clamp(16px, 2cqw, 30px) * 1)",
+                  }}
+                >
+                  Letra no celular
+                </p>
+                <p
+                  className="mt-1 font-semibold text-white/80"
+                  style={{ fontSize: compact ? 10 : "clamp(12px, 1.4cqw, 20px)" }}
+                >
+                  Aponte a câmera para o QR
+                </p>
+                {state.followAlong.code && (
+                  <p
+                    className="mt-1 font-black tracking-[0.3em] text-white"
+                    style={{
+                      fontSize: compact ? 14 : "clamp(18px, 2.2cqw, 34px)",
+                    }}
+                  >
+                    {state.followAlong.code}
+                  </p>
+                )}
+              </div>
+            </div>
+          )}
       </div>
     </div>
   );

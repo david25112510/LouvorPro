@@ -116,6 +116,8 @@ export interface BackupData {
   syncAbsent?: boolean;
   /** Backup antigo sem backup/recuperação: importar preserva o atual. */
   backupAbsent?: boolean;
+  /** Backup antigo sem letra no celular: importar preserva o atual. */
+  followAbsent?: boolean;
 }
 
 export interface BackupFile extends BackupData {
@@ -324,6 +326,7 @@ export function parseBackup(input: string | unknown): BackupParseResult {
       streamAbsent: !(rawSettings && "stream" in rawSettings),
       syncAbsent: !(rawSettings && "sync" in rawSettings),
       backupAbsent: !(rawSettings && "backup" in rawSettings),
+      followAbsent: !(rawSettings && "followAlong" in rawSettings),
       songs,
       setlist: active
         ? deriveSetlist(active, songs)
@@ -488,6 +491,9 @@ export function applyBackup(
       ...(incoming.streamAbsent ? { stream: current.settings.stream } : {}),
       ...(incoming.syncAbsent ? { sync: current.settings.sync } : {}),
       ...(incoming.backupAbsent ? { backup: current.settings.backup } : {}),
+      ...(incoming.followAbsent
+        ? { followAlong: current.settings.followAlong }
+        : {}),
     };
     return {
       data: {

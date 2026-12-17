@@ -100,13 +100,14 @@ por id interno repete o dono/igreja no filtro.
 | `Song`, `Phrase` | Biblioteca e frases; `clientId` é o id do navegador, único por conta/música |
 | `Service`, `ServiceItem` | Cultos do plano e itens; item de música referencia o `clientId` (sobrevive no histórico) |
 | `Setlist`, `SetlistItem` | Espelho legado do culto ativo (clientes antigos) |
-| `UserSettings` | Preferências; blocos evolutivos (saídas, temas, áudio, Bíblia, palco, remoto, transmissão, sync, backup) em colunas JSON saneadas na leitura — cliente antigo não apaga bloco que não conhece |
+| `UserSettings` | Preferências; blocos evolutivos (saídas, temas, áudio, Bíblia, palco, remoto, transmissão, sync, backup, letra no celular) em colunas JSON saneadas na leitura — cliente antigo não apaga bloco que não conhece |
 | `SyncState` | Marca da sincronização: versão monotônica, última operação (idempotência), aparelho |
 | `RemotePairingCode`, `RemoteDevice`, `RemoteCommand`, `RemoteRoom` | Controle remoto: código/token só como SHA-256, comando idempotente por dispositivo, auditoria com retenção curta |
 | `Church`, `ChurchMember` | **Igreja/equipe ativa (Fase 16), sem cobrança:** vínculo com papel (administrador/operador/editor/leitura) e matriz de permissões no servidor |
 | `ChurchInvite` | Convite de equipe de uso único com papel, expiração e e-mail opcional; só o hash do código |
 | `AuditLog` | Auditoria de ações na nuvem (conta criada, snapshot sincronizado, música excluída), metadados saneados, sem segredo |
 | `RateLimitBucket` | Rate limit distribuído (Fase 17): contagem por janela com chave hasheada — nenhum IP/e-mail em claro |
+| `FollowRoom` | Letra no celular (D31): sala pública por conta — token público rotacionável, ligado/código exigido, versão do código, operador principal e o snapshot público atual (lista branca); nenhum dado do público |
 
 `Song.churchId`/`Service.churchId` nulos = conta pessoal;
 preenchidos = biblioteca/plano compartilhados da igreja, com o
@@ -120,8 +121,7 @@ trancado fora; só cadastro novo confirma). Fase 17: `User` ganha
 aceite da política de privacidade e exclusão agendada com graça de
 30 dias (migration aditiva `20261213130000_fase17_seguranca_privacidade`,
 validar com `prisma migrate deploy` + `npm run db:check` ao ligar o
-Neon, como as anteriores). Nenhuma tabela guarda dado financeiro;
-cobrança é decisão da Fase 22.
+Neon, como as anteriores). Nenhuma tabela guarda dado financeiro.
 
 ### Provedor de e-mail (opcional, Fase 16)
 

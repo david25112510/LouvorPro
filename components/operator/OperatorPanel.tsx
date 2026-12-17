@@ -49,6 +49,7 @@ import type {
   TransitionType,
 } from "@/lib/types";
 import type { RemoteOperatorState } from "@/hooks/useRemoteOperator";
+import type { FollowOperatorState } from "@/hooks/useFollowOperator";
 import {
   LIST_PAGE_SIZE,
   PERFORMANCE_MODE_LABELS,
@@ -77,6 +78,10 @@ const OutputsPanel = lazyPanel(
 const RemotePanel = lazyPanel(
   () => import("./RemotePanel").then((m) => ({ default: m.RemotePanel })),
   "o controle remoto",
+);
+const FollowPanel = lazyPanel(
+  () => import("./FollowPanel").then((m) => ({ default: m.FollowPanel })),
+  "a letra no celular",
 );
 const StageMonitorPanel = lazyPanel(
   () => import("./StageMonitorPanel").then((m) => ({ default: m.StageMonitorPanel })),
@@ -156,6 +161,8 @@ export interface OperatorPanelProps {
   onThemeMediaChange: () => void;
   /** Fase 12: controle remoto (pareamento, dispositivos, auditoria). */
   remote: RemoteOperatorState;
+  /** D31: letra no celular (QR, código opcional, leitores). */
+  follow: FollowOperatorState;
   /** Fase 13: contagem da live (instante final) e seu comando. */
   streamCountdownEndsAt: number | null;
   onStreamCountdown: (endsAt: number | null) => void;
@@ -893,6 +900,14 @@ export function OperatorPanel(props: OperatorPanelProps) {
           settings={settings}
           setSettings={setSettings}
           remote={props.remote}
+        />
+      </DeferredMount>
+
+      <DeferredMount label="Letra no celular">
+        <FollowPanel
+          settings={settings}
+          setSettings={setSettings}
+          follow={props.follow}
         />
       </DeferredMount>
 

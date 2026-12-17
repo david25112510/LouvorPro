@@ -273,7 +273,8 @@ export function useAppState(onRemoteApplied: () => void) {
           snapshot.remoteAbsent ||
           snapshot.streamAbsent ||
           snapshot.syncAbsent ||
-          snapshot.backupAbsent
+          snapshot.backupAbsent ||
+          snapshot.followAbsent
             ? {
                 ...snapshot.settings,
                 ...(snapshot.bibleAbsent
@@ -293,6 +294,9 @@ export function useAppState(onRemoteApplied: () => void) {
                   : {}),
                 ...(snapshot.backupAbsent
                   ? { backup: currentSettings.backup }
+                  : {}),
+                ...(snapshot.followAbsent
+                  ? { followAlong: currentSettings.followAlong }
                   : {}),
               }
             : snapshot.settings,
@@ -647,7 +651,8 @@ export function useAppState(onRemoteApplied: () => void) {
           state.remoteAbsent ||
           state.streamAbsent ||
           state.syncAbsent ||
-          state.backupAbsent
+          state.backupAbsent ||
+          state.followAbsent
             ? {
                 ...state.settings,
                 ...(state.themesAbsent
@@ -674,6 +679,9 @@ export function useAppState(onRemoteApplied: () => void) {
                 ...(state.syncAbsent ? { sync: current.settings.sync } : {}),
                 ...(state.backupAbsent
                   ? { backup: current.settings.backup }
+                  : {}),
+                ...(state.followAbsent
+                  ? { followAlong: current.settings.followAlong }
                   : {}),
               }
             : state.settings,
@@ -799,6 +807,7 @@ export function useAppState(onRemoteApplied: () => void) {
           streamAbsent: true,
           syncAbsent: true,
           backupAbsent: true,
+          followAbsent: true,
         };
         try {
           const raw = JSON.parse(event.newValue) as Record<string, unknown>;
@@ -810,6 +819,7 @@ export function useAppState(onRemoteApplied: () => void) {
           absent.streamAbsent = !("stream" in raw);
           absent.syncAbsent = !("sync" in raw);
           absent.backupAbsent = !("backup" in raw);
+          absent.followAbsent = !("followAlong" in raw);
         } catch {
           // Mantém tudo ausente: preserva as configurações atuais.
         }

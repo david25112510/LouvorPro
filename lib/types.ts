@@ -754,6 +754,55 @@ export interface RemoteProjection {
 }
 
 /**
+ * Acompanhamento pelo celular — letra no celular da congregação
+ * (decisão D31, pedido do David em 2026-12-17).
+ *
+ * A congregação abre /acompanhar no navegador do celular (sem
+ * instalar, sem conta) e lê a mesma letra do telão, sincronizada
+ * pelo servidor do próprio app (polling curto com versão/ETag —
+ * mesmo transporte honesto do remoto, D21). Somente leitura: o
+ * estado público é uma lista branca derivada do ao vivo
+ * (lib/follow-along.ts) — mensagem do palco, plano, biblioteca,
+ * operador e comandos NUNCA entram (isolamento testado, no mesmo
+ * padrão da transmissão). A preferência mora em
+ * `Settings.followAlong` e viaja em backup/nuvem/abas com migração
+ * tolerante; código de acesso, endereço público da sala e leitores
+ * são do servidor e do culto — nunca viajam em backup.
+ */
+export interface FollowAlongSettings {
+  /**
+   * Acompanhamento ligado neste operador. Nasce DESLIGADO (opt-in):
+   * desligar corta a leitura pública na hora no servidor.
+   */
+  enabled: boolean;
+  /**
+   * Exigir código curto de acesso (6 dígitos, gerado no servidor e
+   * mostrado ao operador/telão) para não expor a letra fora da
+   * igreja. Desligado por padrão: na rede local o QR já é a porta.
+   */
+  requireCode: boolean;
+  /**
+   * Mostrar o QR code no telão entre músicas (telas de logo/ocultar,
+   * nunca sobre a letra, emergência ou tela preta). Desligado por
+   * padrão para não poluir o fluxo do culto.
+   */
+  showQrOnScreen: boolean;
+}
+
+/**
+ * O que viaja no estado da projeção para o QR no telão (v12):
+ * endereço público de acompanhamento e código vigente (quando
+ * exigido). Imediato como saídas/remoto; só a saída telão renderiza
+ * o cartão, e só entre músicas. Projeção antiga ignora o campo.
+ */
+export interface FollowProjection {
+  /** Endereço público completo (QR/link), já resolvido por modo. */
+  url: string;
+  /** Código curto vigente; ausente quando o operador não exige. */
+  code?: string;
+}
+
+/**
  * Transmissão e streaming profissional (Fase 13 da evolução, decisão
  * D22).
  *
@@ -1026,6 +1075,8 @@ export interface Settings {
   sync: SyncSettings;
   /** Backup/recuperação (Fase 19); ausente em dado antigo ganha padrões. */
   backup: BackupSettings;
+  /** Letra no celular (D31); ausente em dado antigo ganha padrões. */
+  followAlong: FollowAlongSettings;
 }
 
 /**
@@ -1210,6 +1261,10 @@ export interface VerseOfDayProjection {
  * Versão 11 (Fase 18): nível de desempenho deste computador
  * (`performance` — completo/equilibrado/leve), comando imediato como
  * saídas/áudio; projeção antiga ignora e mostra o visual completo.
+ * Versão 12 (D31): letra no celular (`followAlong` — endereço público
+ * e código para o QR entre músicas no telão), imediato como
+ * saídas/remoto; ausente = acompanhamento desligado/sem QR, e
+ * projeção antiga ignora o campo.
  * Todos os campos novos são opcionais no tipo e preenchidos com
  * padrões seguros na leitura (lib/schemas.ts), então estados antigos
  * (v1–v4, sem esses campos) continuam válidos e uma projeção antiga
@@ -1217,7 +1272,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   phrase: string;
   nextPhrase: string;
   songTitle: string;
@@ -1285,6 +1340,13 @@ export interface ProjectionState {
   stream?: StreamProjection;
   /** Fase 18: nível de desempenho resolvido neste computador. */
   performance?: PerformanceTier;
+  /**
+   * D31: letra no celular (endereço público + código para o QR
+   * entre músicas). Imediato; só o telão renderiza, projeção antiga
+   * ignora e a congregação nunca lê este estado — ela lê o estado
+   * público derivado no servidor (lib/follow-along.ts).
+   */
+  followAlong?: FollowProjection;
   planItemId?: string;
   /** Fase 6: conteúdo projetável de item não-música/não-Bíblia. */
   planItem?: PlanProjection;

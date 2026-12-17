@@ -176,6 +176,12 @@ export const RATE_LIMIT_POLICIES = {
   escrita: { max: 300, windowMs: MINUTE },
   escritaPesada: { max: 60, windowMs: MINUTE },
   exportacao: { max: 10, windowMs: 60 * MINUTE },
+  // D31: código curto da letra no celular — por IP e por sala
+  // (a sala é o teto que protege o código de 6 dígitos mesmo com
+  // muitos IPs; o IP não trava a congregação atrás do NAT da igreja
+  // em tentativas legítimas com erro de digitação).
+  acompanharCodigoIp: { max: 15, windowMs: 15 * MINUTE },
+  acompanharCodigoSala: { max: 30, windowMs: 15 * MINUTE },
   exclusaoConta: { max: 5, windowMs: 60 * MINUTE },
 } as const satisfies Record<string, RateLimitPolicy>;
 

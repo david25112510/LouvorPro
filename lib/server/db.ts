@@ -53,6 +53,8 @@ export interface Db {
   remoteDevice: DbDelegate;
   remoteCommand: DbDelegate;
   remoteRoom: DbDelegate;
+  // D31: sala pública da letra no celular.
+  followRoom: DbDelegate;
   // Fase 15: preparação multi-igreja e auditoria.
   church: DbDelegate;
   churchMember: DbDelegate;

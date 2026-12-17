@@ -676,7 +676,7 @@ test("ProjectionState v10: transmissão saneada; antigo ganha padrão", () => {
       },
     }),
   );
-  assert.equal(parsed?.version, 11); // Fase 18: estado v11
+  assert.equal(parsed?.version, 12); // D31: estado v12
   assert.equal(parsed?.stream?.settings.mode, "notice");
   assert.equal(parsed?.stream?.settings.widthPercent, 100);
   assert.equal(parsed?.stream?.countdownEndsAt, 1893456000000);
@@ -693,7 +693,7 @@ test("ProjectionState v10: transmissão saneada; antigo ganha padrão", () => {
     phraseKey: "k1",
     updatedAt: 1,
   });
-  assert.equal(old?.version, 11); // Fase 18: estado v11
+  assert.equal(old?.version, 12); // D31: estado v12
   assert.deepEqual(old?.stream?.settings, defaultStreamSettings());
   assert.equal(old?.stream?.countdownEndsAt, undefined);
   assert.equal(old?.stream?.credits, undefined);
@@ -756,7 +756,7 @@ test("alternar a live vale em prévia/congelado sem afetar o telão", () => {
       countdownEndsAt: 9999,
     },
   });
-  assert.equal(resolved.version, 11);
+  assert.equal(resolved.version, 12); // D31
   // Telão congelado/prévia: conteúdo não muda…
   assert.equal(resolved.phrase, "Frase no telão");
   // …mas a transmissão alterna na hora, com créditos do ao vivo.

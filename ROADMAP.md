@@ -713,12 +713,29 @@ SaaS (22).
   cobrança, plano ou página comercial entra sem nova decisão dele,
   depois do saneamento e do piloto.
 
+### Fora das fases — Letra no celular · implementada, aguardando piloto
+
+- **Origem:** pedido do David em 2026-12-17, exceção autorizada à
+  regra de estabilização (a Fase 22 continua interrompida).
+- **Entrega:** página pública `/acompanhar` somente leitura para a
+  congregação acompanhar a letra no celular pelo Wi-Fi da igreja,
+  painel do operador com QR local, código de acesso opcional e QR
+  no telão entre músicas opcional e desligado por padrão; polling
+  com ETag, um snapshot por sala, teto de 300 leitores, isolamento
+  do estado público provado por teste. Decisão D31, guia em
+  `docs/USER_GUIDE.md`, 527 testes.
+- **Estado:** implementada e verificada por suíte/build/smoke local;
+  **não homologada** — dezenas de celulares reais na rede da igreja
+  são o bloco 10 de `docs/PILOT.md`, ainda não executado. Nuvem
+  desligada: endereço público depende dela ou do servidor local.
+  Recurso sem bloco aprovado fica desligado no culto real (D30).
+
 ## Próximo ciclo — depende de decisão do David
 
 Nada abaixo está autorizado nem agendado; cada item é decisão do
 David, na ordem que ele escolher:
 
-1. **Piloto real** (`docs/PILOT.md`): os 9 blocos no equipamento e na rede
+1. **Piloto real** (`docs/PILOT.md`): os 10 blocos no equipamento e na rede
    da igreja, depois um culto real — é o que separa "pronto para a igreja
    do David" de "pronto para outras igrejas" (D30).
 2. **Nuvem ligada**: criar o Neon, preencher variáveis no Vercel, rodar

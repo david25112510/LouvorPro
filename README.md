@@ -318,6 +318,23 @@ máquina.
   no painel. Guia completo em `docs/USER_GUIDE.md` (“Controle
   remoto”); decisão D21.
 
+## Letra no celular (decisão D31, 2026-12-17)
+
+A congregação acompanha a letra do telão no próprio celular em
+**/acompanhar** — página pública somente leitura, sem conta e sem
+instalar, pelo Wi-Fi da igreja (servidor local com opt-in) ou pela
+nuvem com login. O operador liga no painel **“Letra no celular”**
+(nasce desligado; desligar corta a leitura na hora), mostra o QR
+code gerado localmente (sem serviço externo) e pode exigir um código
+curto de 6 dígitos; QR no telão entre músicas é opcional e desligado
+por padrão. Frase atual destacada, próxima visível, fonte ajustável
+e reconexão automática com estado honesto no Wi-Fi instável.
+Mensagem do palco, plano e biblioteca nunca entram no estado
+público (lista branca provada por teste); nenhum dado pessoal do
+público é coletado. Guia em `docs/USER_GUIDE.md` (“Letra no
+celular”); homologação com dezenas de celulares reais é o bloco 10
+de `docs/PILOT.md`, ainda não executado.
+
 ## Conta, nuvem e offline (Fases 3, 14, 15 e 16)
 
 - **Modo local (sem conta):** tudo continua salvo no navegador

@@ -49,3 +49,11 @@ export {
   resetPasswordSchema,
   transferAdminSchema,
 } from "../accounts";
+
+// D31: schemas da letra no celular (mesmos do cliente, lib/follow-along.ts).
+export {
+  followEnterSchema,
+  followOperatorActionSchema,
+  followOperatorHeartbeatSchema,
+  followPublicStateSchema,
+} from "../follow-along";

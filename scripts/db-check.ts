@@ -42,6 +42,7 @@ const DELEGATES: Record<(typeof EXPECTED_TABLES)[number], keyof Db> = {
   RemoteDevice: "remoteDevice",
   RemoteCommand: "remoteCommand",
   RemoteRoom: "remoteRoom",
+  FollowRoom: "followRoom",
   AuditLog: "auditLog",
   AccountToken: "accountToken",
   ChurchInvite: "churchInvite",

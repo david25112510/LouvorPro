@@ -26,7 +26,7 @@
  * e caem no cache-first abaixo. Link com token/código continua
  * fora do cache (regra da Fase 17, espelhada em shouldCacheUrl).
  */
-const CACHE = "louvorpro-v10";
+const CACHE = "louvorpro-v11";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",
@@ -171,6 +171,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (event.request.method !== "GET" || url.origin !== self.location.origin) return;
   if (url.pathname.startsWith("/api/")) return;
+  // D31: página pública da letra no celular nunca entra no cache
+  // (endereço com a sala da igreja; letra é sempre rede).
+  if (url.pathname === "/acompanhar") return;
   // Link com token (confirmar/redefinir/convite) nunca entra no
   // cache: a chave guardaria o token no Cache Storage (Fase 17).
   if (url.searchParams.has("token") || url.searchParams.has("codigo")) return;

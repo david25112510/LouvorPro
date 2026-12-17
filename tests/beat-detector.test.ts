@@ -429,7 +429,7 @@ function baseState(patch: Partial<ProjectionState> = {}): ProjectionState {
 test("estado v5 antigo ganha reação padrão e normaliza para v7", () => {
   const parsed = parseProjectionState(baseState());
   assert.ok(parsed);
-  assert.equal(parsed.version, 11); // Fase 18: estado normaliza para v11
+  assert.equal(parsed.version, 12); // D31: estado normaliza para v12
   assert.equal(parsed.audio?.outputIntensity.main, 1);
   assert.equal(parsed.audio?.outputIntensity.stream, 0);
   assert.equal(parsed.audio?.showStageTempo, true);
@@ -481,7 +481,7 @@ test("reação vale na hora mesmo congelado (preferência, não conteúdo)", () 
   });
   assert.equal(resolved.phrase, "Ao vivo");
   assert.equal(resolved.audio?.outputIntensity.stage, 1);
-  assert.equal(resolved.version, 11); // Fase 18: estado normaliza para v11
+  assert.equal(resolved.version, 12); // D31: estado normaliza para v12
 });
 
 test("mensagem entre abas: aba antiga sinaliza audioAbsent", () => {

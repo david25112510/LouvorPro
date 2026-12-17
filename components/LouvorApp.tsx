@@ -76,6 +76,8 @@ import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useLiveProjection } from "@/hooks/useLiveProjection";
 import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
 import { useRemoteOperator } from "@/hooks/useRemoteOperator";
+import { useFollowOperator } from "@/hooks/useFollowOperator";
+import { publicStateFromProjection } from "@/lib/follow-along";
 import { usePerformanceMode } from "@/hooks/usePerformanceMode";
 import { liveAnnouncement } from "@/lib/accessibility";
 import type { RemoteQueuedCommand } from "@/lib/remote";
@@ -168,6 +170,7 @@ import type {
   PlanItem,
   PlanProjection,
   ProjectionState,
+  FollowProjection,
   RemoteProjection,
   RemoteStateSnapshot,
   ServicePlan,
@@ -600,7 +603,7 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 11,
+      version: 12,
       performance: performance.resolved.tier,
       phrase:
         currentPhrase?.text ??
@@ -769,6 +772,13 @@ export function LouvorApp() {
     pendingDevices: 0,
   });
 
+  // D31: endereço/código do QR entre músicas entra no estado v12
+  // como status imediato; o hook da letra no celular, mais abaixo,
+  // atualiza este espelho quando a sala muda.
+  const [followProjection, setFollowProjection] = useState<
+    FollowProjection | undefined
+  >(undefined);
+
   const {
     live,
     commands,
@@ -790,6 +800,7 @@ export function LouvorApp() {
     remote: remoteProjection,
     stream: streamImmediate,
     performance: performance.resolved.tier,
+    followAlong: followProjection,
   });
 
   // Fase 11: aviso do palco expira sozinho também no operador (a
@@ -1213,6 +1224,25 @@ export function LouvorApp() {
       lastCommandAt: remoteLastAt,
       lastCommandLabel: remoteLastLabel,
     });
+  }
+
+  // D31: letra no celular — estado público derivado do AO VIVO
+  // (lista branca; mensagem do palco/plano/biblioteca nunca entram)
+  // publicado para a congregação ler somente. Desligar corta na hora.
+  const followPublicState = useMemo(
+    () => publicStateFromProjection(live),
+    [live],
+  );
+  const followOperator = useFollowOperator({
+    settings: settings.followAlong,
+    publicState: followPublicState,
+  });
+  const nextFollowProjection = followOperator.projection;
+  if (
+    JSON.stringify(followProjection ?? null) !==
+    JSON.stringify(nextFollowProjection ?? null)
+  ) {
+    setFollowProjection(nextFollowProjection);
   }
 
   // Batida → pulso no telão + avanço automático opcional por
@@ -1991,6 +2021,7 @@ export function LouvorApp() {
             themeMedia={themeMedia}
             onThemeMediaChange={reloadThemeMedia}
             remote={remoteOperator}
+            follow={followOperator}
             performanceMode={performance.mode}
             performanceResolved={performance.resolved}
             onPerformanceMode={performance.setMode}

@@ -36,6 +36,11 @@ import {
   normalizeBackupSettings,
 } from "./recovery";
 import {
+  defaultFollowAlongSettings,
+  normalizeFollowAlongSettings,
+  normalizeFollowProjection,
+} from "./follow-along";
+import {
   defaultSyncSettings,
   normalizeSyncMeta,
   normalizeSyncSettings,
@@ -101,6 +106,8 @@ export const DEFAULT_SETTINGS: Settings = {
   sync: defaultSyncSettings(),
   // Fase 19: backup/recuperação (lembrete mensal, 5 pontos locais).
   backup: defaultBackupSettings(),
+  // D31: letra no celular nasce desligada (opt-in do operador).
+  followAlong: defaultFollowAlongSettings(),
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -596,6 +603,17 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeBackupSettings(value),
     ),
+  // D31 — letra no celular (ligado/código/QR no telão). Ausente
+  // (cliente/backup antigos) fica `undefined` de propósito: a nuvem
+  // preserva a preferência gravada em vez de apagar, e o clamp
+  // local ganha os padrões (desligado). Código, endereço da sala e
+  // leitores são do servidor e nunca viajam nas preferências.
+  followAlong: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeFollowAlongSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -665,9 +683,9 @@ export const transitionSchema = z.object({
 });
 
 /**
- * Estado da projeção v11 (Fase 18), retrocompatível: campos novos são
+ * Estado da projeção v12 (D31), retrocompatível: campos novos são
  * opcionais na entrada e ganham padrão seguro na leitura, então um
- * estado v1 (sem version/displayMode/…) continua válido e um estado v11
+ * estado v1 (sem version/displayMode/…) continua válido e um estado v12
  * lido por código antigo só tem campos a mais, ignorados (o themeIndex
  * segue como reserva do tema; a mensagem do palco, em `stage`, nunca é
  * renderizada fora da saída palco; o resumo do remoto, em `remote`,
@@ -689,6 +707,7 @@ export const projectionStateSchema = z.object({
       z.literal(9),
       z.literal(10),
       z.literal(11),
+      z.literal(12),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -772,6 +791,14 @@ export const projectionStateSchema = z.object({
     .optional()
     .transform((value) =>
       value === undefined ? undefined : normalizePerformanceTier(value),
+    ),
+  // D31: letra no celular (endereço/código do QR entre músicas);
+  // saneado na leitura — endereço fora do padrão some, nunca quebra.
+  followAlong: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeFollowProjection(value),
     ),
   planItemId: z.string().min(1).max(120).optional(),
   planItem: z
@@ -910,6 +937,11 @@ export interface LocalStateMessage {
    * backup/recuperação — quem recebe preserva a atual.
    */
   backupAbsent?: boolean;
+  /**
+   * D31: a aba que enviou é antiga e não conhece a letra no
+   * celular — quem recebe preserva a configuração atual.
+   */
+  followAbsent?: boolean;
 }
 
 export function firstZodError(error: z.ZodError): string {
@@ -1039,6 +1071,12 @@ export function clampSettings(
       raw.backup ?? defaults.backup,
       defaults.backup,
     ),
+    // D31: ausente/quebrado ganha padrões (desligado); campo errado
+    // saneia sozinho, sem ligar o acompanhamento por acidente.
+    followAlong: normalizeFollowAlongSettings(
+      raw.followAlong ?? defaults.followAlong,
+      defaults.followAlong,
+    ),
   };
 }
 
@@ -1109,6 +1147,8 @@ export interface ParsedSnapshot {
   syncAbsent?: boolean;
   /** Fase 19: snapshot antigo sem backup/recuperação (preservar o local). */
   backupAbsent?: boolean;
+  /** D31: snapshot antigo sem letra no celular (preservar o local). */
+  followAbsent?: boolean;
   /** Fase 14: metadados de sync saneados, quando presentes. */
   syncMeta?: import("./types").SyncMeta;
   syncOperationId?: string;
@@ -1139,6 +1179,7 @@ export function parseStoredSnapshot(value: unknown): ParsedSnapshot | null {
     streamAbsent: !(rawSettings && "stream" in rawSettings),
     syncAbsent: !(rawSettings && "sync" in rawSettings),
     backupAbsent: !(rawSettings && "backup" in rawSettings),
+    followAbsent: !(rawSettings && "followAlong" in rawSettings),
     syncMeta: normalizeSyncMeta(raw.syncMeta) ?? undefined,
     syncOperationId:
       typeof raw.syncOperationId === "string" &&
@@ -1170,7 +1211,7 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 11,
+    version: 12,
     // Estado anterior à Fase 18 ganha o visual completo aprovado.
     performance: raw.performance ?? "completo",
     // Estado anterior à Fase 13 ganha a transmissão padrão
@@ -1275,6 +1316,11 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     typeof rawSettings === "object" &&
     "backup" in (rawSettings as Record<string, unknown>)
   );
+  const followAbsent = !(
+    rawSettings &&
+    typeof rawSettings === "object" &&
+    "followAlong" in (rawSettings as Record<string, unknown>)
+  );
   return {
     themesAbsent,
     audioAbsent,
@@ -1284,6 +1330,7 @@ export function parseLocalStateMessage(value: unknown): LocalStateMessage | null
     streamAbsent,
     syncAbsent,
     backupAbsent,
+    followAbsent,
     type: "local-state",
     originId: parsed.data.originId,
     contextId: parsed.data.contextId,

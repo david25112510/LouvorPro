@@ -15,6 +15,7 @@ import {
 import type { StageImmediate } from "@/lib/stage-monitor";
 import type { StreamImmediate } from "@/lib/stream";
 import type {
+  FollowProjection,
   OperatorMode,
   OutputSettings,
   PerformanceTier,
@@ -62,9 +63,21 @@ export function useLiveProjection(input: {
   stream?: StreamImmediate;
   /** Desempenho (Fase 18): nível deste computador, vale na hora. */
   performance?: PerformanceTier;
+  /** Letra no celular (D31): QR entre músicas, vale na hora. */
+  followAlong?: FollowProjection;
 }) {
-  const { preview, mode, churchLogo, outputs, audio, stage, remote, stream, performance } =
-    input;
+  const {
+    preview,
+    mode,
+    churchLogo,
+    outputs,
+    audio,
+    stage,
+    remote,
+    stream,
+    performance,
+    followAlong,
+  } = input;
   const [commands, setCommands] =
     useState<LiveCommands>(DEFAULT_LIVE_COMMANDS);
   const [liveState, setLiveState] = useState<ProjectionState | null>(null);
@@ -84,6 +97,7 @@ export function useLiveProjection(input: {
     remote?: RemoteProjection;
     stream?: StreamImmediate;
     performance?: PerformanceTier;
+    followAlong?: FollowProjection;
   } | null>(null);
   if (
     lastResolution === null ||
@@ -96,7 +110,8 @@ export function useLiveProjection(input: {
     lastResolution.stage !== stage ||
     lastResolution.remote !== remote ||
     lastResolution.stream !== stream ||
-    lastResolution.performance !== performance
+    lastResolution.performance !== performance ||
+    lastResolution.followAlong !== followAlong
   ) {
     const first = lastResolution === null;
     setLastResolution({
@@ -110,6 +125,7 @@ export function useLiveProjection(input: {
       remote,
       stream,
       performance,
+      followAlong,
     });
     setLiveState((previous) =>
       resolveLiveState({
@@ -124,6 +140,7 @@ export function useLiveProjection(input: {
         remote,
         stream,
         performance,
+        followAlong,
       }),
     );
   }
@@ -178,9 +195,21 @@ export function useLiveProjection(input: {
         remote,
         stream,
         performance,
+        followAlong,
       }),
     );
-  }, [audio, churchLogo, commands, outputs, performance, preview, remote, stage, stream]);
+  }, [
+    audio,
+    churchLogo,
+    commands,
+    followAlong,
+    outputs,
+    performance,
+    preview,
+    remote,
+    stage,
+    stream,
+  ]);
 
   /** Backup importado: comandos zerados e ao vivo renasce da prévia. */
   const resetLive = useCallback(() => {

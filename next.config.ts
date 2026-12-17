@@ -44,6 +44,16 @@ const nextConfig: NextConfig = desktop
           { source: "/:path*", headers: securityHeadersFor("administrativo") },
           { source: "/projecao", headers: securityHeadersFor("projecao") },
           { source: "/projecao/:path*", headers: securityHeadersFor("projecao") },
+          // D31: página pública da congregação — mesmos headers do
+          // administrativo (CSP fechada, sem moldura) e fora de
+          // buscadores: o endereço é para quem está na igreja.
+          {
+            source: "/acompanhar",
+            headers: [
+              ...securityHeadersFor("administrativo"),
+              { key: "X-Robots-Tag", value: "noindex, nofollow" },
+            ],
+          },
           { source: "/api/:path*", headers: securityHeadersFor("api") },
         ];
       },
