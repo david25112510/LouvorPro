@@ -1,6 +1,6 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
-  "description": "Operador (janela main): abrir/focar/fechar as saídas, monitores, diálogos de arquivo do backup, atalhos globais opt-in e o canal de eventos com as projeções. Nada além disso — sem shell, sem acesso livre ao disco, sem rede arbitrária.",
+  "description": "Operador (janela main): saídas, monitores, diálogos, atalhos, canal de projeção e servidor LAN opt-in com IPC restrito. Sem shell, sem acesso livre ao disco.",
   "identifier": "default",
   "permissions": [
     "core:window:default",
@@ -23,7 +23,10 @@
     "global-shortcut:allow-register",
     "global-shortcut:allow-unregister",
     "global-shortcut:allow-is-registered",
-    "global-shortcut:allow-unregister-all"
+    "global-shortcut:allow-unregister-all",
+    "allow-lan-start",
+    "allow-lan-stop",
+    "allow-lan-reply"
   ],
   "windows": [
     "main"

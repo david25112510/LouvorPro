@@ -139,6 +139,8 @@ jobs:
         run: npm run desktop:front
       - name: Compila o aplicativo e os instaladores
         run: npm run desktop:build
+      - name: Testes nativos do transporte LAN
+        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --release
       - name: Publica instaladores como artefatos
         uses: actions/upload-artifact@v4
         with:

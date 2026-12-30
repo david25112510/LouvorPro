@@ -12,9 +12,12 @@ import {
   Button,
   Card,
   CardTitle,
+  Input,
   Select,
   StatusBadge,
 } from "@/components/ui";
+import { QrCode } from "@/components/follow/QrCode";
+import { isDesktop } from "@/lib/platform/api";
 import type { RemoteOperatorState } from "@/hooks/useRemoteOperator";
 import {
   REMOTE_LIMITS,
@@ -66,6 +69,12 @@ export function RemotePanel({
   const config = settings.remote;
   const [now, setNow] = useState(() => Date.now());
   const [roleDrafts, setRoleDrafts] = useState<Record<string, RemoteRole>>({});
+  const [desktop, setDesktop] = useState(false);
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- detecção da casca nativa no cliente
+    setDesktop(isDesktop());
+  }, []);
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
@@ -84,8 +93,15 @@ export function RemotePanel({
   const codeRemainingSec = remote.pairingCode
     ? Math.max(0, Math.ceil((remote.pairingCode.expiresAt - now) / 1000))
     : 0;
-  const remoteUrl =
-    typeof window !== "undefined" ? `${window.location.origin}/remoto` : "/remoto";
+  const remoteUrl = remote.url;
+  const copyUrl = async () => {
+    if (!remoteUrl) return;
+    try {
+      await navigator.clipboard.writeText(remoteUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch { setCopied(false); }
+  };
 
   return (
     <Card as="section" aria-label="Controle remoto" className="mb-6">
@@ -111,6 +127,14 @@ export function RemotePanel({
         expiração e revogação imediata. Sem servidor acessível, o controle
         continua nesta máquina, como sempre.
       </p>
+      {desktop && (
+        <p className="mt-2 text-sm text-texto-suave">
+          No aplicativo Windows, ative a rede local e conecte o celular ao
+          mesmo Wi-Fi do PC. Não precisa de internet, conta ou servidor
+          externo. Se o Windows solicitar, permita apenas redes privadas.
+          Use uma rede de confiança (HTTP local sem criptografia).
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-end gap-4">
         <Button
@@ -120,7 +144,7 @@ export function RemotePanel({
         >
           {config.enabled
             ? "Desligar e cortar sessões"
-            : "Ligar controle remoto"}
+            : desktop ? "Ativar rede local — controle remoto" : "Ligar controle remoto"}
         </Button>
         <Select
           label="Papel padrão ao aprovar"
@@ -169,11 +193,9 @@ export function RemotePanel({
       )}
       {config.enabled && remote.status === "sem-servidor" && (
         <Alert tone="alerta" className="mt-4">
-          Este endereço não tem o servidor do LouvorPro respondendo (modo
-          local sem servidor). Para usar o remoto, rode o app em servidor —
-          na nuvem ou no computador da igreja na rede local — e abra o
-          operador e o celular pelo mesmo endereço. Guia no manual
-          (docs/USER_GUIDE.md, “Controle remoto”).
+          {desktop
+            ? remote.error || "Não foi possível iniciar a rede local. Confira a conexão privada e permita o app no Firewall do Windows, se solicitado."
+            : "Este endereço não tem o servidor do LouvorPro respondendo. Use o app em servidor na nuvem ou na rede da igreja e abra o celular pelo mesmo endereço."}
         </Alert>
       )}
       {config.enabled && remote.status === "outra-aba" && (
@@ -201,6 +223,24 @@ export function RemotePanel({
 
       {config.enabled && remote.status === "principal" && (
         <>
+          {remoteUrl && (
+            <div className="mt-5 flex flex-wrap items-center gap-4 rounded-cartao border border-linha bg-superficie-fundo p-4">
+              <QrCode value={remoteUrl} size={144} label="QR code do controle remoto" />
+              <div className="min-w-64 flex-1">
+                <p className="font-bold text-texto">Abrir controle remoto no celular</p>
+                <p className="mt-1 text-sm text-texto-suave">
+                  Aponte a câmera para o QR. O endereço não concede acesso:
+                  gere o código de pareamento e aprove o aparelho abaixo.
+                </p>
+                <div className="mt-3 flex flex-wrap items-end gap-2">
+                  <Input label="Endereço do controle remoto" value={remoteUrl}
+                    readOnly onFocus={(event) => event.target.select()}
+                    wrapperClassName="min-w-64 flex-1" />
+                  <Button onClick={() => void copyUrl()}>{copied ? "Link copiado" : "Copiar link"}</Button>
+                </div>
+              </div>
+            </div>
+          )}
           <div className="mt-5 flex flex-wrap items-center gap-4 rounded-cartao border border-linha bg-superficie-fundo p-4">
             {remote.pairingCode ? (
               <>
@@ -217,7 +257,7 @@ export function RemotePanel({
                   <p className="mt-1 text-sm text-texto-suave">
                     Expira em {Math.floor(codeRemainingSec / 60)}:
                     {String(codeRemainingSec % 60).padStart(2, "0")} · o
-                    celular abre <strong className="text-texto">{remoteUrl}</strong>{" "}
+                    celular abre <strong className="text-texto">{remoteUrl ?? "o QR acima"}</strong>{" "}
                     e digita o código; você aprova aqui.
                   </p>
                 </div>
