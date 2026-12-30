@@ -545,6 +545,9 @@ body {
 
 @media (min-width: 1120px) and (min-height: 630px) {
   .operator-shell {
+    /* A animação de entrada com translateY cria rolagem temporária fora
+       dos 100dvh e move comandos durante a operação. Mesa fixa é estável. */
+    animation: none;
     display: flex;
     flex-direction: column;
     max-width: none;

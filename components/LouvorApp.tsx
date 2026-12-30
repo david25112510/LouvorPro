@@ -1982,7 +1982,7 @@ export function LouvorApp() {
   return (
     <main
       id="conteudo"
-      className={`animate-surgir mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto ${operatorFocused ? "operator-shell" : ""}`}
+      className={`mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto ${operatorFocused ? "operator-shell" : "animate-surgir"}`}
     >
       <a href="#conteudo" className="skip-link">
         Pular para o conteúdo
