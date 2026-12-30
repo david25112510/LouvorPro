@@ -178,3 +178,53 @@ export function consumeRecoveryCode(
   if (index < 0) return null;
   return hashes.filter((_, i) => i !== index);
 }
+
+/** Estado de segurança lido antes de verificar a senha/código. */
+interface MfaAccountState {
+  passwordHash: string;
+  mfaEnabledAt?: Date | null;
+  mfaSecretEnc?: string | null;
+  mfaLastUsedStep?: number | null;
+  mfaRecoveryHashes?: unknown;
+}
+
+/** Compare-and-set: uma prova não autoriza outra configuração de MFA/senha. */
+export function mfaAccountWhere(row: MfaAccountState) {
+  return {
+    passwordHash: row.passwordHash,
+    mfaEnabledAt: row.mfaEnabledAt ?? null,
+    mfaSecretEnc: row.mfaSecretEnc ?? null,
+  };
+}
+
+/** A prova só é consumida se a atualização condicional no banco ganhar a corrida. */
+export function mfaFactorProof(row: MfaAccountState, code: string, nowMs = Date.now()) {
+  if (!row.mfaEnabledAt) return null;
+  const secret = row.mfaSecretEnc ? decryptMfaSecret(row.mfaSecretEnc) : null;
+  const step = secret ? verifyTotp({
+    secretBase32: secret,
+    code,
+    nowMs,
+    lastUsedStep: row.mfaLastUsedStep ?? null,
+  }) : null;
+  if (step !== null) {
+    return {
+      where: {
+        ...mfaAccountWhere(row),
+        OR: [{ mfaLastUsedStep: null }, { mfaLastUsedStep: { lt: step } }],
+      },
+      data: { mfaLastUsedStep: step },
+      recoveryRemaining: null,
+    };
+  }
+  const hashes = Array.isArray(row.mfaRecoveryHashes) &&
+    row.mfaRecoveryHashes.every((value): value is string => typeof value === "string")
+    ? row.mfaRecoveryHashes : [];
+  const remaining = consumeRecoveryCode(hashes, code);
+  if (!remaining) return null;
+  return {
+    where: { ...mfaAccountWhere(row), mfaRecoveryHashes: { equals: hashes } },
+    data: { mfaRecoveryHashes: remaining },
+    recoveryRemaining: remaining.length,
+  };
+}

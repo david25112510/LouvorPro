@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { isLocked } from "@/lib/accounts";
 import {
-  clearFailedLogins,
   clientIp,
   createSession,
   findUserByEmail,
@@ -12,11 +11,9 @@ import { checkRateLimit } from "@/lib/server/rate-limit";
 import { recordAudit } from "@/lib/server/audit";
 import { purgeIfDeletionDue } from "@/lib/server/privacy";
 import {
-  consumeRecoveryCode,
-  decryptMfaSecret,
-  verifyTotp,
+  mfaAccountWhere,
+  mfaFactorProof,
 } from "@/lib/server/mfa";
-import { getDb } from "@/lib/server/db";
 import {
   databaseErrorResponse, databaseUnavailable, jsonError, readJson } from "@/lib/server/http";
 import { firstZodError, loginSchema } from "@/lib/server/validation";
@@ -77,66 +74,38 @@ export async function POST(request: Request) {
       }
       return jsonError(401, "E-mail ou senha inválidos.");
     }
-    // Saneamento P1-6: segundo fator, quando ativado na conta.
-    if (user.mfaEnabledAt && user.mfaSecretEnc) {
-      if (!mfaCode) {
-        return NextResponse.json(
-          {
-            error:
-              "Informe o código do aplicativo autenticador (ou um código de recuperação).",
-            mfaRequired: true,
-          },
-          { status: 401 },
-        );
-      }
-      const secret = decryptMfaSecret(user.mfaSecretEnc);
-      const step = secret
-        ? verifyTotp({
-            secretBase32: secret,
-            code: mfaCode,
-            nowMs: Date.now(),
-            lastUsedStep: user.mfaLastUsedStep ?? null,
-          })
-        : null;
-      const db = await getDb();
-      if (step !== null) {
-        await db.user.updateMany({
-          where: { id: user.id },
-          data: { mfaLastUsedStep: step },
-        });
-      } else {
-        const hashes = Array.isArray(user.mfaRecoveryHashes)
-          ? (user.mfaRecoveryHashes as string[])
-          : [];
-        const remaining = consumeRecoveryCode(hashes, mfaCode);
-        if (!remaining) {
-          await registerFailedLogin(user);
-          await recordAudit({
-            userId: user.id,
-            action: "conta.mfa-falha",
-            entity: "User",
-            entityId: user.id,
-          });
-          return NextResponse.json(
-            { error: "Código de verificação inválido.", mfaRequired: true },
-            { status: 401 },
-          );
-        }
-        await db.user.updateMany({
-          where: { id: user.id },
-          data: { mfaRecoveryHashes: remaining },
-        });
-        await recordAudit({
-          userId: user.id,
-          action: "conta.mfa-recuperacao-usada",
-          entity: "User",
-          entityId: user.id,
-          metadata: { restantes: remaining.length },
-        });
-      }
+    // Um MFA marcado como ativo nunca é ignorado por segredo ausente
+    // ou inválido; ainda é possível usar um código de recuperação válido.
+    const mfaRequired = Boolean(user.mfaEnabledAt);
+    if (mfaRequired && !mfaCode) {
+      return NextResponse.json(
+        { error: "Informe o código do aplicativo autenticador (ou um código de recuperação).", mfaRequired: true },
+        { status: 401 },
+      );
     }
-    await clearFailedLogins(user.id);
-    await createSession(user.id, request);
+    const proof = mfaRequired && mfaCode ? mfaFactorProof(user, mfaCode) : null;
+    if (mfaRequired && !proof) {
+      await registerFailedLogin(user);
+      await recordAudit({ userId: user.id, action: "conta.mfa-falha", entity: "User", entityId: user.id });
+      return NextResponse.json({ error: "Código de verificação inválido.", mfaRequired: true }, { status: 401 });
+    }
+    // O consumo do código, a validação do estado atual da conta e a
+    // criação da sessão ocorrem juntos. Replay/alteração concorrente falha.
+    const created = await createSession(user.id, request, proof ?? {
+      where: mfaAccountWhere(user), data: {},
+    });
+    if (!created) {
+      return NextResponse.json(
+        { error: mfaRequired ? "Código de verificação inválido ou já utilizado." : "E-mail ou senha inválidos.", ...(mfaRequired ? { mfaRequired: true } : {}) },
+        { status: 401 },
+      );
+    }
+    if (proof?.recoveryRemaining != null) {
+      await recordAudit({
+        userId: user.id, action: "conta.mfa-recuperacao-usada", entity: "User", entityId: user.id,
+        metadata: { restantes: proof.recoveryRemaining },
+      });
+    }
     await recordAudit({
       userId: user.id,
       action: "conta.login",

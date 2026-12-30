@@ -8,7 +8,10 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
 
-Nenhuma mudança posterior registrada.
+### Segurança — MFA e bloqueio concorrente (D47)
+
+- MFA ativo não pode ser reiniciado apenas com senha. Desativação exige senha e código novo ou recuperação válida; TOTP e recuperação são consumidos atomicamente com a sessão de login, sem reutilização concorrente.
+- Incrementos de falhas e bloqueio progressivo são atômicos, e MFA ativo sem segredo legível não libera login por senha. Regressões de API com PostgreSQL real exercitam os fluxos legítimos e as corridas.
 
 ## [0.2.1] — 2026-12-30
 

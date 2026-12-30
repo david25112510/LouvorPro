@@ -129,11 +129,12 @@ function sessionCookieOptions(expiresAt: Date) {
 export async function createSession(
   userId: string,
   request?: Request,
-): Promise<void> {
+  loginProof?: { where: Record<string, unknown>; data: Record<string, unknown> },
+): Promise<boolean> {
   const db = await getDb();
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
-  await db.session.create({
+  const session = {
     data: {
       userId,
       tokenHash: hashSecretValue(token),
@@ -143,7 +144,27 @@ export async function createSession(
       ),
       lastSeenAt: new Date(),
     },
-  });
+  };
+  if (loginProof) {
+    // Consumir MFA, zerar tentativas e criar sessão é uma única transação.
+    // Sem prova atual (senha alterada, novo MFA, bloqueio, replay), nenhuma
+    // sessão é criada ou cookie enviado.
+    const created = await db.$transaction(async (tx) => {
+      const changed = (await tx.user.updateMany({
+        where: {
+          id: userId,
+          AND: [loginProof.where, { OR: [{ lockedUntil: null }, { lockedUntil: { lte: new Date() } }] }],
+        },
+        data: { ...loginProof.data, failedLoginCount: 0, lockedUntil: null },
+      })) as { count: number };
+      if (changed.count !== 1) return false;
+      await tx.session.create(session);
+      return true;
+    });
+    if (!created) return false;
+  } else {
+    await db.session.create(session);
+  }
   // Limpeza oportunista das sessões vencidas desta conta (Fase 15):
   // a tabela não cresce sem fim e nenhum acesso vigente é cortado.
   await db.session
@@ -158,6 +179,7 @@ export async function createSession(
     .catch(() => undefined);
   const store = await cookies();
   store.set(SESSION_COOKIE, token, sessionCookieOptions(expiresAt));
+  return true;
 }
 
 export async function destroySession(): Promise<void> {
@@ -339,30 +361,29 @@ export function clientIp(request: Request): string {
 
 /** Registra uma falha de login e aplica o bloqueio progressivo. */
 export async function registerFailedLogin(user: UserRow): Promise<number> {
-  const failures = (user.failedLoginCount ?? 0) + 1;
-  const minutes = lockoutMinutes(failures);
   const db = await getDb();
-  await db.user
-    .updateMany({
+  return db.$transaction(async (tx) => {
+    // A primeira escrita obtém o lock da linha até o commit. Todas as
+    // tentativas concorrentes incrementam o contador real, não o snapshot.
+    const changed = (await tx.user.updateMany({
+      where: { id: user.id, passwordHash: user.passwordHash },
+      data: { failedLoginCount: { increment: 1 } },
+    })) as { count: number };
+    if (changed.count !== 1) return 0;
+    const row = (await tx.user.findUnique({
       where: { id: user.id },
-      data: {
-        failedLoginCount: failures,
-        lockedUntil:
-          minutes > 0 ? new Date(Date.now() + minutes * 60 * 1000) : null,
-      },
-    })
-    .catch(() => undefined);
-  return minutes;
-}
-
-export async function clearFailedLogins(userId: string): Promise<void> {
-  const db = await getDb();
-  await db.user
-    .updateMany({
-      where: { id: userId },
-      data: { failedLoginCount: 0, lockedUntil: null },
-    })
-    .catch(() => undefined);
+      select: { failedLoginCount: true, lockedUntil: true },
+    })) as { failedLoginCount: number; lockedUntil: Date | null };
+    const minutes = lockoutMinutes(row.failedLoginCount);
+    if (minutes > 0) {
+      const deadline = new Date(Date.now() + minutes * 60 * 1000);
+      await tx.user.updateMany({
+        where: { id: user.id },
+        data: { lockedUntil: row.lockedUntil && row.lockedUntil > deadline ? row.lockedUntil : deadline },
+      });
+    }
+    return minutes;
+  });
 }
 
 // ------------------------------------------------------- tokens de conta
