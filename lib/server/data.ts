@@ -375,7 +375,7 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // a preferência da letra no celular na nuvem. Código/endereço da
     // sala e leitores nunca sobem por aqui (são do servidor).
     followAlong: settings.followAlong,
-    // D36: cliente antigo não envia church — undefined preserva a
+    // D39: cliente antigo não envia church — undefined preserva a
     // chave Pix gravada na nuvem.
     church: settings.church,
   };

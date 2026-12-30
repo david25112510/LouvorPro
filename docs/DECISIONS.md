@@ -1264,7 +1264,54 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   projetor real e desempenho é o bloco 12 de `docs/PILOT.md`, não
   executado.
 
-## D34 — Cifras para músicos: ChordPro na frase, só palco/celular, transposição de exibição
+## D34 — CI: atualizar dependências vulneráveis sem upgrade major especulativo
+
+- **Data:** 2026-12-30.
+- **Contexto:** o CI nº 2, commit `63bd4a9`, apontou `mysql2` 3.24.4
+  (GHSA-f763-mv98-7rv9, alta), trazido por `prisma` 7.10.1, e
+  `minimatch` 11.0.13 (GHSA-p9q2-3w37-w9wr, moderada), transitivo do
+  TypeScript ESLint. O produto usa PostgreSQL, não MySQL; ainda assim
+  a dependência da CLI precisa ser corrigida. O upgrade major sugerido
+  automaticamente pelo npm alteraria a família do Prisma.
+- **Decisão:** manter Prisma 7 e aplicar override exclusivamente a
+  `prisma` → `mysql2` 3.25.0 (versão corrigida), atualizar o `minimatch`
+  no intervalo compatível do pacote pai, e versionar o lockfile gerado
+  pelo npm. Manter `npm audit --audit-level=high` sem exceções.
+  Remover o override quando uma versão compatível do Prisma incorporar
+  a dependência corrigida; reavaliar em cada atualização pertinente.
+- **Consequência:** a auditoria pode ser limpa sem migrar schema/cliente
+  ou desabilitar verificações. Os PRs do Dependabot que não resolvem a
+  causa ou não passam o próprio CI continuam isolados para revisão.
+
+## D35 — CI: fixture realista e asserções sobre saídas de projeção
+
+- **Data:** 2026-12-30.
+- **Contexto:** a primeira integração real recebeu HTTP 400 antes da
+  sincronização, porque o snapshot de teste enviava `settings: {}`;
+  no navegador o `body` sem caixa de layout não ficava visível apesar
+  da saída de projeção fixa na viewport.
+- **Decisão:** usar as preferências padrão do domínio no caso válido e
+  conservar uma verificação explícita de rejeição do snapshot inválido;
+  testar concorrência, deduplicação e remoção no banco isolado. No E2E,
+  verificar elementos reais da saída e o comportamento do operador,
+  em vez de usar a caixa do `body` como indicador de carregamento.
+- **Consequência:** os testes exercitam os contratos de produção e não
+  flexibilizam a validação de entrada, segurança ou fluxos de projeção.
+
+## D36 — Exportação desktop independente da terminação de linha
+
+- **Data:** 2026-12-30.
+- **Contexto:** o checkout Windows usa CRLF; a transformação da rota
+  `/privacidade` na cópia temporária só reconhecia LF e a proteção contra
+  `force-dynamic` interrompia o empacotamento.
+- **Decisão:** reconhecer ambas as terminações e preservar o texto e a
+  terminação da página original na transformação da cópia; testar LF e
+  CRLF sem alterar a rota web nem a proteção de outras rotas dinâmicas.
+- **Consequência:** a exportação estática pode ser executada em Linux e
+  Windows pelo mesmo script; a compilação e a homologação com WebView2 e
+  segundo monitor seguem requisitos separados.
+
+## D37 — Cifras para músicos: ChordPro na frase, só palco/celular, transposição de exibição
 
 - **Data:** 2026-12-30 (pedido do David, cinco funcionalidades novas
   inspiradas em pesquisa de projetos abertos; nenhuma linha copiada
@@ -1293,7 +1340,7 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   acorde, tablatura nem transposição automática por tom alvo;
   homologação com a banda no retorno real é piloto, não executado.
 
-## D35 — Colar letra vira slides: detecção de seções e quebra configurável
+## D38 — Colar letra vira slides: detecção de seções e quebra configurável
 
 - **Data:** 2026-12-30 (mesmo pedido).
 - **Decisão:** `lib/lyrics-slides.ts` transforma texto colado em
@@ -1307,7 +1354,7 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   normalização); letra com formatação exótica pede ajuste manual,
   como sempre foi.
 
-## D36 — QR do Pix e de evento no telão: payload local, sem serviço externo
+## D39 — QR do Pix e de evento no telão: payload local, sem serviço externo
 
 - **Data:** 2026-12-30 (mesmo pedido).
 - **Decisão:**
@@ -1333,7 +1380,7 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   sem recorrência/alarme; conferir a chave com a tesouraria e
   testar o QR com o banco antes do culto é parte do piloto.
 
-## D37 — Checagem de prontidão pré-culto: relatório para voluntário, sem bloquear
+## D40 — Checagem de prontidão pré-culto: relatório para voluntário, sem bloquear
 
 - **Data:** 2026-12-30 (mesmo pedido).
 - **Decisão:** botão "Verificar culto" no editor do plano roda
@@ -1351,7 +1398,7 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   é conferência de dados, não substitui passar o culto no
   equipamento real (piloto).
 
-## D38 — Importadores externos: OpenLyrics, PowerPoint e PDF com prévia
+## D41 — Importadores externos: OpenLyrics, PowerPoint e PDF com prévia
 
 - **Data:** 2026-12-30 (mesmo pedido).
 - **Decisão:** `lib/importers.ts` lê arquivo do próprio usuário —
@@ -1361,7 +1408,7 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   FlateDecode) — sempre caindo na mesma prévia com duplicadas
   sinalizadas da importação existente; nada é sobrescrito. Limites
   de tamanho/quantidade e erro claro em pt-BR quando o arquivo não
-  é do formato ou não tem texto extraível. ChordPro é o D34.
+  é do formato ou não tem texto extraível. ChordPro é o D37.
 - **Limites honestos:** PDF escaneado (imagem), fontes com
   codificação própria/CMap complexo e PPTX com texto só em imagem
   não extraem — a mensagem diz isso e sugere colar a letra. Sem

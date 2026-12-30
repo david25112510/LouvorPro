@@ -776,7 +776,7 @@ test("ProjectionState segue v10 retrocompatível (sem campo novo)", () => {
     phraseKey: "teste",
     updatedAt: Date.parse(T0),
   });
-  assert.equal(parsed?.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(parsed?.version, 15); // D37–D41: estado normaliza para v15
 });
 
 // ------------------------------------------- repositório com localStorage

@@ -268,7 +268,7 @@ test("migrations: banco vazio sobe do zero (toda tabela é criada)", () => {
       `migration criando ${table}`,
     );
   }
-  // Histórico ordenado e terminando em cifras/oferta/evento (D34/D36).
+  // Histórico ordenado e terminando em cifras/oferta/evento (D37/D39).
   assert.equal(migrationDirs[0], "20261212210000_fase3_conta_nuvem");
   assert.equal(
     migrationDirs[migrationDirs.length - 1],

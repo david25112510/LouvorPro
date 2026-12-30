@@ -127,7 +127,7 @@ export function ServicePlanEditor({
   mediaAssets?: readonly MediaAsset[];
   mediaLoaded?: boolean;
   onOpenMediaLibrary?: () => void;
-  /** D37: contraste do tema padrão, para a checagem pré-culto. */
+  /** D40: contraste do tema padrão, para a checagem pré-culto. */
   themeContrastRatio?: number;
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");

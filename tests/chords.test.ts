@@ -17,7 +17,7 @@ import { parseSongs, parseProjectionState } from "../lib/schemas";
 import { chordLineForRole } from "../lib/stage-monitor";
 import type { ProjectionState } from "../lib/types";
 
-test("D34: token de acorde válido x marcador de seção", () => {
+test("D37: token de acorde válido x marcador de seção", () => {
   for (const ok of ["G", "Bb7M", "F#m7", "G/B", "D/F#", "Asus4", "C#dim", "N.C."]) {
     assert.equal(isChordToken(ok), true, ok);
   }
@@ -26,7 +26,7 @@ test("D34: token de acorde válido x marcador de seção", () => {
   }
 });
 
-test("D34: transposição de acorde, baixo e tom", () => {
+test("D37: transposição de acorde, baixo e tom", () => {
   assert.equal(transposeChord("G", 2), "A");
   assert.equal(transposeChord("Bb7M", 2), "C7M");
   assert.equal(transposeChord("G/B", 2), "A/C#");
@@ -41,7 +41,7 @@ test("D34: transposição de acorde, baixo e tom", () => {
   );
 });
 
-test("D34: letra limpa e exibição alinhada", () => {
+test("D37: letra limpa e exibição alinhada", () => {
   assert.equal(stripChords("[G]Santo, [D]santo é o Senhor"), "Santo, santo é o Senhor");
   assert.equal(hasChords("[G]Santo"), true);
   assert.equal(hasChords("[Refrão] Santo"), false);
@@ -65,7 +65,7 @@ const CHORDPRO = `{title: Santo é o Senhor}
 [G]Aleluia, [D]aleluia
 `;
 
-test("D34: ChordPro com diretivas, seções e cifras por frase", () => {
+test("D37: ChordPro com diretivas, seções e cifras por frase", () => {
   const parsed = parseChordPro(CHORDPRO);
   assert.ok(parsed);
   assert.equal(parsed.title, "Santo é o Senhor");
@@ -88,7 +88,7 @@ test("D34: ChordPro com diretivas, seções e cifras por frase", () => {
   assert.equal(again.phrases[0].chords, parsed.phrases[0].chords);
 });
 
-test("D34: texto comum não é ChordPro", () => {
+test("D37: texto comum não é ChordPro", () => {
   assert.equal(parseChordPro("Santo é o Senhor\nAleluia"), null);
   assert.equal(parseChordPro(""), null);
 });
@@ -126,7 +126,7 @@ function liveStateWithChords(): ProjectionState {
   };
 }
 
-test("D34: cifra só no retorno de palco (isolamento por papel)", () => {
+test("D37: cifra só no retorno de palco (isolamento por papel)", () => {
   const state = liveStateWithChords();
   assert.equal(chordLineForRole(state, "stage")?.current, "[A]Santo, [E]santo é o Senhor");
   assert.equal(chordLineForRole(state, "main"), null);
@@ -134,7 +134,7 @@ test("D34: cifra só no retorno de palco (isolamento por papel)", () => {
   assert.equal(chordLineForRole(state, "mobile"), null);
 });
 
-test("D34: cifra no celular só com a opção do operador ligada", () => {
+test("D37: cifra no celular só com a opção do operador ligada", () => {
   const state = liveStateWithChords();
   const congregacao = publicStateFromProjection(state);
   assert.equal(congregacao.chordLine, undefined);
@@ -149,7 +149,7 @@ test("D34: cifra no celular só com a opção do operador ligada", () => {
   assert.equal(emergencia.chordLine, undefined);
 });
 
-test("D34: cifra sobrevive à leitura saneada; música antiga migra", () => {
+test("D37: cifra sobrevive à leitura saneada; música antiga migra", () => {
   const parsed = parseChordPro(CHORDPRO);
   assert.ok(parsed);
   const song = chordProToSong(parsed, "2026-12-30T00:00:00.000Z");
@@ -163,7 +163,7 @@ test("D34: cifra sobrevive à leitura saneada; música antiga migra", () => {
   assert.equal(migrada.title, song.title);
 });
 
-test("D34/D36: estado v15 com oferta/evento saneia; v14 continua válido", () => {
+test("D37/D39: estado v15 com oferta/evento saneia; v14 continua válido", () => {
   const base = liveStateWithChords();
   const oferta = parseProjectionState({
     ...base,

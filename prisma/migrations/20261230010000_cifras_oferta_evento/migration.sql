@@ -1,4 +1,4 @@
--- D34/D36: cifras por frase, item de oferta (Pix)/evento e dados da
+-- D37/D39: cifras por frase, item de oferta (Pix)/evento e dados da
 -- igreja nas preferências. Aditiva: colunas novas anuláveis/com
 -- padrão seguro; contas e cultos existentes migram sem perda e
 -- cliente antigo ignora os campos novos.

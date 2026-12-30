@@ -1445,7 +1445,7 @@ No aplicativo:
 Detalhes, limites e o passo a passo completo: `docs/DESKTOP.md`.
 
 
-## Cifras, slides automáticos, oferta/evento e verificação (D34–D38)
+## Cifras, slides automáticos, oferta/evento e verificação (D37–D41)
 
 ### Cifras para os músicos
 

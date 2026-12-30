@@ -53,7 +53,7 @@ export function ImportPanel({
   const previewPasted = () => {
     const trimmed = pasted.trim();
     if (!trimmed) return;
-    // D34: texto ChordPro colado (diretivas/acordes) entra com cifra.
+    // D37: texto ChordPro colado (diretivas/acordes) entra com cifra.
     const chordPro = parseChordPro(trimmed);
     if (chordPro) {
       showPreview([chordProToSong(chordPro)], "ChordPro");
@@ -72,7 +72,7 @@ export function ImportPanel({
 
   const previewFile = async (file: File) => {
     const name = file.name.toLowerCase();
-    // D38: formatos externos (OpenLyrics/PowerPoint/PDF) são binários
+    // D41: formatos externos (OpenLyrics/PowerPoint/PDF) são binários
     // ou XML — leitura por bytes, prévia igual à dos demais.
     if (
       name.endsWith(".xml") ||
@@ -110,7 +110,7 @@ export function ImportPanel({
       setFeedback({ kind: "erro", message: "Não consegui ler este arquivo." });
       return;
     }
-    // D34: arquivo ChordPro (.cho/.chordpro ou .txt com diretivas).
+    // D37: arquivo ChordPro (.cho/.chordpro ou .txt com diretivas).
     const chordPro = parseChordPro(text);
     if (chordPro) {
       showPreview([chordProToSong(chordPro)], "ChordPro");

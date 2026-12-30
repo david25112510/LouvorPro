@@ -9,28 +9,39 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
-### Adicionado (Cifras, slides automáticos, Pix/evento, prontidão e importadores, 2026-12-30 — decisões D34–D38)
+### Corrigido (CI e empacotamento Windows, 2026-12-30)
 
-- **Cifras para músicos (D34):** cifra ChordPro por frase
+- Atualização das dependências transitivas vulneráveis sem reduzir o nível
+  da auditoria; correção da exportação estática desktop em checkouts CRLF.
+- Testes de integração com snapshot válido e cobertura explícita da
+  rejeição de entrada inválida, concorrência e deduplicação; E2E das
+  saídas de projeção verifica o conteúdo real em vez do `body`.
+- O instalador Windows permanece sem assinatura de código; o resultado
+  do build deve ser confirmado nos artefatos do GitHub Actions, e a
+  homologação em equipamento real continua necessária.
+
+### Adicionado (Cifras, slides automáticos, Pix/evento, prontidão e importadores, 2026-12-30 — decisões D37–D41)
+
+- **Cifras para músicos (D37):** cifra ChordPro por frase
   (`[G]palavra`), editável na música e importável de
   `.cho`/`.chordpro`; aparece **só no retorno de palco** e, se o
   operador ligar, no celular do músico — nunca no telão nem na
   transmissão. Transposição −/+ meio tom só de exibição.
-- **Colar letra → slides (D35):** no editor, gerar slides
+- **Colar letra → slides (D38):** no editor, gerar slides
   automáticos detectando verso/refrão/ponte e refrão repetido,
   com prévia editável antes de salvar.
-- **Oferta Pix e evento no telão (D36):** itens novos do plano com
+- **Oferta Pix e evento no telão (D39):** itens novos do plano com
   QR gerado 100% localmente (BR Code estático, valor sugerido,
   meta com termômetro; evento vira QR de agenda iCalendar). Chave
   da igreja em Configurações › Igreja / Pix.
-- **Verificar culto (D37):** checagem pré-culto no plano (música,
+- **Verificar culto (D40):** checagem pré-culto no plano (música,
   letra, mídia faltando, referência, frase longa, contraste,
   durações) com relatório para voluntário, sem bloquear.
-- **Importadores (D38):** OpenLyrics (.xml), PowerPoint (.pptx) e
+- **Importadores (D41):** OpenLyrics (.xml), PowerPoint (.pptx) e
   PDF entram pela mesma prévia com duplicadas sinalizadas.
 - Estado da projeção v15; migration aditiva
   `20261230010000_cifras_oferta_evento` (cifra, campos de
-  oferta/evento e dados da igreja). Nada publicado ainda.
+  oferta/evento e dados da igreja).
 
 ### Adicionado (Biblioteca de mídia local, 2026-12-17 — decisão D33)
 

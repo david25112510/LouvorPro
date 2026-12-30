@@ -74,7 +74,7 @@ export function defaultFollowAlongSettings(): FollowAlongSettings {
     enabled: false,
     requireCode: false,
     showQrOnScreen: false,
-    // D34: cifra no celular só quando o operador liga (músico).
+    // D37: cifra no celular só quando o operador liga (músico).
     showChords: false,
   };
 }
@@ -209,7 +209,7 @@ export interface FollowPublicState {
   /** Créditos da música (compositores/artista/CCLI), só o cadastrado. */
   creditsLine?: string;
   /**
-   * D34: cifra da frase atual (ChordPro transposta), SOMENTE quando
+   * D37: cifra da frase atual (ChordPro transposta), SOMENTE quando
    * o operador liga "cifra no celular" para o músico. Desligado, o
    * campo não existe no estado público.
    */
@@ -337,7 +337,7 @@ export function publicStateFromProjection(
     ...(creditsLine
       ? { creditsLine: creditsLine.slice(0, FOLLOW_LIMITS.creditsMaxLength) }
       : {}),
-    // D34: a cifra viaja no bloco do palco do estado ao vivo; só
+    // D37: a cifra viaja no bloco do palco do estado ao vivo; só
     // entra no público com a opção do operador ligada.
     ...(options.showChords && state.stage?.chordLine
       ? { chordLine: state.stage.chordLine.slice(0, 2000) }

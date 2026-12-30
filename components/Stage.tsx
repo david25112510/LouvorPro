@@ -1101,7 +1101,7 @@ function PlanStage({
     ? undefined
     : `min(calc(clamp(64px, 13cqw, 190px) * ${fontScale * theme.fontScale}), calc(${32 * fontScale * theme.fontScale}cqh))`;
 
-  // D36: oferta (Pix) e evento (agenda) — QR gerado localmente pelo
+  // D39: oferta (Pix) e evento (agenda) — QR gerado localmente pelo
   // operador (payload pronto no estado); aqui só desenha. Sem payload
   // (chave não cadastrada), estado digno sem quebrar o culto.
   if (plan.kind === "offering" || plan.kind === "event") {

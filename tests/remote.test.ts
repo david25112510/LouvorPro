@@ -680,13 +680,13 @@ test("ProjectionState v9: resumo do remoto saneado; antigo ganha padrão", () =>
       lastCommandLabel: "Avançar (Celular do ministro)",
     },
   });
-  assert.equal(parsed?.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(parsed?.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(parsed?.remote?.connectedDevices, 2);
   assert.equal(parsed?.remote?.lastCommandLabel, "Avançar (Celular do ministro)");
 
   // Estado v8 (sem remote) continua válido e ganha o resumo zerado.
   const old = parseProjectionState({ ...baseState(), version: 8, remote: undefined });
-  assert.equal(old?.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(old?.version, 15); // D37–D41: estado normaliza para v15
   assert.deepEqual(old?.remote, { connectedDevices: 0, pendingDevices: 0 });
 
   // Resumo quebrado saneia campo a campo, sem derrubar o estado.
@@ -717,6 +717,6 @@ test("resumo do remoto é imediato na resolução ao vivo (prévia/congelado)", 
   });
   // Conteúdo congelado não muda, mas o status do remoto vale na hora.
   assert.equal(resolved.phrase, "Ao vivo");
-  assert.equal(resolved.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(resolved.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(resolved.remote?.connectedDevices, 3);
 });

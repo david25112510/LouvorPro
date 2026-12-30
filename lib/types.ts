@@ -9,7 +9,7 @@ export interface Phrase {
    */
   custom?: boolean;
   /**
-   * Cifra da frase em ChordPro simples (D34), ex.: "[G]Santo, [D]santo".
+   * Cifra da frase em ChordPro simples (D37), ex.: "[G]Santo, [D]santo".
    * Só aparece no retorno de palco e, se o operador ligar, na letra
    * no celular do músico — nunca no telão nem na transmissão. A
    * transposição é de exibição e não altera este campo.
@@ -583,10 +583,10 @@ export interface StageMonitorSettings {
   showSection: boolean;
   /** Alerta visual discreto ao estourar o tempo estimado. */
   overtimeAlert: boolean;
-  /** D34: mostrar cifras no retorno de palco (padrão ligado). */
+  /** D37: mostrar cifras no retorno de palco (padrão ligado). */
   showChords?: boolean;
   /**
-   * D34: transposição de exibição das cifras, em semitons (−11–11).
+   * D37: transposição de exibição das cifras, em semitons (−11–11).
    * Vale só para palco/celular do músico; a música salva não muda.
    */
   chordTranspose?: number;
@@ -665,14 +665,14 @@ export interface StageProjection {
   /** Duração estimada total do plano, em segundos. */
   estimatedTotalSec?: number;
   /**
-   * D34: cifra da frase atual (ChordPro já transposta para exibição).
+   * D37: cifra da frase atual (ChordPro já transposta para exibição).
    * Só a saída palco renderiza — telão/transmissão ignoram o campo,
    * como a mensagem exclusiva do palco (D20).
    */
   chordLine?: string;
-  /** D34: cifra da próxima frase, para o músico se preparar. */
+  /** D37: cifra da próxima frase, para o músico se preparar. */
   nextChordLine?: string;
-  /** D34: tom já transposto para exibição no retorno. */
+  /** D37: tom já transposto para exibição no retorno. */
   displayKey?: string;
 }
 
@@ -815,7 +815,7 @@ export interface FollowAlongSettings {
    */
   showQrOnScreen: boolean;
   /**
-   * D34: incluir a cifra da frase no estado público, para o músico
+   * D37: incluir a cifra da frase no estado público, para o músico
    * acompanhar pelo celular. Desligado por padrão — a congregação
    * vê só a letra; ligar é decisão do operador.
    */
@@ -823,7 +823,7 @@ export interface FollowAlongSettings {
 }
 
 /**
- * Dados da igreja para o item de oferta (D36): chave Pix e
+ * Dados da igreja para o item de oferta (D39): chave Pix e
  * identificação do recebedor. Mora nas preferências (viaja em
  * backup/nuvem como as demais), o QR é gerado localmente e nenhum
  * dado sai do aparelho — quem paga é o celular de quem escaneia.
@@ -1125,7 +1125,7 @@ export interface Settings {
   backup: BackupSettings;
   /** Letra no celular (D31); ausente em dado antigo ganha padrões. */
   followAlong: FollowAlongSettings;
-  /** Igreja/Pix (D36); ausente em dado antigo = sem chave cadastrada. */
+  /** Igreja/Pix (D39); ausente em dado antigo = sem chave cadastrada. */
   church?: ChurchSettings;
 }
 
@@ -1209,7 +1209,7 @@ export interface PlanItem {
   /** type=countdown: duração da contagem regressiva em segundos. */
   countdownSec?: number;
   /**
-   * type=offering (D36): chave Pix deste item; ausente = usa a chave
+   * type=offering (D39): chave Pix deste item; ausente = usa a chave
    * da igreja das preferências. Nome/cidade idem.
    */
   pixKey?: string;
@@ -1221,7 +1221,7 @@ export interface PlanItem {
   goalCents?: number;
   /** Quanto já foi arrecadado, em centavos (informado pelo operador). */
   goalRaisedCents?: number;
-  /** type=event (D36): início/fim ISO do evento para o QR de agenda. */
+  /** type=event (D39): início/fim ISO do evento para o QR de agenda. */
   eventStartsAt?: string;
   eventEndsAt?: string;
   /** type=event: local do evento. */
@@ -1303,19 +1303,19 @@ export interface PlanProjection {
   countdownEndsAt?: number;
   countdownSec?: number;
   /**
-   * D36: conteúdo do QR já montado pelo operador (payload Pix BR
+   * D39: conteúdo do QR já montado pelo operador (payload Pix BR
    * Code ou iCalendar do evento), gerado 100% localmente. A saída
    * só desenha o QR com lib/qr.ts — nenhum dado sai do aparelho.
    */
   qrPayload?: string;
-  /** D36: chave Pix exibida em texto (para quem digita manualmente). */
+  /** D39: chave Pix exibida em texto (para quem digita manualmente). */
   pixKeyLabel?: string;
-  /** D36: valor sugerido em centavos, para exibição. */
+  /** D39: valor sugerido em centavos, para exibição. */
   pixAmountCents?: number;
-  /** D36: meta/arrecadado em centavos para o termômetro. */
+  /** D39: meta/arrecadado em centavos para o termômetro. */
   goalCents?: number;
   goalRaisedCents?: number;
-  /** D36: quando/onde do evento, já formatado para exibição. */
+  /** D39: quando/onde do evento, já formatado para exibição. */
   eventWhenLabel?: string;
   eventLocation?: string;
 }

@@ -181,7 +181,7 @@ export function StageMonitor({
     </div>
   );
 
-  // D34: cifra só aqui (retorno de palco), acima da frase, alinhada
+  // D37: cifra só aqui (retorno de palco), acima da frase, alinhada
   // à palavra. A porta chordLineForRole garante o isolamento.
   const chordLines = chordLineForRole(state, "stage");
   const chordBlock = chordLines?.current ? (

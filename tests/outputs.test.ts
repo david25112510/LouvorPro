@@ -340,7 +340,7 @@ test("estado antigo ganha saídas padrão e normaliza para v6", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(parsed.version, 15); // D37–D41: estado normaliza para v15
   assert.deepEqual(parsed.outputs, normalizeOutputSettings(undefined));
 });
 
@@ -388,7 +388,7 @@ test("configuração das saídas vale na hora, mesmo congelado e em prévia", ()
   });
   assert.equal(resolved.phrase, "Atual"); // conteúdo congelado não muda
   assert.equal(resolved.outputs?.main.aspect, "4:3"); // exibição muda já
-  assert.equal(resolved.version, 15); // D34–D38: estado normaliza para v15
+  assert.equal(resolved.version, 15); // D37–D41: estado normaliza para v15
 });
 
 // ---- Janela: geometria lembrada e detecção de telas ----

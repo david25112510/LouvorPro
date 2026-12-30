@@ -3,7 +3,7 @@ import { newId, normalizeSectionName } from "./lyrics";
 import type { Phrase, Song } from "./types";
 
 /**
- * Cifras para músicos (D34): formato ChordPro simples, reimplementado
+ * Cifras para músicos (D37): formato ChordPro simples, reimplementado
  * do zero a partir da especificação pública do formato (diretivas
  * {title:}, {artist:}, {key:} e acordes inline [G]palavra).
  *

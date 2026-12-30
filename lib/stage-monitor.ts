@@ -103,7 +103,7 @@ export function defaultStageMonitorSettings(): StageMonitorSettings {
     showKeyBpm: true,
     showSection: true,
     overtimeAlert: true,
-    // D34: cifra no retorno ligada; transposição zerada.
+    // D37: cifra no retorno ligada; transposição zerada.
     showChords: true,
     chordTranspose: 0,
   };
@@ -291,7 +291,7 @@ export function stageMessageForRole(
 }
 
 /**
- * D34: porta única da cifra — só a saída palco recebe a linha de
+ * D37: porta única da cifra — só a saída palco recebe a linha de
  * cifra (atual/próxima). Telão, transmissão e celular retornam null
  * sempre, como a mensagem exclusiva do palco (D20).
  */
@@ -503,7 +503,7 @@ export function normalizeStageProjection(value: unknown): StageProjection {
     countdownEndsAt: safeEpoch(raw.countdownEndsAt),
     estimatedItemSec: optionalPositiveInt(raw.estimatedItemSec, 0, 86400),
     estimatedTotalSec: optionalPositiveInt(raw.estimatedTotalSec, 0, 86400),
-    // D34: cifra só no retorno; saneada como texto comum.
+    // D37: cifra só no retorno; saneada como texto comum.
     chordLine: optionalText(raw.chordLine, 2000),
     nextChordLine: optionalText(raw.nextChordLine, 2000),
     displayKey: optionalText(raw.displayKey, 20),

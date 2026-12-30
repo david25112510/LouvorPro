@@ -673,7 +673,7 @@ export function LouvorApp() {
               item.type === "countdown" && countdown?.itemId === item.id
                 ? countdown.endsAt
                 : undefined,
-            // D36: QR de oferta/evento montado 100% localmente; sem
+            // D39: QR de oferta/evento montado 100% localmente; sem
             // chave/data, payload ausente e o telão mostra o estado
             // digno. Erro de validação nunca derruba o culto.
             ...(() => {
@@ -871,7 +871,7 @@ export function LouvorApp() {
         estimatedTotalSec: planService
           ? totalDurationSec(planService, songs) || undefined
           : undefined,
-        // D34: cifra só no bloco do palco (retorno), já transposta
+        // D37: cifra só no bloco do palco (retorno), já transposta
         // para exibição; telão/transmissão nunca renderizam.
         chordLine:
           !bibleProjection &&

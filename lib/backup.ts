@@ -123,7 +123,7 @@ export interface BackupData {
   backupAbsent?: boolean;
   /** Backup antigo sem letra no celular: importar preserva o atual. */
   followAbsent?: boolean;
-  /** D36: backup antigo sem dados da igreja preserva a chave Pix atual. */
+  /** D39: backup antigo sem dados da igreja preserva a chave Pix atual. */
   churchAbsent?: boolean;
 }
 

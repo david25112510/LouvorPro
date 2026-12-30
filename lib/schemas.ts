@@ -84,7 +84,7 @@ import type {
  * nunca derruba o culto com um crash de renderização.
  */
 
-/** D36: dados da igreja/Pix saneados; campo errado some, nunca inventa. */
+/** D39: dados da igreja/Pix saneados; campo errado some, nunca inventa. */
 export function normalizeChurchSettings(value: unknown): ChurchSettings {
   const raw =
     value && typeof value === "object" ? (value as Record<string, unknown>) : {};
@@ -134,7 +134,7 @@ export const DEFAULT_SETTINGS: Settings = {
   backup: defaultBackupSettings(),
   // D31: letra no celular nasce desligada (opt-in do operador).
   followAlong: defaultFollowAlongSettings(),
-  // D36: sem chave Pix até a igreja cadastrar.
+  // D39: sem chave Pix até a igreja cadastrar.
   church: {},
 };
 
@@ -172,7 +172,7 @@ export const phraseSchema = z.object({
     .unknown()
     .optional()
     .transform((value) => (value === true ? true : undefined)),
-  // D34: cifra ChordPro da frase; ausente em música antiga.
+  // D37: cifra ChordPro da frase; ausente em música antiga.
   chords: optionalText(2000),
 });
 
@@ -402,7 +402,7 @@ export const planItemSchema = z.object({
   body: optionalText(4000),
   mediaRef: optionalText(2000),
   countdownSec: optionalIntInRange(1, 86400),
-  // D36: oferta Pix / evento com QR de agenda. Campo errado saneia
+  // D39: oferta Pix / evento com QR de agenda. Campo errado saneia
   // para ausente, nunca derruba o item nem o culto.
   pixKey: optionalText(200),
   pixName: optionalText(120),
@@ -658,7 +658,7 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeFollowAlongSettings(value),
     ),
-  // D36: dados da igreja/Pix. Ausente (cliente/backup antigos) fica
+  // D39: dados da igreja/Pix. Ausente (cliente/backup antigos) fica
   // `undefined` de propósito: a nuvem preserva a chave gravada.
   church: z
     .unknown()
@@ -923,7 +923,7 @@ export const projectionStateSchema = z.object({
       mediaSize: z.number().int().min(1).max(64 * 1024 * 1024).optional(),
       countdownEndsAt: z.number().finite().min(0).optional(),
       countdownSec: z.number().int().min(1).max(86400).optional(),
-      // D36: QR local de oferta/evento. Payload gigante derruba só o
+      // D39: QR local de oferta/evento. Payload gigante derruba só o
       // campo (optionalText), nunca o estado inteiro.
       qrPayload: optionalText(4000),
       pixKeyLabel: optionalText(200),
@@ -1191,7 +1191,7 @@ export function clampSettings(
       raw.followAlong ?? defaults.followAlong,
       defaults.followAlong,
     ),
-    // D36: ausente/quebrado = sem chave cadastrada (nunca inventa).
+    // D39: ausente/quebrado = sem chave cadastrada (nunca inventa).
     church: normalizeChurchSettings(raw.church ?? defaults.church),
   };
 }
