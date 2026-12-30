@@ -21,7 +21,7 @@ jobs:
   validar:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -62,7 +62,7 @@ jobs:
       LOUVORPRO_REMOTE_LOCAL: "1"
       PORT: "3100"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -100,7 +100,7 @@ jobs:
       SESSION_SECRET: ci-secret-com-mais-de-32-caracteres-para-teste
       LOUVORPRO_REMOTE_LOCAL: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -113,7 +113,7 @@ jobs:
       - name: E2E Playwright (operador, projeção, offline, contas)
         run: npm run test:e2e
       - if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: playwright-report/
@@ -125,7 +125,7 @@ jobs:
     # (custo/decisão do David — SmartScreen avisa; docs/DESKTOP.md).
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -142,7 +142,7 @@ jobs:
       - name: Testes nativos do transporte LAN
         run: cargo test --manifest-path src-tauri/Cargo.toml --lib --release
       - name: Publica instaladores como artefatos
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: louvorpro-windows-instaladores
           path: |
