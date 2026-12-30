@@ -634,4 +634,40 @@ mod tests {
             StatusCode::NOT_FOUND
         );
     }
+    #[test]
+    fn listener_closes_and_does_not_accept_other_interfaces() {
+        use std::io::{Read, Write};
+        use std::net::TcpStream;
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let address = listener.local_addr().unwrap();
+        // Fixture de loopback apenas no teste: o serviço de produção
+        // nunca escolhe loopback. Uma origem fora da subrede é recusada.
+        let network = Network {
+            ip: Ipv4Addr::new(192, 168, 1, 2),
+            mask: Ipv4Addr::new(255, 255, 255, 0),
+        };
+        let running = start_server(listener, network, HashSet::new(), |_| false, |_| None).unwrap();
+        let mut stream = TcpStream::connect(address).unwrap();
+        stream
+            .set_read_timeout(Some(Duration::from_secs(4)))
+            .unwrap();
+        write!(
+            stream,
+            "GET /remoto HTTP/1.1\r\nHost: {address}\r\nConnection: close\r\n\r\n"
+        )
+        .unwrap();
+        let mut response = String::new();
+        stream.read_to_string(&mut response).unwrap();
+        assert!(response.starts_with("HTTP/1.1 403"), "{response}");
+        drop(stream);
+        stop(running);
+        let deadline = Instant::now() + Duration::from_secs(4);
+        loop {
+            if TcpStream::connect_timeout(&address, Duration::from_millis(100)).is_err() {
+                break;
+            }
+            assert!(Instant::now() < deadline, "listener não fechou");
+            std::thread::sleep(Duration::from_millis(30));
+        }
+    }
 }
