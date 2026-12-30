@@ -58,3 +58,31 @@ test("mesa de operação mantém repertório, conteúdo e comandos ao alcance", 
     await page.getByRole("button", { name: "Direto", exact: true }).click();
   }
 });
+
+test("visual claro do operador não interfere no telão e a miniatura não corta a letra", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await expect(page.locator(".louvor-workspace")).toBeVisible();
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(241, 245, 250)");
+  await expect(page.locator(".operator-content")).toHaveCSS("background-color", "rgb(255, 255, 255)");
+  await expect(page.getByRole("button", { name: /Emergência/ })).toHaveAttribute("data-variant", "danger");
+  const preview = page.getByRole("region", { name: "Tela de prévia" });
+  const canvas = preview.locator(".operator-screen-canvas");
+  const phrase = preview.locator("[data-current-phrase]");
+  await expect(phrase).toBeVisible();
+  await expect(phrase).toHaveCSS("color", "rgb(255, 255, 255)");
+  // O ResizeObserver ajusta a miniatura, preservando a proporção e
+  // garantindo que o retângulo da letra está de fato dentro da tela.
+  await expect.poll(async () => {
+    const [frame, text] = await Promise.all([canvas.boundingBox(), phrase.boundingBox()]);
+    return !!frame && !!text && text.width > 1 && text.height > 1 &&
+      text.x >= frame.x && text.y >= frame.y &&
+      text.x + text.width <= frame.x + frame.width + 1 &&
+      text.y + text.height <= frame.y + frame.height + 1;
+  }).toBe(true);
+  const output = await context.newPage();
+  await output.goto("/projecao");
+  await expect(output.locator("[data-current-phrase]")).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(output.locator("body")).toHaveCSS("background-color", "rgb(10, 10, 18)");
+  await expect(output.locator(".louvor-workspace")).toHaveCount(0);
+});

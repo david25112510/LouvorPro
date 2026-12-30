@@ -8,6 +8,11 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
 
+### LouvorPro 0.2.1 — Interface clara (D46)
+
+- Mesa e editores com visual claro e tecnológico, ações azuis, seleção suave, navegação enxuta e emergência em destaque.
+- Prévia e saída ao vivo têm miniaturas proporcionais, sem sobrepor os indicadores de operação à letra. Telão, temas, retorno e dados permanecem independentes.
+
 ### LouvorPro 0.2.0 — Mesa de operação e rede local (D42–D45)
 
 - Interface compacta inspirada na ergonomia de aplicativos de

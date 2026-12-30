@@ -3,7 +3,7 @@
 # tests/desktop.test.ts reprova divergência.
 [package]
 name = "louvorpro"
-version = "0.2.0"
+version = "0.2.1"
 description = "LouvorPro — projeção de louvor para igrejas (aplicativo Windows)"
 authors = ["LouvorPro"]
 edition = "2021"

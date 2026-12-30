@@ -1982,7 +1982,7 @@ export function LouvorApp() {
   return (
     <main
       id="conteudo"
-      className={`mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto ${operatorFocused ? "operator-shell" : "animate-surgir"}`}
+      className={`louvor-workspace mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto ${operatorFocused ? "operator-shell" : "animate-surgir"}`}
     >
       <a href="#conteudo" className="skip-link">
         Pular para o conteúdo
@@ -1991,10 +1991,10 @@ export function LouvorApp() {
         {announcement}
       </p>
       <header className="workspace-header mb-6 flex flex-wrap items-end justify-between gap-4">
-        <h1>
+        <h1 className="workspace-brand">
           <Logo
             tagline={operatorFocused ? undefined : "Projeção de louvor — letras, Bíblia, mídia e temas personalizáveis."}
-            symbolClassName={operatorFocused ? "h-9 w-9" : undefined}
+            symbolClassName={operatorFocused ? "h-10 w-10" : undefined}
             wordmarkClassName={operatorFocused ? "text-2xl" : undefined}
           />
         </h1>

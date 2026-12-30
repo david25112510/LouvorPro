@@ -196,6 +196,30 @@ const DISPLAY_LABELS: Record<string, string> = {
  * apresentação: prévia×ao vivo e comandos vivem no LouvorApp e em
  * lib/operator.ts.
  */
+/** O monitor do operador é uma miniatura, não um telão cortado.
+ * Renderizamos a prévia compacta em 640×360 e reduzimos a cena inteira,
+ * inclusive Bíblia, logo e mídia, sem alterar a geometria da saída real. */
+function ScreenThumbnail({ children }: { children: React.ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0);
+  useEffect(() => {
+    const element = ref.current;
+    if (!element) return;
+    const measure = () => setScale(element.clientWidth / 640);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={ref} className="operator-screen-canvas">
+      <div className="operator-thumbnail" style={{ transform: `scale(${scale})` }}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export function OperatorPanel(props: OperatorPanelProps) {
   const {
     previewState,
@@ -925,46 +949,47 @@ export function OperatorPanel(props: OperatorPanelProps) {
             </p>
           </div>
           <div className="operator-screens">
-            <section aria-label="Tela de prévia" className="operator-screen">
+            <section aria-label="Tela de prévia" className="operator-screen operator-screen-preview">
+              <div className="operator-screen-caption">
+                <span>Pré-visualização</span>
+                <span className="operator-screen-status">
+                  <Badge tone="dourado">Prévia</Badge>
+                  {pendingPreview && <Badge tone="alerta">Diferente do telão</Badge>}
+                  {commands.frozen && <Badge tone="info">Congelado</Badge>}
+                </span>
+              </div>
               <div className="operator-screen-frame">
-                <div className="operator-screen-canvas">
-            <Stage
-              state={{
-                ...previewState,
-                animationsPaused: commands.animationsPaused,
-              }}
-              pulse={stagePulse}
-              compact
-              role="main"
-              output={settings.outputs.main}
-            />
-            <span className="absolute top-1.5 left-1.5 z-10 flex flex-wrap gap-1.5">
-              <Badge tone="dourado">Prévia</Badge>
-              {pendingPreview && <Badge tone="alerta">Diferente do telão</Badge>}
-              {commands.frozen && <Badge tone="info">Congelado</Badge>}
-            </span>
-                </div>
+                <ScreenThumbnail>
+                  <Stage
+                    state={{ ...previewState, animationsPaused: commands.animationsPaused }}
+                    pulse={stagePulse}
+                    compact
+                    role="main"
+                    output={settings.outputs.main}
+                  />
+                </ScreenThumbnail>
               </div>
             </section>
-            <section aria-label="Tela ao vivo" className="operator-screen">
+            <section aria-label="Tela ao vivo" className="operator-screen operator-screen-live">
+              <div className="operator-screen-caption">
+                <span>Saída do telão</span>
+                <span className="operator-screen-status">
+                  <Badge tone="sucesso">Ao vivo</Badge>
+                  {commands.emergency ? (
+                    <Badge tone="perigo">Emergência</Badge>
+                  ) : (
+                    <Badge tone="neutro">{DISPLAY_LABELS[commands.displayMode]}</Badge>
+                  )}
+                  {commands.frozen && <Badge tone="info">Congelado</Badge>}
+                  {commands.animationsPaused && (
+                    <Badge tone="neutro">Animações pausadas</Badge>
+                  )}
+                </span>
+              </div>
               <div className="operator-screen-frame">
-                <div className="operator-screen-canvas">
-            <Stage state={liveState} pulse={stagePulse} compact role="main" output={settings.outputs.main} />
-            <span className="absolute top-1.5 left-1.5 z-10 flex flex-wrap gap-1.5">
-              <Badge tone="sucesso">Ao vivo</Badge>
-              {commands.emergency ? (
-                <Badge tone="perigo">Emergência</Badge>
-              ) : (
-                <Badge tone="neutro">
-                  {DISPLAY_LABELS[commands.displayMode]}
-                </Badge>
-              )}
-              {commands.frozen && <Badge tone="info">Congelado</Badge>}
-              {commands.animationsPaused && (
-                <Badge tone="neutro">Animações pausadas</Badge>
-              )}
-            </span>
-                </div>
+                <ScreenThumbnail>
+                  <Stage state={liveState} pulse={stagePulse} compact role="main" output={settings.outputs.main} />
+                </ScreenThumbnail>
               </div>
             </section>
           </div>
@@ -1007,7 +1032,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
           <div className="operator-live-commands grid grid-cols-2 gap-1.5 sm:grid-cols-3">
             <Button
               size="sm"
-              variant={commands.emergency ? "danger" : "secondary"}
+              variant="danger"
               aria-pressed={commands.emergency}
               aria-keyshortcuts={ariaKeyShortcut(settings.shortcuts.emergency)}
               onClick={() => props.onCommand("toggleEmergency")}

@@ -26,7 +26,7 @@
  * e caem no cache-first abaixo. Link com token/código continua
  * fora do cache (regra da Fase 17, espelhada em shouldCacheUrl).
  */
-const CACHE = "louvorpro-v12";
+const CACHE = "louvorpro-v13";
 const CACHE_PREFIX = "louvorpro-";
 const SHELL = [
   "/",
