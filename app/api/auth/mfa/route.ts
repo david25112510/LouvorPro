@@ -5,10 +5,11 @@ import { getDb } from "@/lib/server/db";
 import { recordAudit } from "@/lib/server/audit";
 import { checkRateLimit } from "@/lib/server/rate-limit";
 import {
-  consumeRecoveryCode,
   decryptMfaSecret,
   encryptMfaSecret,
   hashRecoveryCode,
+  mfaAccountWhere,
+  mfaFactorProof,
   newMfaSecret,
   newRecoveryCodes,
   otpauthUri,
@@ -56,11 +57,15 @@ export async function POST(request: Request) {
       if (!password || !(await verifyPassword(password, row.passwordHash))) {
         return jsonError(401, "Senha incorreta.");
       }
+      // Somente a configuração ainda desativada pode ser preparada. O
+      // predicado impede que uma ativação concorrente seja desfeita.
+      if (row.mfaEnabledAt) return jsonError(409, "Desative o MFA com senha e código antes de configurar novamente.");
       const secret = newMfaSecret();
-      await db.user.updateMany({
-        where: { id: user.id },
-        data: { mfaSecretEnc: encryptMfaSecret(secret), mfaEnabledAt: null },
-      });
+      const result = (await db.user.updateMany({
+        where: { id: user.id, ...mfaAccountWhere(row) },
+        data: { mfaSecretEnc: encryptMfaSecret(secret), mfaEnabledAt: null, mfaLastUsedStep: null, mfaRecoveryHashes: [] },
+      })) as { count: number };
+      if (result.count !== 1) return jsonError(409, "A configuração mudou. Atualize e tente novamente.");
       return NextResponse.json({
         secret,
         otpauthUri: otpauthUri({ secretBase32: secret, account: user.email }),
@@ -68,6 +73,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "ativar") {
+      if (row.mfaEnabledAt) return jsonError(409, "O MFA já está ativado.");
       if (!row.mfaSecretEnc || !code) {
         return jsonError(400, "Prepare o MFA e informe o código do autenticador.");
       }
@@ -77,14 +83,15 @@ export async function POST(request: Request) {
         : null;
       if (step === null) return jsonError(401, "Código inválido. Confira o autenticador.");
       const recoveryCodes = newRecoveryCodes();
-      await db.user.updateMany({
-        where: { id: user.id },
+      const result = (await db.user.updateMany({
+        where: { id: user.id, ...mfaAccountWhere(row) },
         data: {
           mfaEnabledAt: new Date(),
           mfaLastUsedStep: step,
           mfaRecoveryHashes: recoveryCodes.map(hashRecoveryCode),
         },
-      });
+      })) as { count: number };
+      if (result.count !== 1) return jsonError(409, "A configuração mudou. Atualize e tente novamente.");
       await recordAudit({
         userId: user.id,
         action: "conta.mfa-ativado",
@@ -98,35 +105,20 @@ export async function POST(request: Request) {
     if (!password || !(await verifyPassword(password, row.passwordHash))) {
       return jsonError(401, "Senha incorreta.");
     }
-    let verified = false;
-    if (row.mfaSecretEnc && code) {
-      const secret = decryptMfaSecret(row.mfaSecretEnc);
-      verified = Boolean(
-        secret &&
-          verifyTotp({
-            secretBase32: secret,
-            code,
-            nowMs: Date.now(),
-            lastUsedStep: row.mfaLastUsedStep ?? null,
-          }) !== null,
-      );
-      if (!verified) {
-        const hashes = Array.isArray(row.mfaRecoveryHashes)
-          ? (row.mfaRecoveryHashes as string[])
-          : [];
-        verified = consumeRecoveryCode(hashes, code) !== null;
-      }
-    }
-    if (!verified) return jsonError(401, "Código de verificação inválido.");
-    await db.user.updateMany({
-      where: { id: user.id },
+    if (!row.mfaEnabledAt) return jsonError(409, "O MFA já está desativado.");
+    const proof = code ? mfaFactorProof(row, code) : null;
+    if (!proof) return jsonError(401, "Código de verificação inválido.");
+    // Desativar consome a prova e remove o MFA na mesma gravação.
+    const result = (await db.user.updateMany({
+      where: { id: user.id, ...proof.where },
       data: {
         mfaSecretEnc: null,
         mfaEnabledAt: null,
         mfaRecoveryHashes: [],
         mfaLastUsedStep: null,
       },
-    });
+    })) as { count: number };
+    if (result.count !== 1) return jsonError(409, "A configuração ou o código mudou. Atualize e tente novamente.");
     await recordAudit({
       userId: user.id,
       action: "conta.mfa-desativado",

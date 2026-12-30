@@ -57,7 +57,10 @@ test("P1-6: cadastro não enumera e-mail existente (trava estática)", () => {
   assert.match(register, /status: 202/);
   const login = readFileSync("app/api/auth/login/route.ts", "utf8");
   assert.match(login, /mfaRequired/);
-  assert.match(login, /verifyTotp/);
+  assert.match(login, /mfaFactorProof/);
+  const mfa = readFileSync("lib/server/mfa.ts", "utf8");
+  assert.match(mfa, /function mfaFactorProof[\s\S]*verifyTotp/);
+  assert.match(mfa, /mfaLastUsedStep: \{ lt: step \}/);
 });
 
 test("P1-6: sem injeção óbvia — nada de innerHTML/eval/SQL cru com entrada", () => {

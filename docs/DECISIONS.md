@@ -1487,3 +1487,30 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   O logo mantém seu símbolo original. A paleta do telão e as rotas de projeção/retorno/controle remoto independentes não são alteradas.
 - **Prévia:** os monitores compactos renderizam uma cena 640×360 escalada para a caixa disponível; indicadores do operador ficam fora da imagem, evitando cortar/encobrir letras em telas pequenas.
 - **Consequência:** melhoria visual sem alteração do modelo de dados, dos temas de projeção ou do fluxo operacional. Novo cache aguarda confirmação de atualização, preservando bibliotecas e backups.
+
+## D47 — Transições e provas de MFA atômicas
+
+- **Data:** 2026-12-30 (saneamento de segurança, Onda 1).
+- **Contexto:** a preparação de MFA podia sobrescrever um segundo fator ativo
+  com apenas a senha; verificações concorrentes podiam reutilizar o mesmo
+  TOTP/código de recuperação ou perder incrementos do bloqueio por conta.
+- **Decisão:** preparação e confirmação só alteram a configuração ainda
+  desativada, condicionadas ao estado atual da senha e do MFA. Para trocar
+  um MFA ativo, desative com senha e TOTP novo ou recuperação válida e
+  depois configure novamente; não se reemitem códigos sem essa etapa.
+  O login condiciona a escrita ao estado vigente da conta e do bloqueio:
+  a atualização usa passo TOTP estritamente crescente ou a lista de hashes
+  de recuperação ainda não consumida. Consumo, reinício do contador de
+  tentativas e criação da sessão fazem parte da mesma transação; a prova
+  rejeitada não gera sessão. A desativação consome a prova na mesma escrita
+  que remove o MFA. MFA marcado ativo sem segredo legível não dispensa o
+  segundo fator: recuperação válida continua possível.
+- **Bloqueio:** cada falha incrementa o contador real atomicamente; na mesma
+  transação, sob lock da linha, calcula-se o prazo progressivo sem encurtar
+  bloqueio vigente. Não há mudança de política, schema, dados existentes ou
+  fluxo normal de preparação/ativação. Uma disputa de estado é recusada e
+  pode exigir repetir a tentativa com um código ainda válido.
+- **Verificação:** regressões de API com PostgreSQL 16 cobrem reinício e
+  reativação, consumo concorrente de TOTP/recuperação, desativação após
+  consumo e concorrente, oito falhas partindo da mesma leitura e MFA ativo
+  sem segredo. Testes unitários verificam a fronteira comum de validação.
