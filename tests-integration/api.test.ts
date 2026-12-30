@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DEFAULT_SETTINGS } from "../lib/schemas";
+import type { SyncSnapshot } from "../lib/sync";
 
 /**
  * Integração real (Saneamento P1-8): API + PostgreSQL isolado.
@@ -56,7 +58,9 @@ function snapshot(title: string, extra: Record<string, unknown> = {}) {
       },
     ],
     setlist: ["musica-1"],
-    settings: {},
+    // O PUT exige as preferências básicas do snapshot, como no cliente.
+    // Um objeto vazio é inválido e não chega ao controle de versão.
+    settings: DEFAULT_SETTINGS,
     services: [],
     activeServiceId: null,
     updatedAt: new Date().toISOString(),
@@ -90,22 +94,36 @@ test("integração: health + cadastro/login/logout/sessões", { skip }, async ()
 
 test("integração: sync concorrente — base velha recebe 409, reenvio deduplica", { skip }, async () => {
   const a = new Client();
-  await a.post("/api/auth/login", { email: emailA, password });
+  const secondDevice = new Client();
+  assert.equal((await a.post("/api/auth/login", { email: emailA, password })).status, 200);
+  assert.equal((await secondDevice.post("/api/auth/login", { email: emailA, password })).status, 200);
+
+  // A validação continua rejeitando preferências inválidas: essa
+  // requisição não deve consumir a operação nem avançar a versão.
+  const invalid = await a.put(
+    "/api/state",
+    snapshot("Inválida", { settings: {}, syncOperationId: `op-${stamp}-1`, syncBaseVersion: 0 }),
+  );
+  assert.equal(invalid.status, 400);
   const first = await a.put(
     "/api/state",
     snapshot("Versão 1", { syncOperationId: `op-${stamp}-1`, syncBaseVersion: 0 }),
   );
-  assert.equal(first.status, 200);
-  const version = (
-    first.data?.snapshot as { syncMeta?: { serverVersion?: number } }
-  )?.syncMeta?.serverVersion;
-  assert.equal(typeof version, "number");
+  assert.equal(first.status, 200, String(first.data?.error ?? "primeiro snapshot"));
+  const committed = first.data?.snapshot as SyncSnapshot | undefined;
+  const version = committed?.syncMeta?.serverVersion;
+  assert.equal(version, 1);
+  assert.equal(committed?.songs[0]?.title, "Versão 1");
   // Outro aparelho com a mesma base antiga: conflito, sem sobrescrever.
-  const stale = await a.put(
+  const stale = await secondDevice.put(
     "/api/state",
     snapshot("Sobrescrita", { syncOperationId: `op-${stamp}-2`, syncBaseVersion: 0 }),
   );
   assert.equal(stale.status, 409);
+  assert.equal(stale.data?.conflict, true);
+  const current = stale.data?.snapshot as SyncSnapshot | undefined;
+  assert.equal(current?.syncMeta?.serverVersion, version);
+  assert.equal(current?.songs[0]?.title, "Versão 1");
   // Reenvio da operação já aplicada: confirma sem reaplicar.
   const resend = await a.put(
     "/api/state",
@@ -113,6 +131,7 @@ test("integração: sync concorrente — base velha recebe 409, reenvio deduplic
   );
   assert.equal(resend.status, 200);
   assert.equal(resend.data?.deduplicated, true);
+  assert.equal((resend.data?.snapshot as SyncSnapshot)?.syncMeta?.serverVersion, version);
   // Exclusão vira tombstone e base velha não ressuscita.
   const deleted = await a.put("/api/state", {
     ...snapshot("x", { syncOperationId: `op-${stamp}-3`, syncBaseVersion: version }),
@@ -120,7 +139,13 @@ test("integração: sync concorrente — base velha recebe 409, reenvio deduplic
     setlist: [],
   });
   assert.equal(deleted.status, 200);
-  const resurrect = await a.put(
+  const deletedState = deleted.data?.snapshot as SyncSnapshot | undefined;
+  assert.deepEqual(deletedState?.songs, []);
+  assert.equal(deletedState?.syncMeta?.serverVersion, 2);
+  assert.ok(deletedState?.tombstones?.some((t) =>
+    t.entityType === "song" && t.clientId === "musica-1" && t.version === 2,
+  ));
+  const resurrect = await secondDevice.put(
     "/api/state",
     snapshot("Ressuscitada", {
       syncOperationId: `op-${stamp}-4`,
@@ -129,6 +154,11 @@ test("integração: sync concorrente — base velha recebe 409, reenvio deduplic
   );
   // Base anterior à exclusão: 409 (versão avançou) — nunca volta sozinha.
   assert.equal(resurrect.status, 409);
+  const persisted = await a.call("/api/state");
+  assert.equal(persisted.status, 200);
+  const state = persisted.data?.snapshot as SyncSnapshot | undefined;
+  assert.deepEqual(state?.songs, []);
+  assert.equal(state?.syncMeta?.serverVersion, 2);
 });
 
 test("integração: isolamento entre contas e igreja/convite/permissão", { skip }, async () => {
