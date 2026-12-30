@@ -1101,6 +1101,83 @@ function PlanStage({
     ? undefined
     : `min(calc(clamp(64px, 13cqw, 190px) * ${fontScale * theme.fontScale}), calc(${32 * fontScale * theme.fontScale}cqh))`;
 
+  // D39: oferta (Pix) e evento (agenda) — QR gerado localmente pelo
+  // operador (payload pronto no estado); aqui só desenha. Sem payload
+  // (chave não cadastrada), estado digno sem quebrar o culto.
+  if (plan.kind === "offering" || plan.kind === "event") {
+    const percent =
+      plan.goalCents && plan.goalCents > 0
+        ? Math.min(100, Math.round(((plan.goalRaisedCents ?? 0) / plan.goalCents) * 100))
+        : null;
+    return (
+      <div>
+        <p className={titleClass} style={titleStyle}>
+          {plan.title}
+        </p>
+        {plan.body && (
+          <p className={`mx-auto mt-2 max-w-2xl font-bold ${compact ? "text-sm" : ""}`}>
+            {plan.body}
+          </p>
+        )}
+        {plan.kind === "event" && (plan.eventWhenLabel || plan.eventLocation) && (
+          <p className={`mt-2 text-white/85 ${compact ? "text-xs" : ""}`}>
+            {[plan.eventWhenLabel, plan.eventLocation].filter(Boolean).join(" · ")}
+          </p>
+        )}
+        {plan.qrPayload ? (
+          <div className={`flex justify-center ${compact ? "mt-3" : "mt-[3cqh]"}`}>
+            <QrCode
+              value={plan.qrPayload}
+              size={compact ? 120 : 320}
+              label={
+                plan.kind === "offering"
+                  ? "QR code Pix da oferta"
+                  : "QR code para adicionar o evento à agenda"
+              }
+            />
+          </div>
+        ) : (
+          <p className={`mx-auto mt-3 max-w-2xl text-white/75 ${compact ? "text-xs" : ""}`}>
+            {plan.kind === "offering"
+              ? "Chave Pix ainda não cadastrada. Cadastre em Configurações › Igreja / Pix ou no item do plano."
+              : "Data do evento ainda não informada no item do plano."}
+          </p>
+        )}
+        {plan.kind === "offering" && plan.pixKeyLabel && (
+          <p className={`mt-3 font-bold break-all ${compact ? "text-xs" : ""}`}>
+            Chave Pix: {plan.pixKeyLabel}
+            {plan.pixAmountCents
+              ? ` · valor sugerido ${(plan.pixAmountCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+              : ""}
+          </p>
+        )}
+        {percent !== null && (
+          <div className={`mx-auto max-w-xl ${compact ? "mt-3" : "mt-[3cqh]"}`}>
+            <div
+              role="progressbar"
+              aria-valuenow={percent}
+              aria-valuemin={0}
+              aria-valuemax={100}
+              aria-label={`Meta da campanha: ${percent}%`}
+              className="h-4 overflow-hidden rounded-full bg-white/20"
+            >
+              <div
+                className="h-full rounded-full"
+                style={{ width: `${percent}%`, background: highlight }}
+              />
+            </div>
+            <p className={`mt-2 font-bold ${compact ? "text-xs" : ""}`}>
+              {percent}% da meta
+              {plan.goalCents
+                ? ` · ${((plan.goalRaisedCents ?? 0) / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })} de ${(plan.goalCents / 100).toLocaleString("pt-BR", { style: "currency", currency: "BRL" })}`
+                : ""}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   if (plan.kind === "countdown") {
     const remaining = plan.countdownEndsAt
       ? countdownRemainingSec(plan.countdownEndsAt, now)

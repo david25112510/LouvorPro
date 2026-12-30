@@ -78,6 +78,8 @@ import { useProjectionPublisher } from "@/hooks/useProjectionPublisher";
 import { useRemoteOperator } from "@/hooks/useRemoteOperator";
 import { useFollowOperator } from "@/hooks/useFollowOperator";
 import { publicStateFromProjection } from "@/lib/follow-along";
+import { transposeChordLine, transposeKey } from "@/lib/chords";
+import { buildEventIcs, buildPixPayload } from "@/lib/pix-event";
 import { usePerformanceMode } from "@/hooks/usePerformanceMode";
 import { liveAnnouncement } from "@/lib/accessibility";
 import type { RemoteQueuedCommand } from "@/lib/remote";
@@ -171,6 +173,7 @@ import {
   effectiveWordMs,
   isBuiltinThemeId,
   resolveThemeSelection,
+  themeContrast,
 } from "@/lib/theme-studio";
 import type {
   BibleSettings,
@@ -626,7 +629,9 @@ export function LouvorApp() {
         item.type === "clock" ||
         item.type === "image" ||
         item.type === "video" ||
-        item.type === "audio")
+        item.type === "audio" ||
+        item.type === "offering" ||
+        item.type === "event")
         ? {
             itemId: item.id,
             kind: item.type,
@@ -668,6 +673,59 @@ export function LouvorApp() {
               item.type === "countdown" && countdown?.itemId === item.id
                 ? countdown.endsAt
                 : undefined,
+            // D39: QR de oferta/evento montado 100% localmente; sem
+            // chave/data, payload ausente e o telão mostra o estado
+            // digno. Erro de validação nunca derruba o culto.
+            ...(() => {
+              if (item.type === "offering") {
+                const key = item.pixKey ?? settings.church?.pixKey;
+                if (!key) return {};
+                try {
+                  return {
+                    qrPayload: buildPixPayload({
+                      key,
+                      name: item.pixName ?? settings.church?.pixName ?? "Igreja",
+                      city: item.pixCity ?? settings.church?.pixCity ?? "Brasil",
+                      amountCents: item.pixAmountCents,
+                      description: item.title,
+                    }),
+                    pixKeyLabel: key,
+                    pixAmountCents: item.pixAmountCents,
+                    goalCents: item.goalCents,
+                    goalRaisedCents: item.goalRaisedCents,
+                  };
+                } catch {
+                  return { pixKeyLabel: key };
+                }
+              }
+              if (item.type === "event" && item.eventStartsAt) {
+                try {
+                  return {
+                    qrPayload: buildEventIcs({
+                      title: item.title,
+                      startsAt: item.eventStartsAt,
+                      endsAt: item.eventEndsAt,
+                      location: item.eventLocation,
+                      description: item.body,
+                      url: item.eventUrl,
+                    }),
+                    eventWhenLabel: new Date(
+                      item.eventStartsAt,
+                    ).toLocaleString("pt-BR", {
+                      weekday: "short",
+                      day: "2-digit",
+                      month: "2-digit",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    }),
+                    eventLocation: item.eventLocation,
+                  };
+                } catch {
+                  return { eventLocation: item.eventLocation };
+                }
+              }
+              return {};
+            })(),
           }
         : undefined;
     const itemTitle = item ? planItemTitle(item, songs) : "";
@@ -710,7 +768,7 @@ export function LouvorApp() {
       return queue[pos + 1] ?? null;
     })();
     return {
-      version: 14,
+      version: 15,
       performance: performance.resolved.tier,
       phrase:
         currentPhrase?.text ??
@@ -813,6 +871,32 @@ export function LouvorApp() {
         estimatedTotalSec: planService
           ? totalDurationSec(planService, songs) || undefined
           : undefined,
+        // D37: cifra só no bloco do palco (retorno), já transposta
+        // para exibição; telão/transmissão nunca renderizam.
+        chordLine:
+          !bibleProjection &&
+          (settings.stageMonitor.showChords ?? true) &&
+          currentPhrase?.chords
+            ? transposeChordLine(
+                currentPhrase.chords,
+                settings.stageMonitor.chordTranspose ?? 0,
+              )
+            : undefined,
+        nextChordLine:
+          !bibleProjection &&
+          (settings.stageMonitor.showChords ?? true) &&
+          currentPhrases[safePhraseIndex + 1]?.chords
+            ? transposeChordLine(
+                currentPhrases[safePhraseIndex + 1].chords as string,
+                settings.stageMonitor.chordTranspose ?? 0,
+              )
+            : undefined,
+        displayKey: bibleProjection
+          ? undefined
+          : transposeKey(
+              currentSong?.musicalKey,
+              settings.stageMonitor.chordTranspose ?? 0,
+            ),
       },
     };
   }, [
@@ -1339,8 +1423,11 @@ export function LouvorApp() {
   // (lista branca; mensagem do palco/plano/biblioteca nunca entram)
   // publicado para a congregação ler somente. Desligar corta na hora.
   const followPublicState = useMemo(
-    () => publicStateFromProjection(live),
-    [live],
+    () =>
+      publicStateFromProjection(live, {
+        showChords: settings.followAlong.showChords ?? false,
+      }),
+    [live, settings.followAlong.showChords],
   );
   const followOperator = useFollowOperator({
     settings: settings.followAlong,
@@ -2225,6 +2312,15 @@ export function LouvorApp() {
             mediaAssets={mediaAssets}
             mediaLoaded={mediaLoaded}
             onOpenMediaLibrary={() => setTab("midia")}
+            themeContrastRatio={
+              themeContrast(
+                resolveThemeSelection({
+                  defaultThemeId: settings.defaultThemeId,
+                  legacyThemeIndex: settings.themeIndex,
+                  customThemes: settings.customThemes,
+                }).theme,
+              ).textRatio
+            }
           />
         </div>
       )}

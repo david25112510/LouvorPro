@@ -9,6 +9,7 @@ import {
   type FollowPublicState,
 } from "@/lib/follow-along";
 import { apiUrl } from "@/lib/platform/api";
+import { chordLineForDisplay } from "@/lib/chords";
 
 /**
  * Página pública da letra no celular (decisão D31): abre no
@@ -527,6 +528,18 @@ export function FollowAlong() {
                 <h1 className="mt-8 text-center font-display text-[2em] leading-tight font-extrabold text-balance">
                   {publicState.phrase}
                 </h1>
+              )}
+
+              {publicState.chordLine && (
+                <pre
+                  aria-label={`Cifra: ${publicState.chordLine}`}
+                  className="mt-6 overflow-x-auto text-left font-mono text-[1em] leading-tight font-bold whitespace-pre text-dourado-luminoso"
+                >
+                  {(() => {
+                    const display = chordLineForDisplay(publicState.chordLine);
+                    return `${display.chords}\n${display.lyrics}`;
+                  })()}
+                </pre>
               )}
 
               {publicState.countdownEndsAt && (

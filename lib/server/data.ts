@@ -61,6 +61,7 @@ interface SongRow {
     text: string;
     section: string | null;
     custom: boolean | null;
+    chords: string | null;
     position: number;
   }[];
 }
@@ -117,6 +118,7 @@ function toSong(row: SongRow): Song {
         text: phrase.text,
         section: phrase.section ?? undefined,
         custom: phrase.custom === true ? true : undefined,
+        chords: phrase.chords ?? undefined,
       })),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -225,6 +227,7 @@ async function upsertSong(
         text: phrase.text,
         section: phrase.section ?? null,
         custom: phrase.custom === true,
+        chords: phrase.chords ?? null,
         position,
       })),
     });
@@ -372,6 +375,9 @@ async function replaceSettings(db: Db, userId: string, settings: Settings): Prom
     // a preferência da letra no celular na nuvem. Código/endereço da
     // sala e leitores nunca sobem por aqui (são do servidor).
     followAlong: settings.followAlong,
+    // D39: cliente antigo não envia church — undefined preserva a
+    // chave Pix gravada na nuvem.
+    church: settings.church,
   };
   await db.userSettings.upsert({
     where: { userId },
@@ -424,6 +430,16 @@ interface ServiceRow {
     body: string | null;
     mediaRef: string | null;
     countdownSec: number | null;
+    pixKey: string | null;
+    pixName: string | null;
+    pixCity: string | null;
+    pixAmountCents: number | null;
+    goalCents: number | null;
+    goalRaisedCents: number | null;
+    eventStartsAt: string | null;
+    eventEndsAt: string | null;
+    eventLocation: string | null;
+    eventUrl: string | null;
     position: number;
   }[];
 }
@@ -466,6 +482,16 @@ function toService(row: ServiceRow): ServicePlan {
           body: item.body ?? undefined,
           mediaRef: item.mediaRef ?? undefined,
           countdownSec: item.countdownSec ?? undefined,
+          pixKey: item.pixKey ?? undefined,
+          pixName: item.pixName ?? undefined,
+          pixCity: item.pixCity ?? undefined,
+          pixAmountCents: item.pixAmountCents ?? undefined,
+          goalCents: item.goalCents ?? undefined,
+          goalRaisedCents: item.goalRaisedCents ?? undefined,
+          eventStartsAt: item.eventStartsAt ?? undefined,
+          eventEndsAt: item.eventEndsAt ?? undefined,
+          eventLocation: item.eventLocation ?? undefined,
+          eventUrl: item.eventUrl ?? undefined,
         })),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -549,6 +575,16 @@ async function upsertService(
         body: item.body ?? null,
         mediaRef: item.mediaRef ?? null,
         countdownSec: item.countdownSec ?? null,
+        pixKey: item.pixKey ?? null,
+        pixName: item.pixName ?? null,
+        pixCity: item.pixCity ?? null,
+        pixAmountCents: item.pixAmountCents ?? null,
+        goalCents: item.goalCents ?? null,
+        goalRaisedCents: item.goalRaisedCents ?? null,
+        eventStartsAt: item.eventStartsAt ?? null,
+        eventEndsAt: item.eventEndsAt ?? null,
+        eventLocation: item.eventLocation ?? null,
+        eventUrl: item.eventUrl ?? null,
         position,
       })),
     });

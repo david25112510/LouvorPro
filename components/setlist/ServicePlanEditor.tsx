@@ -64,6 +64,12 @@ import {
   type MediaAsset,
 } from "@/lib/media-library";
 import { builtinThemeIndex, isBuiltinThemeId } from "@/lib/theme-studio";
+import {
+  checkServiceReadiness,
+  readinessSummary,
+  type ReadinessIssue,
+} from "@/lib/readiness";
+import { validatePixKey } from "@/lib/pix-event";
 import type {
   CustomTheme,
   MediaFit,
@@ -103,6 +109,7 @@ export function ServicePlanEditor({
   mediaAssets = [],
   mediaLoaded = true,
   onOpenMediaLibrary,
+  themeContrastRatio,
 }: {
   songs: Song[];
   services: ServicePlan[];
@@ -120,6 +127,8 @@ export function ServicePlanEditor({
   mediaAssets?: readonly MediaAsset[];
   mediaLoaded?: boolean;
   onOpenMediaLibrary?: () => void;
+  /** D40: contraste do tema padrão, para a checagem pré-culto. */
+  themeContrastRatio?: number;
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");
   const [selectedId, setSelectedId] = useState<string | null>(activeServiceId);
@@ -127,6 +136,7 @@ export function ServicePlanEditor({
   const [newItemType, setNewItemType] = useState<PlanItemType>("song");
   const [newSongId, setNewSongId] = useState("");
   const [dragItemId, setDragItemId] = useState<string | null>(null);
+  const [readiness, setReadiness] = useState<ReadinessIssue[] | null>(null);
   const [feedback, setFeedback] = useState<{
     kind: "ok" | "erro";
     message: string;
@@ -571,6 +581,73 @@ export function ServicePlanEditor({
               para editar título, bloco, responsável, duração, tema e
               transição.
             </p>
+            <div className="mb-4">
+              <Button
+                size="sm"
+                onClick={() =>
+                  setReadiness(
+                    checkServiceReadiness({
+                      plan: selected,
+                      songs,
+                      themeContrastRatio,
+                      mediaAvailable: (mediaRef) => {
+                        const local = parseLocalMediaRef(mediaRef);
+                        if (!local) return undefined;
+                        if (!mediaLoaded) return undefined;
+                        return mediaAssets.some(
+                          (asset) => asset.id === local.mediaId,
+                        );
+                      },
+                    }),
+                  )
+                }
+              >
+                Verificar culto
+              </Button>
+              {readiness !== null &&
+                (() => {
+                  const summary = readinessSummary(readiness);
+                  return (
+                    <div className="mt-3 space-y-2" role="status">
+                      <Alert tone={summary.pronto ? "sucesso" : "alerta"}>
+                        {summary.pronto
+                          ? "Nenhum problema que impeça o culto. "
+                          : `${summary.erros} problema(s) para resolver antes do culto. `}
+                        {summary.avisos} aviso(s), {summary.infos}{" "}
+                        observação(ões). A verificação não bloqueia nada —
+                        é só um roteiro de conferência.
+                      </Alert>
+                      {readiness.length > 0 && (
+                        <ul className="space-y-1.5 text-sm">
+                          {readiness.map((issue, index) => (
+                            <li
+                              key={`${issue.code}-${issue.itemId ?? "geral"}-${index}`}
+                              className="flex flex-wrap items-center gap-2 text-texto-secundario"
+                            >
+                              <Badge
+                                tone={
+                                  issue.severity === "erro"
+                                    ? "perigo"
+                                    : issue.severity === "aviso"
+                                      ? "alerta"
+                                      : "info"
+                                }
+                              >
+                                {issue.severity === "erro"
+                                  ? "Resolver"
+                                  : issue.severity === "aviso"
+                                    ? "Confira"
+                                    : "Obs."}
+                              </Badge>
+                              <span>{issue.message}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  );
+                })()}
+            </div>
 
             {selected.items.length === 0 && (
               <EmptyState
@@ -983,6 +1060,151 @@ function ItemForm({
             onPatch({ body: event.target.value || undefined })
           }
         />
+      )}
+
+      {item.type === "offering" && (
+        <>
+          <Input
+            label="Chave Pix deste item (opcional)"
+            value={item.pixKey ?? ""}
+            placeholder="Vazio = usa a chave da igreja das configurações"
+            hint={
+              item.pixKey
+                ? validatePixKey(item.pixKey).ok
+                  ? `Chave reconhecida (${validatePixKey(item.pixKey).kind}). O QR é gerado neste computador.`
+                  : (validatePixKey(item.pixKey).error ??
+                    "Confira a chave Pix.")
+                : "Cadastre a chave da igreja em Configurações ou informe uma só para este item."
+            }
+            error={
+              item.pixKey && !validatePixKey(item.pixKey).ok
+                ? validatePixKey(item.pixKey).error
+                : null
+            }
+            onChange={(event) =>
+              onPatch({ pixKey: event.target.value || undefined })
+            }
+          />
+          <Input
+            label="Valor sugerido (R$, opcional)"
+            type="number"
+            min={0}
+            step="0.01"
+            value={
+              item.pixAmountCents ? item.pixAmountCents / 100 : ""
+            }
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onPatch({
+                pixAmountCents:
+                  Number.isFinite(value) && value > 0
+                    ? Math.round(value * 100)
+                    : undefined,
+              });
+            }}
+          />
+          <Input
+            label="Meta da campanha (R$, opcional)"
+            type="number"
+            min={0}
+            step="0.01"
+            value={item.goalCents ? item.goalCents / 100 : ""}
+            hint="Com meta e arrecadado, o telão mostra o termômetro."
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onPatch({
+                goalCents:
+                  Number.isFinite(value) && value > 0
+                    ? Math.round(value * 100)
+                    : undefined,
+              });
+            }}
+          />
+          <Input
+            label="Já arrecadado (R$)"
+            type="number"
+            min={0}
+            step="0.01"
+            value={
+              item.goalRaisedCents ? item.goalRaisedCents / 100 : ""
+            }
+            onChange={(event) => {
+              const value = Number(event.target.value);
+              onPatch({
+                goalRaisedCents:
+                  Number.isFinite(value) && value > 0
+                    ? Math.round(value * 100)
+                    : undefined,
+              });
+            }}
+          />
+          <Textarea
+            label="Texto no telão (opcional)"
+            rows={2}
+            wrapperClassName="sm:col-span-2"
+            value={item.body ?? ""}
+            placeholder="Ex.: Oferte com alegria — aponte a câmera para o QR"
+            onChange={(event) =>
+              onPatch({ body: event.target.value || undefined })
+            }
+          />
+        </>
+      )}
+
+      {item.type === "event" && (
+        <>
+          <Input
+            label="Início do evento"
+            type="datetime-local"
+            value={item.eventStartsAt?.slice(0, 16) ?? ""}
+            hint="O QR adiciona o evento à agenda do celular (iCalendar, gerado localmente)."
+            onChange={(event) =>
+              onPatch({
+                eventStartsAt: event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : undefined,
+              })
+            }
+          />
+          <Input
+            label="Fim do evento (opcional)"
+            type="datetime-local"
+            value={item.eventEndsAt?.slice(0, 16) ?? ""}
+            onChange={(event) =>
+              onPatch({
+                eventEndsAt: event.target.value
+                  ? new Date(event.target.value).toISOString()
+                  : undefined,
+              })
+            }
+          />
+          <Input
+            label="Local"
+            value={item.eventLocation ?? ""}
+            placeholder="Ex.: Templo da Glória — Ipê Amarelo"
+            onChange={(event) =>
+              onPatch({ eventLocation: event.target.value || undefined })
+            }
+          />
+          <Input
+            label="Link (opcional)"
+            value={item.eventUrl ?? ""}
+            placeholder="https://…"
+            onChange={(event) =>
+              onPatch({ eventUrl: event.target.value || undefined })
+            }
+          />
+          <Textarea
+            label="Texto no telão (opcional)"
+            rows={2}
+            wrapperClassName="sm:col-span-2"
+            value={item.body ?? ""}
+            placeholder="Ex.: Aponte a câmera e salve na agenda"
+            onChange={(event) =>
+              onPatch({ body: event.target.value || undefined })
+            }
+          />
+        </>
       )}
 
       <Textarea

@@ -92,15 +92,22 @@ test("configuração nasce desligada e nunca liga por dado quebrado", () => {
     enabled: false,
     requireCode: false,
     showQrOnScreen: false,
+    showChords: false,
   });
   assert.deepEqual(normalizeFollowAlongSettings(undefined), {
     enabled: false,
     requireCode: false,
     showQrOnScreen: false,
+    showChords: false,
   });
   assert.deepEqual(
     normalizeFollowAlongSettings({ enabled: "sim", requireCode: 1 }),
-    { enabled: false, requireCode: false, showQrOnScreen: false },
+    {
+      enabled: false,
+      requireCode: false,
+      showQrOnScreen: false,
+      showChords: false,
+    },
   );
   const ligando = withFollowAlongSettings(defaultFollowAlongSettings(), {
     enabled: true,
@@ -110,6 +117,7 @@ test("configuração nasce desligada e nunca liga por dado quebrado", () => {
     enabled: true,
     requireCode: true,
     showQrOnScreen: false,
+    showChords: false,
   });
 });
 

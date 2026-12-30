@@ -1443,3 +1443,51 @@ No aplicativo:
   operador para a frente — não abre um segundo operador.
 
 Detalhes, limites e o passo a passo completo: `docs/DESKTOP.md`.
+
+
+## Cifras, slides automáticos, oferta/evento e verificação (D37–D41)
+
+### Cifras para os músicos
+
+No editor da música, cada frase tem um campo de cifra opcional em
+ChordPro simples: `[G]Santo, [D]santo é o Senhor`. Também dá para
+importar arquivo `.cho`/`.chordpro` (ou colar o texto ChordPro) na
+importação de músicas. A cifra aparece **só no retorno de palco**,
+acima da frase; no painel do retorno dá para transpor −/+ meio tom
+(só a exibição muda, a música salva não). Se quiser a banda
+acompanhando pelo celular, ligue **Mostrar cifra no celular
+(músico)** no painel da letra no celular — desligado, a congregação
+vê só a letra. Cifra nunca aparece no telão nem na transmissão.
+
+### Colar a letra e gerar os slides
+
+No editor, abra "Editar letra como texto", cole a letra inteira e
+use **Gerar slides automáticos**: marcadores como `[Refrão]` ou
+"Refrão:" viram seções, bloco repetido é reconhecido como refrão e
+cada slide fica com até 2 linhas. Confira as frases geradas e
+ajuste antes de salvar.
+
+### Oferta (Pix) e evento no plano
+
+Cadastre a chave Pix da igreja em **Configurações › Igreja / Pix**
+(confira com a tesouraria). No plano, adicione o item **Oferta /
+campanha (Pix)**: valor sugerido, meta e arrecadado são opcionais
+(com meta, o telão mostra o termômetro). O QR é gerado neste
+computador — teste com o aplicativo do banco antes do culto. O
+item **Evento (QR de agenda)** pede início/fim/local e o QR
+adiciona o evento à agenda do celular de quem escaneia.
+
+### Verificar culto antes de começar
+
+No plano, **Verificar culto** confere música/letra, mídia faltando
+neste computador, referência bíblica, frase longa demais,
+contraste do tema e durações estimadas, e lista o que resolver em
+linguagem simples. Não bloqueia nada: é o roteiro de conferência
+do voluntário.
+
+### Importar de outros programas
+
+A importação de músicas aceita, além de texto/JSON/ChordPro,
+**OpenLyrics (.xml)**, **PowerPoint (.pptx)** e **PDF** — sempre
+com prévia e duplicadas sinalizadas. PDF escaneado (foto da letra)
+não tem texto para extrair: nesse caso, cole a letra manualmente.

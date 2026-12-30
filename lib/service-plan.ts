@@ -46,6 +46,8 @@ export const PLAN_ITEM_TYPE_LABELS: Record<PlanItemType, string> = {
   clock: "Relógio",
   black: "Tela preta",
   logo: "Logotipo",
+  offering: "Oferta / campanha (Pix)",
+  event: "Evento (QR de agenda)",
   custom: "Item personalizado",
 };
 

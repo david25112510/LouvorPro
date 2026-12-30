@@ -1310,3 +1310,106 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
 - **Consequência:** a exportação estática pode ser executada em Linux e
   Windows pelo mesmo script; a compilação e a homologação com WebView2 e
   segundo monitor seguem requisitos separados.
+
+## D37 — Cifras para músicos: ChordPro na frase, só palco/celular, transposição de exibição
+
+- **Data:** 2026-12-30 (pedido do David, cinco funcionalidades novas
+  inspiradas em pesquisa de projetos abertos; nenhuma linha copiada
+  de projeto GPL/AGPL — ideias reimplementadas do zero).
+- **Decisão:**
+  - **Cifra mora na frase** (`Phrase.chords`, linha ChordPro simples
+    `[G]palavra`), editável no editor da música e importável de
+    arquivo/texto ChordPro (`.cho`/`.chordpro`/`.txt` com diretivas
+    `{title:}`, `{artist:}`, `{key:}`, `{start_of_chorus}`…) com a
+    mesma prévia/duplicadas da importação existente
+    (`lib/chords.ts`). Exportação ChordPro da música preserva cifra.
+  - **Isolamento como a mensagem de palco (D20):** a cifra viaja no
+    bloco `stage` do estado (v15) e só a saída palco renderiza
+    (porta única `chordLineForRole`); telão e transmissão nunca a
+    recebem. No celular, só entra no estado público quando o
+    operador liga "Mostrar cifra no celular (músico)"
+    (`followAlong.showChords`, desligado por padrão) — congregação
+    vê só a letra.
+  - **Transposição é exibição:** botões −/+ meio tom no painel do
+    retorno (`stageMonitor.chordTranspose`, −11–11) transpõem cifra
+    atual/próxima e o tom exibido sem alterar a música salva.
+  - **Persistência:** coluna aditiva `Phrase.chords` (migration
+    `20261230010000_cifras_oferta_evento`); música antiga migra sem
+    cifra, backup antigo idem.
+- **Limites:** cifra é por frase (uma linha); não há diagrama de
+  acorde, tablatura nem transposição automática por tom alvo;
+  homologação com a banda no retorno real é piloto, não executado.
+
+## D38 — Colar letra vira slides: detecção de seções e quebra configurável
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** `lib/lyrics-slides.ts` transforma texto colado em
+  slides (frases) detectando marcadores (`[Refrão]`, `Refrão:`,
+  `Verso 1 -`…), blocos por linha em branco, refrão repetido sem
+  marcador e quebra por limite de linhas/caracteres (padrão 2
+  linhas/slide). No editor, "Gerar slides automáticos" substitui as
+  frases do rascunho — a prévia editável é a própria lista de frases
+  antes de salvar; nada entra na biblioteca sem o "Salvar".
+- **Limites:** detecção é heurística (repetição exata após
+  normalização); letra com formatação exótica pede ajuste manual,
+  como sempre foi.
+
+## D39 — QR do Pix e de evento no telão: payload local, sem serviço externo
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:**
+  - Novos itens do plano `offering` (oferta/campanha) e `event`
+    (evento), com campos próprios saneados na leitura e colunas
+    aditivas em `ServiceItem`. A chave Pix da igreja mora nas
+    preferências (`Settings.church`, coluna JSON aditiva; backup
+    antigo sem o campo preserva a chave atual) e pode ser
+    sobrescrita por item.
+  - **Payload 100% local** (`lib/pix-event.ts`): BR Code/EMV
+    estático com CRC16 montado neste computador e desenhado pelo QR
+    local existente (D31); nenhum dado sai do aparelho — quem paga
+    é o banco de quem escaneia. Valor sugerido, meta e arrecadado
+    (informados pelo operador) viram termômetro no telão. Evento
+    gera iCalendar (UTC, escapado, linhas dobradas) para a agenda
+    do celular.
+  - Sem chave/data, o telão mostra estado digno orientando o
+    cadastro — nunca QR quebrado nem erro técnico para a
+    congregação. Validação de chave (formato/DV) avisa no editor,
+    sem bloquear o culto.
+- **Limites:** Pix estático (sem cobrança dinâmica/URL de PSP, sem
+  confirmação automática de pagamento — arrecadado é manual); ICS
+  sem recorrência/alarme; conferir a chave com a tesouraria e
+  testar o QR com o banco antes do culto é parte do piloto.
+
+## D40 — Checagem de prontidão pré-culto: relatório para voluntário, sem bloquear
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** botão "Verificar culto" no editor do plano roda
+  `lib/readiness.ts` (puro) sobre o culto selecionado: plano vazio,
+  música ausente/arquivada/excluída/sem letra, frase vazia, seção
+  da ordem de execução inexistente, frase longa demais, referência
+  bíblica ausente/não reconhecida (parser real), mídia sem
+  referência ou local faltando neste computador, contagem sem
+  duração, item sem duração estimada e contraste do tema padrão
+  abaixo do WCAG. Resultado ordenado por severidade
+  (Resolver/Confira/Obs.) com o que fazer, em linguagem de
+  voluntário. **Não bloqueia** iniciar o culto.
+- **Limites:** mídia por URL não é baixada para conferir; contraste
+  é o do tema padrão (tema por item/música não é varrido um a um);
+  é conferência de dados, não substitui passar o culto no
+  equipamento real (piloto).
+
+## D41 — Importadores externos: OpenLyrics, PowerPoint e PDF com prévia
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** `lib/importers.ts` lê arquivo do próprio usuário —
+  OpenLyrics (`.xml`, versos `v/c/b/p` viram seções), PowerPoint
+  (`.pptx`, ZIP+XML lidos sem dependência nova; um slide = uma
+  frase) e PDF (extração de texto dos operadores Tj/TJ, com
+  FlateDecode) — sempre caindo na mesma prévia com duplicadas
+  sinalizadas da importação existente; nada é sobrescrito. Limites
+  de tamanho/quantidade e erro claro em pt-BR quando o arquivo não
+  é do formato ou não tem texto extraível. ChordPro é o D37.
+- **Limites honestos:** PDF escaneado (imagem), fontes com
+  codificação própria/CMap complexo e PPTX com texto só em imagem
+  não extraem — a mensagem diz isso e sugere colar a letra. Sem
+  dependência pesada nova: o extrator é mínimo de propósito.

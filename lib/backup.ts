@@ -123,6 +123,8 @@ export interface BackupData {
   backupAbsent?: boolean;
   /** Backup antigo sem letra no celular: importar preserva o atual. */
   followAbsent?: boolean;
+  /** D39: backup antigo sem dados da igreja preserva a chave Pix atual. */
+  churchAbsent?: boolean;
 }
 
 export interface BackupFile extends BackupData {
@@ -332,6 +334,7 @@ export function parseBackup(input: string | unknown): BackupParseResult {
       syncAbsent: !(rawSettings && "sync" in rawSettings),
       backupAbsent: !(rawSettings && "backup" in rawSettings),
       followAbsent: !(rawSettings && "followAlong" in rawSettings),
+      churchAbsent: !(rawSettings && "church" in rawSettings),
       songs,
       setlist: active
         ? deriveSetlist(active, songs)
@@ -501,6 +504,7 @@ export function applyBackup(
       ...(incoming.followAbsent
         ? { followAlong: current.settings.followAlong }
         : {}),
+      ...(incoming.churchAbsent ? { church: current.settings.church } : {}),
     };
     return {
       data: {

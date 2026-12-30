@@ -326,7 +326,6 @@ export function TeamPanel() {
             {" — "}
             {CHURCH_ROLE_DESCRIPTIONS[selected.role]}
           </p>
-
           <div>
             <h4 className="text-sm font-semibold text-texto">
               Equipe ({members.length})

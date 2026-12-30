@@ -60,7 +60,8 @@ const TOGGLES: {
     | "showNextItem"
     | "showKeyBpm"
     | "showSection"
-    | "overtimeAlert";
+    | "overtimeAlert"
+    | "showChords";
   label: string;
 }[] = [
   { key: "showClock", label: "Relógio" },
@@ -69,6 +70,7 @@ const TOGGLES: {
   { key: "showKeyBpm", label: "Tom e BPM" },
   { key: "showSection", label: "Seção atual/próxima" },
   { key: "overtimeAlert", label: "Alerta ao estourar o tempo" },
+  { key: "showChords", label: "Cifras para os músicos" },
 ];
 
 export function StageMonitorPanel({
@@ -364,7 +366,7 @@ export function StageMonitorPanel({
               >
                 <input
                   type="checkbox"
-                  checked={config[toggle.key]}
+                  checked={config[toggle.key] ?? toggle.key === "showChords"}
                   onChange={(event) =>
                     patch({ [toggle.key]: event.target.checked })
                   }
@@ -374,6 +376,50 @@ export function StageMonitorPanel({
               </label>
             ))}
           </div>
+          <div className="mt-4 flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold text-texto-secundario">
+              Transpor cifra (só exibição):
+            </span>
+            <Button
+              size="sm"
+              aria-label="Transpor cifra meio tom abaixo"
+              onClick={() =>
+                patch({
+                  chordTranspose: (config.chordTranspose ?? 0) - 1,
+                })
+              }
+            >
+              − meio tom
+            </Button>
+            <span className="min-w-16 text-center font-bold text-texto tabular-nums">
+              {(config.chordTranspose ?? 0) > 0 ? "+" : ""}
+              {config.chordTranspose ?? 0} semitons
+            </span>
+            <Button
+              size="sm"
+              aria-label="Transpor cifra meio tom acima"
+              onClick={() =>
+                patch({
+                  chordTranspose: (config.chordTranspose ?? 0) + 1,
+                })
+              }
+            >
+              + meio tom
+            </Button>
+            {(config.chordTranspose ?? 0) !== 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => patch({ chordTranspose: 0 })}
+              >
+                Voltar ao tom original
+              </Button>
+            )}
+          </div>
+          <p className="mt-1 text-sm text-texto-suave">
+            A transposição vale para o retorno de palco e para a cifra
+            no celular do músico. A música salva não muda.
+          </p>
           <div
             className="relative mt-4 aspect-video overflow-hidden rounded-cartao border border-linha-forte shadow-elevado"
             aria-label="Prévia do retorno do palco"
