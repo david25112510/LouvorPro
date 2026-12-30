@@ -8,21 +8,47 @@ test("operador abre, projeção abre e responde a comandos", async ({ page, cont
   await page.goto("/");
   await expect(page.getByText(/LouvorPro/i).first()).toBeVisible();
 
+  // A biblioteca local nasce com a música de exemplo original do app.
+  const preview = page.getByRole("region", { name: "Pré-visualização" });
+  await expect(
+    preview.getByRole("button", { name: /Quando a noite tentou me convencer/i }),
+  ).toHaveAttribute("aria-current", "true");
+
   const projection = await context.newPage();
   await projection.goto("/projecao");
-  await expect(projection.locator("body")).toBeVisible();
+  // O OutputWindow preenche a viewport com position: fixed; o body pode
+  // ter altura zero mesmo com o telão visível. Exigimos o Stage real,
+  // não a caixa do body nem a tela de recuperação de erro.
+  const stage = projection.locator('[data-output-role="main"]');
+  await expect(stage).toBeVisible();
+  await expect(stage.getByText("Quando", { exact: true })).toBeVisible();
 
-  // Teclas de comando do operador não quebram a tela.
+  // Testa os comandos na aba do operador e a sincronização até a janela
+  // separada. As palavras da frase atual são spans animados; a próxima
+  // frase é um texto único, portanto não satisfaz esses seletores.
+  await page.bringToFront();
   await page.keyboard.press("Space");
+  await expect(stage.getByText("Que", { exact: true })).toBeVisible();
   await page.keyboard.press("ArrowRight");
+  await expect(stage.getByText("Tua", { exact: true })).toBeVisible();
   await page.keyboard.press("ArrowLeft");
+  await expect(stage.getByText("Que", { exact: true })).toBeVisible();
 });
 
 test("saídas de projeção abrem (palco, transmissão, celular)", async ({ page }) => {
-  for (const route of ["/projecao/palco", "/projecao/transmissao", "/projecao/celular", "/remoto"]) {
+  for (const [route, role] of [
+    ["/projecao/palco", "stage"],
+    ["/projecao/transmissao", "stream"],
+    ["/projecao/celular", "mobile"],
+  ] as const) {
     await page.goto(route);
-    await expect(page.locator("body")).toBeVisible();
+    await expect(page.locator(`[data-output-role="${role}"]`)).toBeVisible();
   }
+
+  await page.goto("/remoto");
+  await expect(
+    page.getByRole("heading", { name: "LouvorPro Remoto" }),
+  ).toBeVisible();
 });
 
 test("offline: shell recarrega sem rede depois de preparado", async ({ page, context }) => {
