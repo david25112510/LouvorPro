@@ -1478,3 +1478,12 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   configurada; o app informa armazenamento local, sem simular sync.
   Nada exige internet para operar o telão. A identidade Tauri
   permanece, para manter dados das instalações existentes.
+
+## D46 — Interface clara de operação, independente do telão
+
+- **Data:** 2026-12-30. David preferiu uma aparência mais clean, tecnológica e minimalista.
+- **Decisão:** a mesa e as telas de edição do LouvorApp usam superfícies brancas, fundo cinza-azulado, ações azuis, texto escuro e sinalização semântica.
+  A seleção de conteúdo tem realce suave; os comandos continuam fixos e a emergência é sempre identificável.
+  O logo mantém seu símbolo original. A paleta do telão e as rotas de projeção/retorno/controle remoto independentes não são alteradas.
+- **Prévia:** os monitores compactos renderizam uma cena 640×360 escalada para a caixa disponível; indicadores do operador ficam fora da imagem, evitando cortar/encobrir letras em telas pequenas.
+- **Consequência:** melhoria visual sem alteração do modelo de dados, dos temas de projeção ou do fluxo operacional. Novo cache aguarda confirmação de atualização, preservando bibliotecas e backups.

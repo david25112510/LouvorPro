@@ -598,3 +598,264 @@ body {
   .operator-live-commands > button { flex-wrap: wrap; min-width: 0; }
   .operator-live { order: initial; overflow-y: auto; }
 }
+
+/* LouvorPro Studio: interface clara exclusiva da mesa/áreas de edição.
+   Os tokens históricos de telão continuam intactos nas rotas de saída,
+   na projeção em página cheia e no conteúdo do Stage. */
+body:has(.louvor-workspace) {
+  color-scheme: light;
+  --color-noite: #f1f5fa;
+  --color-noite-profunda: #10192e;
+  --color-superficie: #ffffff;
+  --color-superficie-alta: #edf3fa;
+  --color-superficie-fundo: #f6f8fc;
+  --color-linha: #dce4ef;
+  --color-linha-forte: #b6c5d9;
+  --color-texto: #18263c;
+  --color-texto-secundario: #34465f;
+  --color-texto-suave: #52657e;
+  --color-placeholder: #64748b;
+  --color-dourado: #2858d0;
+  --color-dourado-luminoso: #214bb2;
+  --color-dourado-escuro: #1c3f9e;
+  --color-sobre-dourado: #ffffff;
+  --color-nevoa: #00786f;
+  --color-violeta-luz: #7044b9;
+  --color-rosa-luz: #b33272;
+  --color-laranja-luz: #ad4e0b;
+  --color-sucesso: #008657;
+  --color-sucesso-texto: #096643;
+  --color-alerta: #b76a04;
+  --color-alerta-texto: #8e4907;
+  --color-perigo: #c83248;
+  --color-perigo-texto: #a82035;
+  --color-info: #1765b0;
+  --color-info-texto: #15538f;
+  --radius-campo: .5rem;
+  --radius-cartao: .75rem;
+  --radius-pilula: .5rem;
+  --shadow-cartao: 0 2px 8px rgb(22 45 79 / .045);
+  --shadow-elevado: 0 14px 32px rgb(22 45 79 / .12);
+  --shadow-brilho: 0 1px 3px rgb(40 88 208 / .18);
+  background: #f1f5fa;
+}
+body:has(.louvor-workspace)::before {
+  background: linear-gradient(135deg, #edf3fa, #f7f9fc 65%, #edf2f8);
+}
+.louvor-workspace :focus-visible {
+  outline-color: #2858d0;
+}
+.louvor-workspace ::selection {
+  background: #d4e1ff;
+  color: #192a47;
+}
+.louvor-workspace [data-variant="primary"]:hover:not(:disabled) {
+  background: #2049b2;
+  border-color: #2049b2;
+}
+.louvor-workspace [data-variant="primary"] { box-shadow: none; }
+.louvor-workspace [data-variant="secondary"] {
+  background: #fff;
+  border-color: #d1dce9;
+}
+.louvor-workspace [data-variant="secondary"]:hover:not(:disabled) {
+  background: #f0f5ff;
+  border-color: #85a1da;
+}
+.louvor-workspace [data-variant="danger"] { background: #fff4f5; }
+.louvor-workspace [data-variant="danger"][aria-pressed="true"] {
+  background: #a82035;
+  border-color: #a82035;
+  color: #fff;
+}
+.louvor-workspace .workspace-header {
+  background: #fff;
+  border: 1px solid #dce4ef;
+  border-radius: .75rem;
+  padding: .5rem .85rem;
+  align-items: center;
+  box-shadow: 0 1px 8px rgb(20 42 85 / .045);
+}
+.workspace-brand { flex-shrink: 0; }
+.louvor-workspace .workspace-main-nav, .louvor-workspace .operator-tool-nav {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  gap: .125rem;
+  padding: .15rem;
+}
+.louvor-workspace .workspace-main-nav > button,
+.louvor-workspace .operator-tool-nav > button {
+  background: transparent;
+  color: #52657e;
+  box-shadow: none;
+  font-weight: 550;
+  border-radius: .4rem;
+}
+.louvor-workspace .workspace-main-nav > button[aria-selected="true"],
+.louvor-workspace .operator-tool-nav > button[aria-selected="true"] {
+  background: #e7efff;
+  color: #214bb2;
+  font-weight: 700;
+  box-shadow: inset 0 -2px #2858d0;
+}
+.louvor-workspace .workspace-main-nav > button:hover,
+.louvor-workspace .operator-tool-nav > button:hover {
+  background: #eef3fa;
+  color: #214bb2;
+}
+.louvor-workspace .operator-tool-nav {
+  background: #fff;
+  border: 1px solid #dce4ef;
+  padding: .125rem .35rem;
+}
+.louvor-workspace .operator-toolbar {
+  background: #f9fbfe;
+  border-color: #dce4ef;
+  box-shadow: none;
+  font-size: .8125rem;
+}
+.louvor-workspace .operator-toolbar > span {
+  font-size: .8125rem;
+}
+.louvor-workspace .operator-mode-switch {
+  gap: .25rem;
+}
+.louvor-workspace .operator-mode-switch > button {
+  min-height: 2.25rem;
+  padding-inline: .65rem;
+}
+.louvor-workspace .operator-pane, .louvor-workspace .operator-live-actions {
+  background: #fff;
+  border-color: #dce4ef;
+  backdrop-filter: none;
+  box-shadow: 0 2px 10px rgb(22 45 79 / .04);
+}
+.louvor-workspace .operator-pane > h2::before,
+.louvor-workspace .operator-pane > div > h2::before {
+  height: .875rem;
+  width: 3px;
+  border-radius: 2px;
+}
+.louvor-workspace .operator-pane h2 {
+  letter-spacing: -.022em;
+  font-weight: 700;
+}
+.louvor-workspace .operator-source-nav {
+  border: 1px solid #e2e9f3;
+  background: #f3f6fa;
+  gap: .125rem;
+}
+.louvor-workspace .operator-source-nav > button {
+  flex: 1;
+  padding-inline: .25rem;
+  min-height: 2.2rem;
+  font-size: .78rem;
+  border-radius: .4rem;
+}
+.louvor-workspace .operator-source-nav > button[aria-selected="true"] {
+  background: #fff;
+  color: #214bb2;
+  box-shadow: 0 1px 4px rgb(22 45 79 / .12);
+}
+.louvor-workspace .operator-library-filters > button {
+  min-height: 2.1rem;
+  font-size: .75rem;
+}
+.louvor-workspace .operator-library-filters > button[aria-pressed="true"] {
+  color: #214bb2;
+  background: #e7efff;
+  border-color: #b9cdfc;
+}
+.louvor-workspace .operator-list button {
+  background: #f8fafd;
+  color: #34465f;
+  border: 1px solid #e7edf5;
+  font-size: .875rem;
+}
+.louvor-workspace .operator-list button:hover {
+  background: #f0f5fe;
+  border-color: #c4d4ef;
+  color: #18263c;
+}
+.louvor-workspace .operator-list button[aria-current="true"] {
+  background: #e5eeff;
+  border-color: #b6ccf9;
+  box-shadow: inset 3px 0 #2858d0;
+  color: #1c3f9e;
+}
+.louvor-workspace .operator-content-scroll .operator-list button {
+  line-height: 1.5;
+  min-height: 3rem;
+}
+.louvor-workspace .operator-screen-frame {
+  background: #e8eef6;
+  border: 1px solid #dce4ef;
+  border-radius: .5rem;
+}
+.louvor-workspace .operator-screen-canvas {
+  border-color: #b6c5d9;
+  border-radius: .375rem;
+}
+.operator-screen-caption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 .35rem;
+  font-size: .75rem;
+  font-weight: 650;
+  color: #34465f;
+}
+.operator-screen-status {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: .2rem;
+  min-width: 0;
+}
+.operator-screen-status > span {
+  font-size: .625rem;
+  letter-spacing: .035em;
+  padding: .12rem .35rem;
+}
+.operator-screen-caption > span:first-child { flex-shrink: 0; }
+.operator-thumbnail {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 640px;
+  height: 360px;
+  transform-origin: top left;
+  pointer-events: none;
+}
+.louvor-workspace .operator-live-actions {
+  border-top: 2px solid #d5e2f9;
+}
+.louvor-workspace .operator-live-actions [aria-pressed="true"]:not([data-variant="danger"]) {
+  color: #fff;
+}
+.louvor-workspace .operator-live-actions kbd {
+  background: #e8eef7;
+  color: #34465f;
+  border: 1px solid #c5d1e1;
+}
+.louvor-workspace [data-variant="primary"] kbd,
+.louvor-workspace [data-variant="danger"][aria-pressed="true"] kbd {
+  background: rgb(255 255 255 / .16);
+  color: #fff;
+  border-color: rgb(255 255 255 / .42);
+}
+@media (min-width: 1120px) and (min-height: 630px) {
+  .louvor-workspace.operator-shell { padding: .625rem .75rem; }
+  .louvor-workspace.operator-shell .workspace-header {
+    margin-bottom: .5rem;
+  }
+  .louvor-workspace .operator-tool-nav > button,
+  .louvor-workspace .workspace-main-nav > button { min-height: 2.5rem; }
+  .louvor-workspace .operator-desk { grid-template-columns: minmax(0, 1.9fr) minmax(330px, 1fr); }
+  .louvor-workspace .operator-content-grid { grid-template-columns: minmax(0, .83fr) minmax(0, 1.17fr); }
+  .louvor-workspace .operator-live-actions { padding: .5rem .65rem; }
+}
+@media (forced-colors: active) {
+  .louvor-workspace :focus-visible { outline-color: Highlight; }
+}
