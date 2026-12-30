@@ -5,8 +5,9 @@ verdade**: bumbo, projetor, retorno de palco, celular na rede da
 igreja, OBS/vMix, culto offline de 2h, instalador Windows e nuvem em
 banco de teste.
 
-Até aqui tudo foi provado por teste automatizado sobre a lógica
-(527 testes — ver `docs/TESTING.md`). **Teste verde não é
+O CI agora verifica unitários, integração PostgreSQL, E2E Playwright e
+compilação Windows; o PR #51 registra 652 testes unitários. Consulte
+[Actions](https://github.com/david25112510/LouvorPro/actions) e `docs/TESTING.md`. **Teste verde não é
 homologação.** Nenhum item deste roteiro foi executado ainda; ele
 existe para ser executado, anotado e só então dado como provado.
 
@@ -130,10 +131,11 @@ tema continua bonito) — nunca deixar pulso errado no telão.
 
 ## Bloco 4 — Celular como controle remoto na rede da igreja
 
-**Pré-requisito honesto:** o remoto depende da nuvem ligada **ou**
-de servidor local na rede da igreja (Fase 12). Sem um dos dois, este
-bloco espera o Bloco 8. Não tente "dar um jeito" com rede pública
-sem entender o caminho.
+**Pré-requisito:** no Windows instalado, ativar **Ativar rede local —
+controle remoto** no painel Controle remoto (ver [LAN.md](LAN.md)).
+PC e celulares na mesma rede privada confiável, dados móveis desligados.
+Na versão web, usar servidor local ou nuvem configurada. Não exponha a
+porta à internet nem libere o firewall em redes públicas.
 
 **Preparação:** Wi-Fi da igreja no computador e no celular do
 voluntário; voluntário combinado; papéis definidos (quem avança,
@@ -225,22 +227,25 @@ memória se souber ver, mensagem literal.
 real sem internet é o cenário normal, não o de emergência. Se este
 bloco falhar, o LouvorPro ainda não é o plano A da igreja.
 
-## Bloco 7 — Instalador Windows (quando compilar)
+## Bloco 7 — Instalador Windows
 
-**Pré-requisito:** instalador gerado (NSIS/MSI) a partir do código
-da Fase 20 — compilar exige Windows/Rust, que o ambiente de
-implementação não tinha. Checklist técnico em `docs/DESKTOP.md`.
+**Pré-requisito:** NSIS/MSI já compilam no CI Windows. Baixe a
+[release oficial v0.2.1](https://github.com/david25112510/LouvorPro/releases/tag/v0.2.1)
+quando publicada; confira versão e origem, e exporte backup antes de
+atualizar. Checklist técnico em [DESKTOP.md](DESKTOP.md).
 
 **Passos:**
 
 1. Instalar num Windows comum da igreja (não o do desenvolvedor),
-   anotando o aviso do SmartScreen (sem assinatura, ele aparece —
-   decidir com calma, não clicar no automático).
+   anotando eventual aviso do SmartScreen (sem assinatura; confira a
+   origem e respeite a política de segurança, não desative proteções).
 2. Abrir, importar o backup real e conferir biblioteca/plano/Bíblia.
 3. Repetir os Blocos 1 e 2 no programa instalado (janelas nativas,
    monitor certo, tela cheia).
 4. Fechar e reabrir; reiniciar o Windows e abrir de novo.
-5. Desinstalar e reinstalar conferindo o que acontece com os dados
+5. Atualizar a instalação de teste para a versão vigente e conferir
+   biblioteca/plano/temas, traduções locais e perfil preservados.
+6. Desinstalar e reinstalar conferindo o que acontece com os dados
    (backup exportado antes, sempre).
 
 **Observar:** tempo de abertura; dados preservados entre aberturas;
@@ -312,9 +317,10 @@ reserva — acessibilidade não é enfeite, é quem consegue servir.
 
 ## Bloco 10 — Letra no celular com a congregação (dezenas de aparelhos)
 
-**Preparação:** servidor local na rede da igreja com o opt-in ligado
-(`LOUVORPRO_ACOMPANHAR_LOCAL=1`, ver `docs/USER_GUIDE.md` — ou nuvem
-ligada com login), operador aberto pelo IP da rede local, plano do
+**Preparação:** no Windows instalado, ativar **Ativar rede local — letra
+no celular** conforme [LAN.md](LAN.md), numa rede privada confiável.
+Na web, servidor local com opt-in `LOUVORPRO_ACOMPANHAR_LOCAL=1` ou
+nuvem configurada. Use o QR/endereço exibido pelo painel e plano do
 culto com música, leitura bíblica e aviso. Junte o máximo de
 celulares reais que conseguir (meta: 20+; anote quantos foram, de
 que marcas/idades e como estava o Wi-Fi). Um voluntário no fundo da
@@ -499,6 +505,81 @@ computador nem de vídeo pesado sem testar no computador da mesa.
 
 ---
 
+## Bloco 13 — Cifras com a banda
+
+**Preparação:** música própria/licenciada com cifras ChordPro por frase,
+retorno de palco e dois celulares, um deles para acompanhar como músico.
+
+1. Importar `.cho`/`.chordpro` ou editar cifras da música; revisar e salvar.
+2. Projetar e avançar uma música inteira; conferir cifra e frase atual
+   no retorno, além de legibilidade da posição dos músicos.
+3. Transpor −/+ meio tom e verificar os acordes; abrir a música salva
+   e confirmar que as cifras originais não foram alteradas.
+4. Conferir que telão e transmissão não exibem cifras. Verificar a
+   letra no celular sem e com a opção de cifras habilitada, que nasce desligada.
+5. Desligar cifras no celular; conferir que voltam a aparecer somente no palco.
+
+**Aprovado quando:** banda confirma legibilidade e transposição correta,
+sem vazamento para telão/transmissão, em dois ensaios.
+**Se falhar:** registrar trecho/posição, acordes esperados e exibidos,
+versão do app e layout do palco, sem publicar letras de terceiros.
+**Plano B:** cifra impressa ou no aparelho do músico, telão só com letra.
+
+## Bloco 14 — QR Pix conferido no banco da igreja
+
+**Preparação:** tesouraria da igreja confirma chave/dados do recebedor,
+banco e valor sugerido; executar em ensaio, não no culto.
+
+1. Em Configurações › Igreja / Pix, conferir a chave com a tesouraria.
+2. Criar oferta/campanha no plano, testar valor sugerido e meta; projetar
+   QR em tela cheia. Escanear no app bancário da igreja e conferir os
+   dados do recebedor e o valor **antes de confirmar qualquer pagamento**.
+3. Se a tesouraria desejar, ela própria autoriza e executa um pagamento
+   de teste; a chave é estática e a arrecadação exibida é preenchida
+   manualmente, não há confirmação automática.
+4. Conferir QR sem valor fixo e com valor sugerido; testar ausência
+   de chave (estado informativo, sem QR inválido).
+5. Criar evento, escanear o QR da agenda em Android/iPhone e revisar
+   data/horário antes de salvar.
+
+**Aprovado quando:** QR legível do local real, recebedor e valor conferidos
+pela tesouraria e agenda correta em dois ensaios.
+**Se falhar:** registrar versão, câmera/distância, erro literal e
+tipo de QR, sem gravar dados bancários sensíveis.
+**Plano B:** chave Pix conferida informada pela tesouraria e aviso de
+evento em texto; não exibir QR duvidoso.
+
+## Bloco 15 — LAN embutida no Windows (remoto e letra juntos)
+
+**Preparação:** programa instalado e atualizado, dois celulares na mesma
+rede privada confiável, dados móveis e internet desligados sem desligar a
+LAN. Seguir [LAN.md](LAN.md). Firewall somente em rede privada, se
+solicitado; nunca publicar porta no roteador.
+
+1. Ativar remoto, escanear QR e parear; confirmar que autorização
+   pendente não comanda. Aprovar um celular com papel limitado,
+   conferir que só o permitido funciona e revogar.
+2. Ativar letra no celular ao mesmo tempo no segundo aparelho; testar
+   atual/próxima, códigos certo/errado e isolamento da mensagem de palco.
+3. Conferir avanço/volta sem duplicidade no telão. Girar código da letra e
+   conferir corte do leitor anterior; revogar remoto e testar comandos.
+4. Testar Wi-Fi visitante/isolado: não deve alcançar a rede privada.
+   Simular perda de Wi-Fi e reconexão; operador e telão continuam locais.
+5. Desativar ambos, verificar corte da leitura/controle e porta fechada.
+   Reabrir e conferir que sessões antigas não são reaproveitadas;
+   fechar a janela principal encerra o listener.
+6. Repetir num segundo ensaio; verificar que nuvem não é necessária e
+   a operação local não relata sincronização que não aconteceu.
+
+**Aprovado quando:** dois celulares acessam pelo QR, permissões e revogação
+funcionam, leitura não controla e a perda da rede não interrompe o telão
+em duas execuções. Blocos 4 e 10 permanecem os testes de uso prolongado.
+**Se falhar:** anotar Windows, versão, rede, política de firewall,
+distância e mensagem literal, sem expor tokens/senhas.
+**Plano B:** desativar LAN e operar no computador.
+
+---
+
 ## Critérios de aceite consolidados
 
 ### "Pronto para uso real na igreja do David"
@@ -515,9 +596,9 @@ Todos estes, sem exceção:
       (avançar, tela preta, emergência) depois de um ensaio.
 - [ ] Folha de registro sem problema grave aberto.
 
-Blocos 3, 4, 5, 7, 9 e 10 aprovam **o recurso**, não o uso básico:
-áudio reativo, remoto, live, instalador, acessibilidade e letra no
-celular só entram no culto depois do bloco deles aprovado. Sem o
+Blocos 3, 4, 5, 7, 9–15 aprovam **o recurso**, não o uso básico:
+áudio reativo, remoto, live, instalador, acessibilidade, letra no
+celular, buscadores, mídia, cifras, Pix/eventos e LAN só entram no culto depois do bloco deles aprovado. Sem o
 bloco, o recurso fica desligado — o culto não depende dele.
 
 ### "Pronto para outras igrejas"
@@ -526,7 +607,7 @@ Além de tudo acima:
 
 - [ ] Bloco 8 aprovado em banco de teste e depois no definitivo
       (nuvem, contas, equipe, LGPD com dados reais).
-- [ ] CI verde em todo PR (depende da permissão de workflows).
+- [ ] CI verde em todo PR (workflow ativo desde 30/12).
 - [ ] Instalador Windows homologado (Bloco 7) e decisão sobre
       assinatura tomada.
 - [ ] Provedor de e-mail configurado (confirmação/recuperação de
@@ -539,9 +620,9 @@ Além de tudo acima:
 
 | Situação | Itens |
 | --- | --- |
-| **Provado por teste automatizado** (527 testes, `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão × celular da congregação, fila offline/conflitos, pareamento/permissões do remoto (lógica), letra no celular (estado público, código, desligar, teto de leitores, QR), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
-| **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, dezenas de celulares simultâneos na letra no celular, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa |
-| **Depende de decisão/passo do David** | Ligar a nuvem (Neon/Vercel), provedor de e-mail, assinatura do instalador (despesa), permissão de workflows para o CI, backup automático em nuvem externa (serviço a escolher), quando estrear cada recurso no culto real |
+| **Provado por teste automatizado** (CI, ver `docs/TESTING.md`) | Regras de projeção/prévia/emergência, plano de culto, biblioteca/busca, Bíblia embutida, isolamento palco × telão × transmissão × celular da congregação, fila offline/conflitos, pareamento/permissões do remoto (lógica), letra no celular (estado público, código, desligar, teto de leitores, QR), contas/papéis (lógica), segurança/LGPD (lógica e auditoria estática), backup v1–v11 e recuperação, culto completo simulado sobre o estado |
+| **Depende do piloto** (este roteiro) | Bumbo/áudio real, projetor e segundo monitor, retorno de palco físico, celular na rede da igreja, dezenas de celulares simultâneos na letra no celular, OBS/vMix, culto offline de 2h, instalador Windows, leitor de tela, GPU/computador fraco, restauração em instalação limpa, cifras com banda, QR Pix no banco da igreja, LAN embutida com celulares físicos |
+| **Depende de decisão/passo do David** | Ligar a nuvem (Neon/Vercel), provedor de e-mail, assinatura do instalador (despesa), backup automático em nuvem externa (serviço a escolher), quando estrear cada recurso no culto real |
 
 ## Checklist geral do piloto (resumo marcável)
 
@@ -557,6 +638,9 @@ Além de tudo acima:
 - [ ] Bloco 10 — Letra no celular (dezenas de aparelhos, 2×)
 - [ ] Bloco 11 — Busca de música online (fontes reais)
 - [ ] Bloco 12 — Biblioteca de mídia local no telão (fixa, em movimento e vídeo em loop)
+- [ ] Bloco 13 — Cifras com a banda
+- [ ] Bloco 14 — QR Pix no banco da igreja e QR de eventos
+- [ ] Bloco 15 — LAN embutida (remoto + letra no Wi-Fi privado)
 - [ ] Restauração de backup em instalação limpa
 - [ ] Primeiro culto real com plano B, sem incidente visível
 - [ ] Segundo voluntário operando o básico sozinho
