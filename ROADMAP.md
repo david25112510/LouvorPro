@@ -1,7 +1,7 @@
 # Roadmap de evolução — LouvorPro
 
-Projeção de letras de louvor para igrejas brasileiras: letra animada palavra
-por palavra, temas originais, fundo que pulsa com a banda, Bíblia na tela e
+Projeção de letras de louvor para igrejas brasileiras: frases completas,
+temas originais/editáveis, fundo que pulsa com a banda, Bíblia na tela e
 operação simples para voluntários, inclusive offline e em computador modesto.
 
 Este documento registra a evolução do produto em 22 fases, a partir do MVP já
@@ -10,13 +10,27 @@ objetivos e estado. Uma fase só é considerada concluída quando os critérios 
 aceite dela — e os critérios gerais abaixo — são verificados, não apenas
 quando o código é escrito.
 
-**Estado em 2026-12-14: as Fases 1–21 estão mergeadas na `main`.** A
-Fase 22 foi interrompida pela ordem de saneamento do David (operação de
-estabilização antes de qualquer funcionalidade nova; ver
-`docs/AUDITORIA-ESTABILIZACAO.md`). O que vem depois — saneamento,
-piloto real, nuvem ligada, CI, instalador assinado e provedor de
-e-mail — depende de decisão do David (seção própria no fim deste
-documento).
+**Estado em 2026-12-30: as Fases 1–21 estão mergeadas na `main` e
+o CI está ativo.** A Fase 22 continua interrompida (saneamento antes de
+SaaS; ver `docs/AUDITORIA-ESTABILIZACAO.md`).
+
+- [PR #48](https://github.com/david25112510/LouvorPro/pull/48): CI
+  corrigido sem reduzir segurança/testes; os quatro jobs verdes e
+  compilação Windows NSIS/MSI. Auditoria high preservada (D34–D36).
+- [PR #49](https://github.com/david25112510/LouvorPro/pull/49): cifras,
+  geração de slides, QR Pix/eventos, prontidão e importadores (D37–D41).
+- [PR #50](https://github.com/david25112510/LouvorPro/pull/50): versão
+  0.2.0, mesa compacta, temas com frases completas, Bíblia local e LAN
+  embutida (D42–D45).
+- [PR #51](https://github.com/david25112510/LouvorPro/pull/51): versão
+  vigente 0.2.1, mesa clara e prévias proporcionais (D46); identidade
+  do instalador preservada. Consulte a [release oficial](https://github.com/david25112510/LouvorPro/releases/tag/v0.2.1).
+
+CI ativo e instalador compilável **não** significam piloto aprovado.
+Persistem a homologação física de Windows/projetor/palco/áudio,
+celulares e cifras, o QR Pix, nuvem/e-mail configurados e decisão sobre
+assinatura/updater. As descrições históricas das fases abaixo preservam
+o que era conhecido no momento de cada entrega.
 
 ## Base: MVP entregue (Fases 0–3 + redesign do telão)
 
@@ -73,8 +87,8 @@ referência estável (issues, PRs e changelog citam "Fase N" por ela). A ordem
 de execução recomendada ajusta três pontos por dependência, sem renumerar:
 
 1. **Parte da Fase 21 (CI no GitHub Actions) sobe para logo após a Fase 1.**
-   Hoje não há CI; sem ela, cada fase seguinte depende de verificação manual.
-   Playwright/E2E completo continua na Fase 21.
+   Na época dependia de permissão; CI completo está ativo desde 30/12/2026,
+   com Playwright/E2E e integração PostgreSQL (PR #48).
 2. **Fases 15 → 16 → 17 nesta ordem, sem paralelizar.** Banco/infraestrutura
    define onde os dados vivem; autenticação/permissões define quem acessa;
    segurança/LGPD audita o resultado. Inverter gera retrabalho.
@@ -776,15 +790,15 @@ SaaS (22).
 Nada abaixo está autorizado nem agendado; cada item é decisão do
 David, na ordem que ele escolher:
 
-1. **Piloto real** (`docs/PILOT.md`): os 12 blocos no equipamento e na rede
+1. **Piloto real** (`docs/PILOT.md`): os 15 blocos no equipamento e na rede
    da igreja, depois um culto real — é o que separa "pronto para a igreja
    do David" de "pronto para outras igrejas" (D30).
 2. **Nuvem ligada**: criar o Neon, preencher variáveis no Vercel, rodar
    migrations contra PostgreSQL real, `db:check`, backup/restauração
    testados (`docs/DATABASE.md`).
-3. **CI no GitHub Actions**: subir `.github/workflows/ci.yml` (permissão
-   de workflows) para test/lint/typecheck/build a cada PR.
-4. **Instalador Windows homologado e assinado**: validar em Windows real
+3. **CI no GitHub Actions (ativo)**: manter os quatro jobs obrigatórios
+   verdes antes de cada merge, incluindo integração, E2E e artefatos Windows.
+4. **Instalador Windows (compilação ativa)**: validar em Windows real
    (checklist em `docs/DESKTOP.md`); assinatura e updater são despesa e
    decisão do David.
 5. **Provedor de e-mail**: configurar e testar confirmação/recuperação
