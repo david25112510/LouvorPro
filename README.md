@@ -16,7 +16,42 @@ do slide pode ser animada se desejado. O fundo reage ao som (microfone ou mesa).
 Pensado para a realidade da igreja brasileira: voluntário sem treinamento,
 computador modesto, projetor/TV comum e internet instável.
 
-## Como rodar localmente
+## Baixar para Windows
+
+**LouvorPro 0.2.1** — programa instalável para Windows 10/11.
+
+1. Acesse a [release oficial v0.2.1](https://github.com/david25112510/LouvorPro/releases/tag/v0.2.1).
+2. Em **Assets**, escolha o instalador NSIS (.exe) ou MSI (.msi).
+3. Antes de atualizar uma instalação existente, exporte o backup pelo
+   painel de conta/sincronização. Instale e abra o LouvorPro pelo menu Iniciar.
+4. Monte o plano e abra a projeção no segundo monitor. Não precisa instalar
+   Node.js, iniciar servidor nem criar conta para usar o programa offline.
+
+Os instaladores ainda não têm assinatura de código; o Windows pode exibir
+um aviso SmartScreen. Baixe somente da release oficial, confira a origem
+e, se sua política de segurança não permitir, não prossiga. A compilação
+automatizada não substitui homologação no PC/projetor da igreja:
+siga o [guia Windows](docs/DESKTOP.md) e o [piloto](docs/PILOT.md).
+
+## Funcionalidades em destaque
+
+- **Mesa de operação clara e compacta:** repertório/plano, seleção de
+  frases e prévia/ao vivo lado a lado, comandos fixos e ferramentas em abas.
+- **Cifras:** ChordPro e transposição apenas para os músicos, no retorno
+  de palco e, se ativado, no celular; nunca na projeção da congregação.
+- **QR Pix e eventos:** oferta/campanha com Pix estático e meta informada
+  manualmente; QR de evento para agenda, gerados localmente. Confira a
+  chave com a tesouraria e teste com o banco antes do culto.
+- **Rede local integrada:** controle remoto pareado e leitura no celular
+  pela mesma rede privada da igreja, sem nuvem ou internet. Veja [LAN](docs/LAN.md).
+- **Importação e edição:** OpenLyrics, PowerPoint com texto extraível,
+  PDF com texto extraível, ChordPro; slides automáticos revisáveis.
+- **Checagem pré-culto:** o botão "Verificar culto" aponta problemas de
+  conteúdo e mídia, sem bloquear a operação.
+- **Bíblia:** Bíblia Livre offline e traduções próprias/licenciadas
+  importadas localmente; leitura não altera o telão até projetar.
+
+## Desenvolvimento local (código-fonte)
 
 Pré-requisito: Node.js 20 ou mais novo.
 
@@ -41,7 +76,7 @@ npm run build   # build de produção
 npm start       # serve o build de produção
 ```
 
-## Aplicativo Windows (Tauri)
+## Desenvolvimento do aplicativo Windows (Tauri)
 
 O mesmo front-end como programa instalável offline no Windows 10/11
 (Fase 20, decisão D29 — guia completo em `docs/DESKTOP.md`, incluindo
@@ -117,8 +152,8 @@ versão discreta — componentes reutilizáveis em `components/ui/`, tokens em
 
 ## Painel profissional do operador (Fase 4 da evolução)
 
-Quatro áreas na aba Operador — biblioteca de conteúdos, plano do culto,
-pré-visualização e projeção ao vivo — com indicadores de conexão da
+Mesa compacta na aba Operador — repertório/plano, conteúdo e
+pré-visualização/ao vivo — com indicadores de conexão da
 projeção (ack/heartbeat), áudio com nível, online/offline e sync. Dois
 modos salvos: **direto** (padrão; espaço avança e vai ao vivo, fluxo do
 voluntário) e **prévia** (prepara sem a igreja ver; o telão muda no
@@ -296,6 +331,7 @@ D22.
 
 O celular do voluntário/ministro controla a projeção em **/remoto**
 pelo servidor do próprio app (polling curto, sem serviço pago) —
+no Windows instalado, pelo servidor LAN embutido [documentado aqui](docs/LAN.md);
 na nuvem, com login na conta da igreja, ou em **servidor local na
 rede da igreja** sem internet (`npx next start -H 0.0.0.0 -p 3000`
 no computador da cabine e o celular no mesmo Wi-Fi). Sem servidor
@@ -323,7 +359,8 @@ máquina.
 
 A congregação acompanha a letra do telão no próprio celular em
 **/acompanhar** — página pública somente leitura, sem conta e sem
-instalar, pelo Wi-Fi da igreja (servidor local com opt-in) ou pela
+instalar, pelo Wi-Fi privado da igreja (servidor LAN embutido no Windows
+ou servidor web local com opt-in) ou pela
 nuvem com login. O operador liga no painel **“Letra no celular”**
 (nasce desligado; desligar corta a leitura na hora), mostra o QR
 code gerado localmente (sem serviço externo) e pode exigir um código
@@ -476,8 +513,10 @@ docs/plano-mvp.md     Plano completo do MVP
   arquivo, OWASP + MFA TOTP opt-in, backup com teto anti-abuso
   (495 testes). Relatório final em
   [`docs/AUDITORIA-FINAL-LOUVORPRO.md`](docs/AUDITORIA-FINAL-LOUVORPRO.md);
-  CI completo aguarda o David publicar o workflow
-  ([`docs/CI.md`](docs/CI.md)) e a Fase 22 (SaaS) segue interrompida
+  CI completo foi ativado em 30/12 e corrigido no [PR #48](https://github.com/david25112510/LouvorPro/pull/48)
+  ([`docs/CI.md`](docs/CI.md)); as entregas #49–#51 incorporaram os
+  novos recursos, a mesa compacta e o visual claro da versão 0.2.1.
+  A Fase 22 (SaaS) segue interrompida
   até o piloto real.
 
 Plano completo do MVP em [`docs/plano-mvp.md`](docs/plano-mvp.md).

@@ -8,12 +8,18 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
 
-### LouvorPro 0.2.1 — Interface clara (D46)
+Nenhuma mudança posterior registrada.
+
+## [0.2.1] — 2026-12-30
+
+### Alterado — Interface clara (D46)
 
 - Mesa e editores com visual claro e tecnológico, ações azuis, seleção suave, navegação enxuta e emergência em destaque.
 - Prévia e saída ao vivo têm miniaturas proporcionais, sem sobrepor os indicadores de operação à letra. Telão, temas, retorno e dados permanecem independentes.
 
-### LouvorPro 0.2.0 — Mesa de operação e rede local (D42–D45)
+## [0.2.0] — 2026-12-30
+
+### Alterado — Mesa de operação e rede local (D42–D45)
 
 - Interface compacta inspirada na ergonomia de aplicativos de
   projeção para igrejas: repertório, conteúdo e prévia/ao vivo,
@@ -32,6 +38,8 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
   do app e os dados locais são preservados. Janela inicial
   maximizada e cache web atualizado de forma segura.
 
+
+## Entregas anteriores à versão 0.2.0
 
 ### Corrigido (CI e empacotamento Windows, 2026-12-30)
 
