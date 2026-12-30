@@ -1238,6 +1238,12 @@ terminar, para resolver pendências e atualizar o app.
   ligada neste servidor. **Não é a internet da igreja**: tudo fica
   salvo neste aparelho.
 - **Modo local** — sem conta conectada; tudo salvo neste aparelho.
+- **Neste computador** (Windows instalado) — a biblioteca, os cultos,
+  as Bíblias e os temas são dados locais. Não precisa de internet nem
+  de uma conta para operar o telão. A nuvem, quando configurada, serve
+  para sincronizar os dados entre computadores; não é o mesmo que
+  compartilhar a projeção com o celular na rede local. Use **Backup**
+  para guardar uma cópia e transferir dados entre computadores.
 
 O painel mostra ainda a **última sincronização**, **quantas
 alterações estão pendentes e desde quando**, o **uso de

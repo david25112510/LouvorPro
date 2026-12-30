@@ -141,6 +141,7 @@ export function useAppState(onRemoteApplied: () => void) {
   const [tabId] = useState(() => newId("aba"));
 
   const [user, setUser] = useState<AccountUser | null>(null);
+  const [desktopLocal, setDesktopLocal] = useState(false);
   const [cloudConfigured, setCloudConfigured] = useState<boolean | null>(null);
   const [online, setOnline] = useState(() => typeof navigator === "undefined" || navigator.onLine);
   const [serverReachable, setServerReachable] = useState<boolean | null>(null);
@@ -185,6 +186,7 @@ export function useAppState(onRemoteApplied: () => void) {
 
   const connectionState: ConnectionState = resolveConnectionState({
     navigatorOnline: online,
+    desktopLocal,
     cloudConfigured,
     loggedIn: Boolean(user),
     serverReachable,
@@ -1202,6 +1204,8 @@ export function useAppState(onRemoteApplied: () => void) {
       // Aplicativo Windows sem base de API (Fase 20): modo local
       // declarado, sem tentar chamada que não existe neste aparelho.
       if (!cloudStatus().available) {
+        setDesktopLocal(true);
+        setSyncStatus("dados salvos neste computador");
         setServerReachable(false);
         setCloudConfigured(false);
         hydratedRef.current = true;
