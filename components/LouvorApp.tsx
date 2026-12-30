@@ -308,7 +308,9 @@ export function LouvorApp() {
     number | null
   >(null);
 
+  const cancelAutoAdvanceRef = useRef<() => void>(() => undefined);
   const resetCurrent = useCallback(() => {
+    cancelAutoAdvanceRef.current();
     setCurrentSongId(null);
     setPhraseIndex(0);
     setPlanSelection(null);
@@ -1105,16 +1107,19 @@ export function LouvorApp() {
   const [autoBarsElapsed, setAutoBarsElapsed] = useState(0);
   const autoBarsRef = useRef(0);
   const autoSeenFirstAccentRef = useRef(false);
-  const cancelAutoAdvance = useCallback(() => {
+  // A sessão sempre começa manual, mesmo com uma preferência antiga
+  // autoAdvanceEnabled=true no backup/nuvem. Só o operador pode armar.
+  const [autoAdvanceEnabled, setAutoAdvanceEnabled] = useState(false);
+  const autoAdvanceEnabledRef = useRef(false);
+  const changeAutoAdvance = useCallback((enabled: boolean) => {
+    autoAdvanceEnabledRef.current = enabled;
+    setAutoAdvanceEnabled(enabled);
     autoBarsRef.current = 0;
     autoSeenFirstAccentRef.current = false;
     setAutoBarsElapsed(0);
-    setSettings((current) =>
-      current.audio.autoAdvanceEnabled
-        ? { ...current, audio: { ...current.audio, autoAdvanceEnabled: false } }
-        : current,
-    );
-  }, [setSettings]);
+  }, []);
+  const cancelAutoAdvance = useCallback(() => changeAutoAdvance(false), [changeAutoAdvance]);
+  useEffect(() => { cancelAutoAdvanceRef.current = cancelAutoAdvance; }, [cancelAutoAdvance]);
   // Trocar de frase recomeça a contagem de compassos.
   const phraseKeyForAuto = previewState.phraseKey;
   useEffect(() => {
@@ -1448,7 +1453,7 @@ export function LouvorApp() {
   useEffect(() => {
     beatHandlerRef.current = (pulse: BeatPulse) => {
       handlePulse(pulse);
-      if (!settings.audio.autoAdvanceEnabled || !pulse.tempo.accent) return;
+      if (!autoAdvanceEnabledRef.current || !pulse.tempo.accent) return;
       if (!autoSeenFirstAccentRef.current) {
         autoSeenFirstAccentRef.current = true;
         return;
@@ -2214,8 +2219,10 @@ export function LouvorApp() {
             bpmFromSong={bpmReference.fromSong}
             effectiveBeatsPerBar={effectiveBeatsPerBar}
             beatsFromSong={beatsFromSong}
+            autoAdvanceEnabled={autoAdvanceEnabled}
+            onAutoAdvanceChange={changeAutoAdvance}
             autoAdvanceProgress={
-              settings.audio.autoAdvanceEnabled
+              autoAdvanceEnabled
                 ? {
                     bars: autoBarsElapsed,
                     target: settings.audio.autoAdvanceBars,

@@ -6,13 +6,13 @@
  * Editor visual com prévia ao vivo de verdade (o mesmo Stage do
  * telão, com frase de exemplo): cores, fundo gradiente/cor/imagem/
  * vídeo local ou por URL, névoa, feixes, partículas, halo, grão,
- * vinheta, fonte, animação palavra por palavra, pulso e transição.
+ * vinheta, fonte, brilho, pulso e transição opcional da frase inteira.
  * A prévia é só do estúdio — nada muda no telão até salvar/aplicar, e
  * aplicar tema não reinicia a projeção. Animações respeitam
  * prefers-reduced-motion (Stage) e o botão de pausar a prévia.
  *
- * Embutidos são restauráveis (não editáveis/excluíveis): para
- * personalizar, crie uma cópia. Mídia local fica só neste navegador,
+ * Todos os temas são editáveis; os de fábrica preservam id e vínculos,
+ * e podem voltar ao original. Mídia local fica só neste navegador,
  * fora de backup/nuvem/pacote — o editor avisa onde isso importa.
  * Regras puras em lib/theme-studio.ts; aqui só apresentação.
  */
@@ -46,7 +46,10 @@ import {
   THEME_LIMITS,
   allThemes,
   backgroundCss,
+  builtinTheme,
   builtinThemeIndex,
+  countCustomThemes,
+  createBuiltinThemeDraft,
   createCustomThemeFrom,
   effectiveWordMs,
   findTheme,
@@ -71,7 +74,6 @@ import type {
   Settings,
   ThemeBackgroundKind,
   ThemeFontFamily,
-  ThemeWordAnimation,
   TransitionType,
 } from "@/lib/types";
 
@@ -87,8 +89,16 @@ function cloneTheme(theme: CustomTheme): CustomTheme {
   return {
     ...theme,
     background: { ...theme.background, stops: [...theme.background.stops] },
+    reaction: theme.reaction ? { ...theme.reaction } : undefined,
     transition: theme.transition ? { ...theme.transition } : undefined,
   };
+}
+
+function draftForTheme(id: string, themes: readonly CustomTheme[]): CustomTheme | null {
+  const saved = themes.find((theme) => theme.id === id);
+  if (saved) return cloneTheme(saved);
+  const factory = builtinTheme(id);
+  return factory ? createBuiltinThemeDraft(factory) : null;
 }
 
 export function ThemeStudio({
@@ -105,13 +115,12 @@ export function ThemeStudio({
   onThemeMediaChange: () => void;
 }) {
   const customThemes = settings.customThemes;
-  const [selectedId, setSelectedId] = useState(settings.defaultThemeId);
-  const [draft, setDraft] = useState<CustomTheme | null>(() => {
-    const current = customThemes.find(
-      (theme) => theme.id === settings.defaultThemeId,
-    );
-    return current ? cloneTheme(current) : null;
-  });
+  const [selectedId, setSelectedId] = useState(
+    () => findTheme(settings.defaultThemeId, customThemes)?.id ?? allThemes(customThemes)[0].id,
+  );
+  const [draft, setDraft] = useState<CustomTheme | null>(
+    () => draftForTheme(selectedId, customThemes),
+  );
   const [original, setOriginal] = useState<CustomTheme | null>(draft);
   const [undoStack, setUndoStack] = useState<CustomTheme[]>([]);
   const lastUndoPushRef = useRef(0);
@@ -146,11 +155,13 @@ export function ThemeStudio({
     const kind = base.background.kind;
     const dataUrl =
       pendingMedia?.dataUrl ??
-      (kind === "image" || kind === "video" ? themeMedia[base.id] : undefined);
+      (!mediaRemoved && !base.background.mediaRef && (kind === "image" || kind === "video")
+        ? themeMedia[base.id]
+        : undefined);
     return dataUrl
       ? { ...base, background: { ...base.background, mediaDataUrl: dataUrl } }
       : base;
-  }, [draft, editing, pendingMedia, selectedTheme, themeMedia]);
+  }, [draft, editing, mediaRemoved, pendingMedia, selectedTheme, themeMedia]);
   const contrast = themeContrast(previewTheme);
   const isDefault = settings.defaultThemeId === selectedId;
 
@@ -171,7 +182,7 @@ export function ThemeStudio({
     phrase: samplePhrase || "Frase de exemplo",
     nextPhrase: "Que a manhã já vem raiando",
     songTitle: "Prévia do tema",
-    themeIndex: previewTheme.builtin
+    themeIndex: isBuiltinThemeId(previewTheme.id)
       ? builtinThemeIndex(previewTheme.id)
       : settings.themeIndex,
     themeId: previewTheme.id,
@@ -192,13 +203,13 @@ export function ThemeStudio({
 
   const selectTheme = (id: string) => {
     setSelectedId(id);
-    const custom = customThemes.find((theme) => theme.id === id);
-    setDraft(custom ? cloneTheme(custom) : null);
-    setOriginal(custom ? cloneTheme(custom) : null);
+    const selected = draftForTheme(id, customThemes);
+    setDraft(selected);
+    setOriginal(selected ? cloneTheme(selected) : null);
     setUndoStack([]);
     setPendingMedia(null);
     setMediaRemoved(false);
-    setMediaUrl("");
+    setMediaUrl(selected?.background.mediaRef ?? "");
     setReplay((current) => current + 1);
   };
 
@@ -232,6 +243,7 @@ export function ThemeStudio({
     setDraft(cloneTheme(original));
     setPendingMedia(null);
     setMediaRemoved(false);
+    setMediaUrl(original.background.mediaRef ?? "");
     setFeedback({
       kind: "ok",
       message: "Rascunho restaurado para o tema salvo. Salve para valer.",
@@ -247,6 +259,8 @@ export function ThemeStudio({
     const theme: CustomTheme = {
       ...draft,
       name: draft.name.trim().slice(0, THEME_LIMITS.name.max),
+      // Versões anteriores também recebem a opção compatível sem revelar palavras.
+      wordAnimation: "nenhuma",
       updatedAt: new Date().toISOString(),
     };
     setSettings((current) => ({
@@ -280,7 +294,7 @@ export function ThemeStudio({
   };
 
   const createFromSelected = () => {
-    if (customThemes.length >= THEME_LIMITS.customThemes.max) {
+    if (countCustomThemes(customThemes) >= THEME_LIMITS.customThemes.max) {
       setFeedback({
         kind: "erro",
         message: `Limite de ${THEME_LIMITS.customThemes.max} temas personalizados atingido. Exclua um tema para criar outro.`,
@@ -303,6 +317,29 @@ export function ThemeStudio({
       kind: "ok",
       message: `Cópia criada: “${copy.name}”. Edite e salve; aplique como padrão quando quiser.`,
     });
+  };
+
+  const resetFactoryTheme = () => {
+    const factory = builtinTheme(selectedId);
+    if (!factory) return;
+    if (!window.confirm(
+      `Restaurar “${factory.name}” ao visual de fábrica? A personalização e a mídia local deste tema serão removidas, mas suas músicas e cultos continuarão vinculados ao mesmo tema.`,
+    )) return;
+    removeThemeMedia(selectedId);
+    onThemeMediaChange();
+    setSettings((current) => ({
+      ...current,
+      customThemes: removeCustomTheme(current.customThemes, selectedId),
+    }));
+    const restored = createBuiltinThemeDraft(factory);
+    setDraft(restored);
+    setOriginal(cloneTheme(restored));
+    setUndoStack([]);
+    setPendingMedia(null);
+    setMediaRemoved(false);
+    setMediaUrl("");
+    setReplay((current) => current + 1);
+    setFeedback({ kind: "ok", message: `“${factory.name}” restaurado ao original de fábrica.` });
   };
 
   const deleteSelected = () => {
@@ -386,7 +423,7 @@ export function ThemeStudio({
 
   const confirmImport = () => {
     if (!pendingImport) return;
-    if (customThemes.length >= THEME_LIMITS.customThemes.max) {
+    if (countCustomThemes(customThemes) >= THEME_LIMITS.customThemes.max) {
       setFeedback({
         kind: "erro",
         message: `Limite de ${THEME_LIMITS.customThemes.max} temas personalizados atingido. Exclua um tema para importar outro.`,
@@ -403,6 +440,9 @@ export function ThemeStudio({
     setDraft(cloneTheme(theme));
     setOriginal(cloneTheme(theme));
     setUndoStack([]);
+    setPendingMedia(null);
+    setMediaRemoved(false);
+    setMediaUrl(theme.background.mediaRef ?? "");
     setFeedback({
       kind: "ok",
       message: `Tema “${theme.name}” importado como cópia nova — nada foi sobrescrito.`,
@@ -468,9 +508,10 @@ export function ThemeStudio({
       <div>
         <CardTitle className="mb-1">Estúdio de temas e fundos</CardTitle>
         <p className="text-sm leading-relaxed text-texto-suave">
-          Crie o visual da igreja com prévia de verdade. A prioridade do
-          tema é: item do plano, depois música, depois culto, depois o
-          padrão global. Editar aqui não mexe no telão até salvar/aplicar.
+          Edite qualquer tema diretamente, inclusive os de fábrica, ou
+          duplique-o para criar uma versão da igreja. A prioridade é: item
+          do plano, música, culto, padrão global. A prévia só altera o telão
+          quando você salva/aplica o tema.
         </p>
       </div>
 
@@ -499,7 +540,11 @@ export function ThemeStudio({
             <li key={theme.id}>
               <button
                 type="button"
-                onClick={() => selectTheme(theme.id)}
+                onClick={() => {
+                  if (theme.id === selectedId) return;
+                  if (dirty && !window.confirm("Descartar alterações não salvas deste tema?")) return;
+                  selectTheme(theme.id);
+                }}
                 aria-pressed={theme.id === selectedId}
                 className={`flex h-20 w-full flex-col items-start justify-end gap-1 rounded-campo border p-2.5 text-left transition duration-200 ease-suave ${
                   theme.id === selectedId
@@ -519,7 +564,11 @@ export function ThemeStudio({
                     <Badge tone="dourado">padrão</Badge>
                   )}
                   <Badge tone="neutro">
-                    {theme.builtin ? "embutido" : "da igreja"}
+                    {theme.builtin
+                      ? customThemes.some((item) => item.id === theme.id && item.builtinOverride)
+                        ? "fábrica • editado"
+                        : "fábrica"
+                      : "da igreja"}
                   </Badge>
                   {themeHasLocalMedia(theme) && (
                     <Badge tone="info">mídia local</Badge>
@@ -530,11 +579,19 @@ export function ThemeStudio({
           ))}
         </ul>
         <div className="mt-3 flex flex-wrap gap-2">
-          <Button size="sm" variant="primary" onClick={createFromSelected}>
-            {selectedTheme.builtin
-              ? "Criar cópia para editar"
-              : "Duplicar tema"}
+          <Button size="sm" onClick={createFromSelected}>
+            Duplicar tema
           </Button>
+          {selectedTheme.builtin && (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={resetFactoryTheme}
+              disabled={!dirty && !customThemes.some((theme) => theme.id === selectedId && theme.builtinOverride)}
+            >
+              Restaurar original de fábrica
+            </Button>
+          )}
           <Button
             size="sm"
             onClick={applyAsDefault}
@@ -671,9 +728,8 @@ export function ThemeStudio({
 
       {!editing || !draft ? (
         <Alert tone="info">
-          “{selectedTheme.name}” é um tema embutido restaurável — ele não
-          é editado nem excluído. Use “Criar cópia para editar” para fazer
-          a versão da igreja a partir dele, ou aplique como padrão.
+          Não foi possível abrir o editor do tema selecionado. Escolha outro
+          tema da lista.
         </Alert>
       ) : (
         <div className="space-y-6">
@@ -896,7 +952,7 @@ export function ThemeStudio({
                 onChange={(textColor) => updateDraft({ textColor })}
               />
               <ColorField
-                label="Cor da palavra atual (destaque)"
+                label="Cor de destaque"
                 value={draft.highlightColor}
                 onChange={(highlightColor) => updateDraft({ highlightColor })}
               />
@@ -1017,7 +1073,7 @@ export function ThemeStudio({
               <SliderField label="Espaçamento entre letras" value={draft.letterSpacing} min={-0.02} max={0.3} step={0.005} format={(value) => `${value.toFixed(3).replace(".", ",")} em`} onChange={(letterSpacing) => updateDraft({ letterSpacing })} />
               <SliderField label="Altura da linha" value={draft.lineHeight} min={1} max={1.6} step={0.02} format={(value) => value.toFixed(2).replace(".", ",")} onChange={(lineHeight) => updateDraft({ lineHeight })} />
               <SliderField label="Sombra do texto" value={draft.textShadow} min={0} max={1} step={0.05} format={percent} onChange={(textShadow) => updateDraft({ textShadow })} />
-              <SliderField label="Brilho da palavra atual" value={draft.textGlow} min={0} max={1} step={0.05} format={percent} onChange={(textGlow) => updateDraft({ textGlow })} />
+              <SliderField label="Brilho da frase inteira" value={draft.textGlow} min={0} max={1} step={0.05} format={percent} onChange={(textGlow) => updateDraft({ textGlow })} />
             </div>
           </fieldset>
 
@@ -1028,20 +1084,7 @@ export function ThemeStudio({
             </legend>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <Select
-                label="Animação palavra por palavra"
-                value={draft.wordAnimation}
-                onChange={(event) =>
-                  updateDraft({
-                    wordAnimation: event.target.value as ThemeWordAnimation,
-                  })
-                }
-              >
-                <option value="subir">Subir acendendo (aprovado)</option>
-                <option value="fade">Só aparecer (fade)</option>
-                <option value="nenhuma">Sem animação (frase inteira)</option>
-              </Select>
-              <Select
-                label="Transição do tema"
+                label="Animação de entrada do slide"
                 value={draft.transition?.type ?? "herdar"}
                 onChange={(event) =>
                   updateDraft({
@@ -1056,18 +1099,19 @@ export function ThemeStudio({
                 }
               >
                 <option value="herdar">Herdar do operador</option>
-                <option value="none">Sem transição</option>
+                <option value="none">Nenhuma (texto imediato)</option>
                 <option value="fade">Fade</option>
                 <option value="slide">Subir (slide)</option>
                 <option value="zoom">Zoom suave</option>
               </Select>
               <SliderField
-                label="Duração da transição"
-                value={draft.transition?.durationMs ?? 500}
+                label="Duração da entrada do slide"
+                value={draft.transition?.durationMs ?? settings.transitionMs}
                 min={0}
                 max={2000}
                 step={50}
                 format={(value) => `${Math.round(value)} ms`}
+                disabled={!draft.transition || draft.transition.type === "none"}
                 onChange={(durationMs) =>
                   draft.transition &&
                   updateDraft({
@@ -1075,7 +1119,6 @@ export function ThemeStudio({
                   })
                 }
               />
-              <SliderField label="Velocidade das palavras" value={draft.wordSpeed} min={0.5} max={2.5} step={0.1} format={times} onChange={(wordSpeed) => updateDraft({ wordSpeed })} />
               <SliderField label="Intensidade do pulso na batida" value={draft.pulseIntensity} min={0} max={1.5} step={0.1} format={percent} onChange={(pulseIntensity) => updateDraft({ pulseIntensity })} />
             </div>
             <p className="mt-4 font-bold text-texto">Reação à batida por modo (Fase 9)</p>
@@ -1090,7 +1133,7 @@ export function ThemeStudio({
                   ["halo", "Expansão do halo"],
                   ["particles", "Partículas"],
                   ["beams", "Feixes de luz"],
-                  ["wordGlow", "Brilho da palavra"],
+                  ["wordGlow", "Brilho da frase inteira"],
                 ] as const
               ).map(([key, label]) => (
                 <SliderField
@@ -1117,10 +1160,11 @@ export function ThemeStudio({
               ))}
             </div>
             <p className="text-sm text-texto-suave">
-              A velocidade das palavras multiplica a do operador; a
-              transição do tema vale quando o item do plano não tem
-              transição própria. Pulso em 0% desliga a reação à batida
-              neste tema.
+              A frase aparece inteira, sem acompanhar o tempo da música.
+              A entrada opcional só acontece ao trocar de slide, com a
+              duração escolhida; o responsável avança no momento certo.
+              A transição do item do plano ainda tem prioridade. Pulso em 0%
+              desliga a reação à batida neste tema.
             </p>
           </fieldset>
         </div>
@@ -1191,6 +1235,7 @@ function SliderField({
   step,
   format,
   onChange,
+  disabled,
 }: {
   label: string;
   value: number;
@@ -1199,6 +1244,7 @@ function SliderField({
   step: number;
   format: (value: number) => string;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }) {
   return (
     <label className="block">
@@ -1213,8 +1259,9 @@ function SliderField({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(Number(event.target.value))}
-        className="w-full accent-dourado"
+        className="w-full accent-dourado disabled:opacity-50"
       />
     </label>
   );

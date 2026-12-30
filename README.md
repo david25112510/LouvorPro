@@ -2,16 +2,16 @@
 
 ![LouvorPro](public/brand/logo-escura.svg)
 
-Projeção de letras de louvor para igrejas: letra animada palavra por palavra,
-temas prontos e fundo que pulsa com a batida da banda.
+Projeção de letras de louvor para igrejas: frases completas com avanço manual,
+temas editáveis, entrada opcional do slide e fundo que pulsa com a batida da banda.
 
 ## O que é
 
 Um aplicativo para o telão da igreja com visual de conferência, sem o
 voluntário precisar montar slides: cadastra a música colando a letra, monta o
 plano do culto, abre a janela de projeção no segundo monitor e avança as
-frases com a barra de espaço. A letra entra animada no tempo do louvor e o
-fundo reage ao som (microfone ou mesa), pulsando no bumbo.
+frases com a barra de espaço. A frase aparece inteira, sem atraso; a entrada
+do slide pode ser animada se desejado. O fundo reage ao som (microfone ou mesa).
 
 Pensado para a realidade da igreja brasileira: voluntário sem treinamento,
 computador modesto, projetor/TV comum e internet instável.
@@ -65,7 +65,7 @@ npm run desktop:build   # ícones + instaladores NSIS/MSI (exige Rust + MSVC no 
   impressão; o setlist antigo vira um culto sem data, sem perda.
 - **Tela do operador** — prévia ao vivo, frase atual/próxima, lista de frases
   clicável, atalhos (espaço avança, ← volta, **T** tema, **E** emergência),
-  velocidade da animação palavra por palavra.
+  animação opcional da entrada da frase completa.
 - **Saídas de projeção** — telão (`/projecao`), retorno do palco
   (`/projecao/palco`), transmissão (`/projecao/transmissao`, lower-third
   transparente/chroma) e celular (`/projecao/celular`), sincronizadas com o
@@ -87,9 +87,9 @@ feixes de luz balançando do topo, anéis de halo atrás da letra, partículas
 de poeira luminosa subindo (canvas leve, algumas douradas), brilho no chão,
 grão cinematográfico e vinheta. A tipografia é **Archivo** pesada e grande
 (embutida no build via `next/font`, sem CDN em tempo de culto), com a
-palavra atual em dourado luminoso e entrada refinada (subida + desfoque +
-escala + leve giro 3D); a "Próxima" vem com filetes dourados e a troca de
-frase é suave. O pulso da batida tem ataque instantâneo e decaimento suave,
+frase completa visível assim que o operador avança. A entrada do slide
+inteiro é opcional (fade, subir ou zoom, com duração ajustável); a
+"Próxima" mantém os filetes dourados. O pulso da batida tem ataque instantâneo e decaimento suave,
 mexendo em brilho, escala, névoa, feixes e partículas, com acento maior no
 tempo 1. Na projeção nesta tela, o botão de sair esmaece sozinho após
 alguns segundos e volta ao mover o mouse ou tocar; a janela de projeção
@@ -165,11 +165,12 @@ O visual do telão é da igreja: 10 temas embutidos (os 5 originais
 aprovados, intactos e restauráveis, + dourado clássico, azul
 profundo, vinho conferência, verde esmeralda e monocromático) e um
 **estúdio visual** — no operador e na aba Músicas — com prévia de
-verdade para criar temas próprios a partir de qualquer tema: fundo
+verdade para editar diretamente qualquer tema, restaurar o visual de fábrica
+ou criar cópias: fundo
 gradiente, cor sólida, imagem ou vídeo local em loop (limites
 declarados, só neste navegador) ou URL https, escurecimento para
 legibilidade, cores, névoa, feixes, partículas, halo, grão, vinheta,
-fonte, animação palavra por palavra, pulso e transição, com aviso de
+fonte, brilho da frase completa, pulso e entrada opcional do slide, com aviso de
 contraste. Tema por música, por culto e por item do plano, com
 prioridade item > música > culto > padrão global, aplicado sem
 reiniciar a projeção; exportar/importar tema em JSON com prévia e
@@ -184,13 +185,13 @@ por dominância de graves, BPM ao vivo com confiança) ouvindo
 **metrônomo/demo** ou **tap tempo** — com calibração assistida
 ("toque o bumbo algumas vezes"), medidor por faixas e contador de
 batidas no painel do operador. A reação é combinável por modo (pulso
-de luz, expansão do halo, partículas, feixes, brilho da palavra) no
+de luz, expansão do halo, partículas, feixes, brilho da frase) no
 operador e por tema, plena só no telão (retorno discreto com
 BPM/compasso, transmissão/celular desligados por padrão); emergência
 nunca pulsa e sem microfone tudo continua. O BPM/compasso cadastrados
 da música são a referência do metrônomo, e o avanço automático de
-frases por compassos é opção desligada por padrão, cancelada por
-qualquer ação manual. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
+frases por compassos exige ativação explícita em cada sessão,
+sem restaurar opções antigas, e é cancelado por qualquer ação manual. Guia em [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md).
 
 ## Bíblia profissional (Fase 10 da evolução)
 
@@ -389,7 +390,7 @@ app/                  Rotas (App Router)
 components/
   LouvorApp.tsx       Operador, biblioteca e plano do culto
   AccountPanel.tsx    Conta, sincronização e indicador online/offline
-  Stage.tsx           A tela que a igreja vê (letra animada + fundo pulsante)
+  Stage.tsx           A tela que a igreja vê (frase completa + fundo pulsante)
   ServiceWorker.tsx   Registro do PWA (offline)
 lib/
   types.ts            Tipos do domínio

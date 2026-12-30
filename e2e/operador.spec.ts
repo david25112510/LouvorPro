@@ -5,6 +5,15 @@ import { expect, test } from "@playwright/test";
  * depende de nuvem. Seletores por texto/papel, como o voluntário vê.
  */
 test("operador abre, projeção abre e responde a comandos", async ({ page, context }) => {
+  // Mesmo com o antigo avanço automático salvo, a sessão começa manual.
+  // O metrônomo rápido emitiria dois compassos antes da verificação.
+  await page.addInitScript(() => {
+    localStorage.setItem("louvorpro.settings.v1", JSON.stringify({
+      bpm: 240,
+      pulseMode: "demo",
+      audio: { beatsPerBar: 2, autoAdvanceBars: 1, autoAdvanceEnabled: true },
+    }));
+  });
   await page.goto("/");
   await expect(page.getByText(/LouvorPro/i).first()).toBeVisible();
 
@@ -21,18 +30,31 @@ test("operador abre, projeção abre e responde a comandos", async ({ page, cont
   // não a caixa do body nem a tela de recuperação de erro.
   const stage = projection.locator('[data-output-role="main"]');
   await expect(stage).toBeVisible();
-  await expect(stage.getByText("Quando", { exact: true })).toBeVisible();
-
-  // Testa os comandos na aba do operador e a sincronização até a janela
-  // separada. As palavras da frase atual são spans animados; a próxima
-  // frase é um texto único, portanto não satisfaz esses seletores.
+  const currentPhrase = stage.locator("[data-current-phrase]");
+  const stageMonitor = await context.newPage();
+  await stageMonitor.goto("/projecao/palco");
+  const monitorPhrase = stageMonitor.locator('[data-output-role="stage"] [data-stage-current-phrase]');
+  await expect(monitorPhrase).toHaveText("Quando a noite tentou me convencer");
+  await expect(currentPhrase).toBeVisible();
+  await expect(currentPhrase).toHaveText("Quando a noite tentou me convencer");
+  await expect(currentPhrase.locator("span")).toHaveCount(0);
+  await expect(currentPhrase).toHaveCSS("opacity", "1");
+  // A frase não muda por tempo nem por batidas sem opt-in nesta sessão.
   await page.bringToFront();
+  await page.waitForTimeout(1600);
+  await expect(currentPhrase).toHaveText("Quando a noite tentou me convencer");
+  await expect(monitorPhrase).toHaveText("Quando a noite tentou me convencer");
+
+  // Testa comandos na aba do operador e sincronização até o telão.
   await page.keyboard.press("Space");
-  await expect(stage.getByText("Que", { exact: true })).toBeVisible();
+  await expect(currentPhrase).toHaveText("Que o silêncio era o meu lugar");
+  await expect(monitorPhrase).toHaveText("Que o silêncio era o meu lugar");
   await page.keyboard.press("ArrowRight");
-  await expect(stage.getByText("Tua", { exact: true })).toBeVisible();
+  await expect(currentPhrase).toHaveText("Tua voz atravessou a escuridão");
+  await expect(monitorPhrase).toHaveText("Tua voz atravessou a escuridão");
   await page.keyboard.press("ArrowLeft");
-  await expect(stage.getByText("Que", { exact: true })).toBeVisible();
+  await expect(currentPhrase).toHaveText("Que o silêncio era o meu lugar");
+  await expect(monitorPhrase).toHaveText("Que o silêncio era o meu lugar");
 });
 
 test("saídas de projeção abrem (palco, transmissão, celular)", async ({ page }) => {
@@ -49,6 +71,44 @@ test("saídas de projeção abrem (palco, transmissão, celular)", async ({ page
   await expect(
     page.getByRole("heading", { name: "LouvorPro Remoto" }),
   ).toBeVisible();
+});
+
+test("edita tema de fábrica com prévia isolada, salva e restaura sem trocar id", async ({ page, context }) => {
+  await page.goto("/");
+  const projection = await context.newPage();
+  await projection.goto("/projecao");
+  const projected = projection.locator('[data-output-role="main"] [data-current-phrase]');
+  await expect(projected).toHaveText("Quando a noite tentou me convencer");
+  await expect(projected).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await page.getByRole("tab", { name: "Músicas" }).click();
+  await page.getByRole("button", { name: "Abrir estúdio de temas" }).click();
+  const name = page.getByLabel("Nome do tema");
+  await expect(name).toBeVisible();
+  const originalName = await name.inputValue();
+  await name.fill("Tema da igreja editado");
+  await page.getByLabel("Cor do texto (hexadecimal)").fill("#abcdef");
+  await name.focus();
+  await page.getByLabel("Animação de entrada do slide").selectOption("fade");
+  await page.getByLabel("Duração da entrada do slide").fill("250");
+  const preview = page.locator("[data-current-phrase]");
+  await expect(preview).toHaveCSS("color", "rgb(171, 205, 239)");
+  await page.getByRole("button", { name: "Repetir animação" }).click();
+  await expect(preview.locator("..")).toHaveClass(/stage-transition-fade/);
+  await expect(preview.locator("..")).toHaveCSS("animation-duration", "0.25s");
+  await expect(projected).toHaveCSS("color", "rgb(255, 255, 255)");
+
+  await page.getByRole("button", { name: "Salvar tema", exact: true }).click();
+  await expect(projected).toHaveCSS("color", "rgb(171, 205, 239)");
+  await page.reload();
+  await page.getByRole("tab", { name: "Músicas" }).click();
+  await page.getByRole("button", { name: "Abrir estúdio de temas" }).click();
+  await expect(page.getByLabel("Nome do tema")).toHaveValue("Tema da igreja editado");
+  await expect(page.getByLabel("Animação de entrada do slide")).toHaveValue("fade");
+  page.once("dialog", (dialog) => dialog.accept());
+  await page.getByRole("button", { name: "Restaurar original de fábrica" }).click();
+  await expect(page.getByLabel("Nome do tema")).toHaveValue(originalName);
+  await expect(projected).toHaveCSS("color", "rgb(255, 255, 255)");
 });
 
 test("offline: shell recarrega sem rede depois de preparado", async ({ page, context }) => {

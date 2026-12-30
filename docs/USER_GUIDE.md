@@ -68,7 +68,9 @@ Detalhes que evitam susto:
 - **Emergência** fica por cima de tudo sem apagar o que estava embaixo:
   sair dela volta ao conteúdo/logo que estava.
 - **Transição** (sem transição, fade, subir ou zoom, com duração) é
-  escolhida na área ao vivo; no modo prévia ela só vale depois do Enviar.
+  escolhida na área ao vivo ou no estúdio de temas. Por padrão não há
+  transição de entrada: a frase inteira aparece de uma vez. No modo prévia
+  a escolha só vale depois do Enviar. A passagem de frases é manual.
 
 ## Logo da igreja
 
@@ -387,7 +389,7 @@ reabre a janela com um clique:
 
 | Saída | Para quem | Como aparece |
 | --- | --- | --- |
-| **Telão principal** | Congregação | Visual aprovado: fundo do tema, letra palavra por palavra, pulso da banda |
+| **Telão principal** | Congregação | Visual aprovado: fundo do tema, frase inteira, entrada opcional do slide, pulso da banda |
 | **Retorno do palco** | Banda/ministro | Frase atual grande, **próxima frase em destaque**, título e seção |
 | **Transmissão** | Live (YouTube/OBS/vMix) | Modos próprios: lower-third, tela cheia, versículo, aviso/contagem e tela de espera |
 | **Celular** | Visualização enxuta | Frase e próxima legíveis numa janela estreita |
@@ -608,9 +610,11 @@ igreja que você criar.
 
 ### Criar e editar um tema
 
-- Tema embutido não é editado nem excluído (ele é o padrão
-  restaurável): use **Criar cópia para editar**. A cópia nasce igual,
-  inclusive as camadas luminosas originais.
+- Selecione qualquer tema de fábrica ou da igreja e edite diretamente,
+  sem criar cópia antes. Salvar uma edição de fábrica preserva o mesmo
+  id e todos os vínculos com músicas, cultos e itens. **Restaurar original
+  de fábrica** volta ao visual original (com confirmação); o tema de
+  fábrica não é excluído. **Duplicar tema** cria uma cópia independente.
 - A **prévia** mostra o tema de verdade com uma frase de exemplo —
   troque a frase, repita a animação, pause a prévia ou ligue o pulso
   demo. Editar não mexe no telão: só vale ao **Salvar tema**, e
@@ -619,19 +623,20 @@ igreja que você criar.
   descarta o rascunho.
 - Dá para ajustar: fundo (gradiente com 2–3 cores e ângulo, cor
   sólida, imagem ou vídeo), escurecimento do fundo, cores do texto e
-  da palavra atual, névoa, feixes, halo, brilho no chão, partículas
+  de destaque, névoa, feixes, halo, brilho no chão, partículas
   (quantidade, velocidade, brilho), grão, vinheta, fonte, peso,
-  tamanho, espaçamento, sombra, brilho da palavra, maiúsculas,
-  alinhamento, posição vertical, animação palavra por palavra e sua
-  velocidade, intensidade do pulso na batida e transição do tema.
+  tamanho, espaçamento, sombra, brilho da frase, maiúsculas,
+  alinhamento, posição vertical, intensidade do pulso na batida e
+  animação opcional de entrada do slide (nenhuma, fade, slide ou zoom,
+  com duração configurável). A letra nunca espera revelar palavras.
 - O estúdio mostra o **contraste texto/fundo**: abaixo de 3:1 ele
   avisa que está insuficiente para o telão. Clareie o texto ou
   escureça o fundo — o controle de escurecimento ajuda com imagem/
   vídeo claro.
-- **Duplicar**, **renomear** (nome no editor + salvar) e **excluir**
-  (com confirmação) valem para temas da igreja. Excluir um tema em
-  uso não quebra nada: música/culto/item que apontava para ele volta
-  a herdar o próximo nível.
+- **Duplicar** e **renomear** (nome no editor + salvar) valem para todos
+  os temas. **Excluir** (com confirmação) só vale para os temas criados
+  pela igreja. Excluir um tema em uso não quebra nada: música/culto/item
+  que apontava para ele volta a herdar o próximo nível.
 
 ### Qual tema vale onde (prioridade)
 
@@ -643,7 +648,9 @@ Nesta ordem, o primeiro que tiver tema próprio manda:
 4. **Padrão global** (ajustes do operador ou “Aplicar como padrão”
    no estúdio). O atalho de trocar tema (T) gira por todos os temas.
 
-Transição segue a mesma ideia: item, depois tema, depois operador.
+A entrada do slide segue a mesma prioridade: item, depois tema, depois operador.
+Backups antigos continuam válidos; os campos antigos de velocidade e
+animação por palavra são preservados na leitura, mas não controlam mais o telão.
 Na transmissão com fundo transparente/chroma, a letra continua branca
 sobre a faixa — o fundo e os efeitos do tema não entram na live.
 
@@ -724,8 +731,10 @@ sensibilidade e ganho para o ambiente. Dicas que fazem diferença:
   manual.
 - **Retorno do palco**: pode mostrar o BPM estimado e,
   opcionalmente, compasso e tempo atual para a banda.
-- **Avanço automático de frases**: opção **desligada por padrão**.
-  Ligada, avança a frase a cada N compassos — só dentro da música
+- **Avanço automático de frases**: o app inicia sempre no modo manual,
+  inclusive ao restaurar configurações antigas. A opção **Ativar avanço
+  automático por compassos somente nesta sessão** exige ativação
+  explícita; ligada, avança a frase a cada N compassos — só dentro da música
   atual, só no modo direto e com a fonte ligada; nunca troca de
   música sozinho. Qualquer ação manual (avançar, voltar, selecionar,
   comando do telão) cancela na hora. O operador manda sempre.
@@ -733,7 +742,7 @@ sensibilidade e ganho para o ambiente. Dicas que fazem diferença:
 ### Reação do fundo e intensidade por saída
 
 Cinco modos combináveis — pulso de luz, expansão do halo,
-partículas, feixes de luz e brilho da palavra — com intensidade no
+partículas, feixes de luz e brilho da frase inteira — com intensidade no
 painel de áudio e também por tema, no estúdio de temas (multiplicam;
 100% em tudo é o visual aprovado). A reação plena é só do telão:
 retorno do palco nasce discreto, transmissão e celular desligados —

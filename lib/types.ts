@@ -371,11 +371,11 @@ export interface ThemeBackground {
 export interface ResolvedTheme {
   id: string;
   name: string;
-  /** Embutido do LouvorPro (restaurável, não editável/excluível). */
+  /** Tema de fábrica do LouvorPro (editável, restaurável, não excluível). */
   builtin: boolean;
   background: ThemeBackground;
   textColor: string;
-  /** Cor da palavra atual (dourado luminoso nos temas aprovados). */
+  /** Cor de destaque do tema (dourado luminoso nos temas aprovados). */
   highlightColor: string;
   mistColor: string;
   /** Intensidade da névoa (0 = desligada, 1 = aprovada). */
@@ -408,13 +408,14 @@ export interface ResolvedTheme {
   lineHeight: number;
   /** Intensidade da sombra do texto (0–1). */
   textShadow: number;
-  /** Intensidade do brilho da palavra atual (0–1). */
+  /** Intensidade do brilho da frase inteira (0–1). */
   textGlow: number;
   uppercase: boolean;
   align: OutputAlign;
   verticalAlign: OutputVerticalAlign;
+  /** Campo legado para ler temas antigos; o telão agora exibe a frase completa. */
   wordAnimation: ThemeWordAnimation;
-  /** Multiplicador da velocidade palavra por palavra (0,5–2,5×). */
+  /** Multiplicador legado (0,5–2,5×), mantido para interoperabilidade. */
   wordSpeed: number;
   /** Intensidade do pulso na batida (0–1,5; aprovado = 1). */
   pulseIntensity: number;
@@ -433,6 +434,8 @@ export interface ResolvedTheme {
 /** Tema personalizado da igreja, guardado em Settings.customThemes. */
 export interface CustomTheme extends ResolvedTheme {
   builtin: false;
+  /** Edição explícita de um tema de fábrica; preserva seu id e vínculos. */
+  builtinOverride?: true;
   createdAt: string;
   updatedAt: string;
 }

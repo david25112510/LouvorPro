@@ -122,6 +122,8 @@ export interface OperatorPanelProps {
   effectiveBeatsPerBar: number;
   beatsFromSong: boolean;
   autoAdvanceProgress: { bars: number; target: number } | null;
+  autoAdvanceEnabled: boolean;
+  onAutoAdvanceChange: (enabled: boolean) => void;
   connection: ProjectionConnection;
   online: boolean;
   syncStatus: string;
@@ -951,6 +953,8 @@ export function OperatorPanel(props: OperatorPanelProps) {
           effectiveBeatsPerBar={props.effectiveBeatsPerBar}
           beatsFromSong={props.beatsFromSong}
           autoAdvanceProgress={props.autoAdvanceProgress}
+          autoAdvanceEnabled={props.autoAdvanceEnabled}
+          onAutoAdvanceChange={props.onAutoAdvanceChange}
           churchLogo={props.churchLogo}
           onLogoChange={props.onLogoChange}
           themeMedia={props.themeMedia}
