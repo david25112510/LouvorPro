@@ -173,6 +173,8 @@ model Phrase {
   section  String?
   // Fase 5: slide personalizado (aviso/leitura), não é letra.
   custom   Boolean @default(false)
+  // D34: cifra ChordPro da frase (só retorno de palco/celular do músico).
+  chords   String?
   position Int
 
   @@unique([songId, clientId])
@@ -262,6 +264,8 @@ model UserSettings {
   // saneada na leitura. Código vigente, endereço da sala e leitores
   // vivem na tabela FollowRoom/servidor e nunca sobem por aqui.
   followAlong    Json   @default(dbgenerated("'{}'::jsonb"))
+  // D36: dados da igreja/Pix da oferta em JSON, saneados na leitura.
+  church         Json   @default(dbgenerated("'{}'::jsonb"))
   updatedAt   DateTime @updatedAt
 }
 
@@ -366,6 +370,17 @@ model ServiceItem {
   body           String?
   mediaRef       String?
   countdownSec   Int?
+  // D36: item de oferta (Pix) / evento (QR de agenda).
+  pixKey         String?
+  pixName        String?
+  pixCity        String?
+  pixAmountCents Int?
+  goalCents      Int?
+  goalRaisedCents Int?
+  eventStartsAt  String?
+  eventEndsAt    String?
+  eventLocation  String?
+  eventUrl       String?
   position       Int
 
   @@unique([serviceId, clientId])

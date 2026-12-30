@@ -21,6 +21,8 @@ import {
   SECTION_KINDS,
 } from "@/lib/lyrics";
 import { ThemePicker } from "@/components/themes/ThemePicker";
+import { pastedLyricsToPhrases } from "@/lib/lyrics-slides";
+import { parseChordPro } from "@/lib/chords";
 import type { CustomTheme, Phrase, Song } from "@/lib/types";
 import { Alert, Badge, Button, Input, Select, Textarea } from "@/components/ui";
 
@@ -260,6 +262,25 @@ export function SongEditor({
                   )
                 }
               />
+              <input
+                aria-label={`Cifra da frase ${index + 1} (ChordPro, opcional)`}
+                placeholder="Cifra (opcional): [G]Santo, [D]santo"
+                className="min-w-40 flex-1 rounded-campo border border-dashed border-linha bg-superficie-fundo px-3 py-2 font-mono text-sm text-texto transition duration-200 ease-suave outline-none hover:border-linha-forte focus:border-dourado focus:ring-2 focus:ring-dourado/30"
+                maxLength={2000}
+                value={phrase.chords ?? ""}
+                onChange={(event) =>
+                  setPhrases(
+                    draft.phrases.map((item) =>
+                      item.id === phrase.id
+                        ? {
+                            ...item,
+                            chords: event.target.value || undefined,
+                          }
+                        : item,
+                    ),
+                  )
+                }
+              />
               {phrase.custom && <Badge tone="info">personalizado</Badge>}
               <Button
                 size="sm"
@@ -367,16 +388,52 @@ export function SongEditor({
               value={lyricsText}
               onChange={(event) => setLyricsText(event.target.value)}
             />
-            <Button
-              size="sm"
-              disabled={parseLyrics(lyricsText).length === 0}
-              onClick={() => {
-                setPhrases(parseLyrics(lyricsText));
-                setLyricsText(null);
-              }}
-            >
-              Substituir frases por este texto
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                size="sm"
+                disabled={parseLyrics(lyricsText).length === 0}
+                onClick={() => {
+                  setPhrases(parseLyrics(lyricsText));
+                  setLyricsText(null);
+                }}
+              >
+                Substituir frases por este texto
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={pastedLyricsToPhrases(lyricsText).length === 0}
+                title="Detecta verso/refrão/ponte e quebra em slides de até 2 linhas"
+                onClick={() => {
+                  setPhrases(pastedLyricsToPhrases(lyricsText));
+                  setLyricsText(null);
+                }}
+              >
+                Gerar slides automáticos (colar letra)
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                disabled={!parseChordPro(lyricsText)}
+                title="Texto ChordPro com {title:}, {key:} e [G]acordes inline"
+                onClick={() => {
+                  const parsed = parseChordPro(lyricsText);
+                  if (!parsed) return;
+                  setPhrases(parsed.phrases);
+                  setLyricsText(null);
+                }}
+              >
+                Importar como ChordPro (com cifras)
+              </Button>
+            </div>
+            <p className="text-sm text-texto-suave">
+              Cole a letra inteira e use “Gerar slides automáticos”:
+              marcadores como [Refrão] ou “Refrão:” viram seções, blocos
+              repetidos são reconhecidos como refrão e cada slide fica
+              com até 2 linhas. Confira e ajuste as frases acima antes
+              de salvar. Cifra (ChordPro) só aparece no retorno de palco
+              e no celular do músico — nunca no telão.
+            </p>
           </div>
         )}
       </div>

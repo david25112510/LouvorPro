@@ -442,7 +442,7 @@ test("reabrir saída: estado v14 ida-e-volta mantém imagem e congelado", () => 
     JSON.parse(JSON.stringify(state)) as unknown,
   );
   assert.ok(restored);
-  assert.equal(restored.version, 14);
+  assert.equal(restored.version, 15);
   assert.equal(restored.frozen, true);
   assert.equal(restored.planItem?.mediaDataUrl, asset().dataUrl);
   assert.equal(restored.planItem?.mediaFit, "cover");
@@ -915,7 +915,7 @@ test("estado v14 em movimento: ida-e-volta, saneado, público sem arquivo, CSP",
     JSON.parse(JSON.stringify(state)) as unknown,
   );
   assert.ok(restored);
-  assert.equal(restored.version, 14);
+  assert.equal(restored.version, 15);
   assert.equal(restored.frozen, true);
   assert.equal(restored.planItem?.mediaKind, "video");
   assert.equal(restored.planItem?.mediaLoop, false);

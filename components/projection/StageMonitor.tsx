@@ -6,7 +6,9 @@ import {
   countdownRemainingSec,
   formatCountdown,
 } from "@/lib/service-plan";
+import { chordLineForDisplay } from "@/lib/chords";
 import {
+  chordLineForRole,
   formatElapsed,
   formatEstimate,
   isOvertime,
@@ -116,9 +118,11 @@ export function StageMonitor({
       ? `${state.section ?? "—"}${stage.nextSection ? ` → ${stage.nextSection}` : ""}`
       : null;
   const keyBpmLabel =
-    stage.showKeyBpm && (stage.musicalKey || stage.bpm)
+    stage.showKeyBpm && (stage.displayKey || stage.musicalKey || stage.bpm)
       ? [
-          stage.musicalKey ? `Tom ${stage.musicalKey}` : null,
+          stage.displayKey || stage.musicalKey
+            ? `Tom ${stage.displayKey ?? stage.musicalKey}`
+            : null,
           stage.bpm ? `${stage.bpm} BPM` : null,
         ]
           .filter(Boolean)
@@ -177,8 +181,28 @@ export function StageMonitor({
     </div>
   );
 
+  // D34: cifra só aqui (retorno de palco), acima da frase, alinhada
+  // à palavra. A porta chordLineForRole garante o isolamento.
+  const chordLines = chordLineForRole(state, "stage");
+  const chordBlock = chordLines?.current ? (
+    <pre
+      aria-label={`Cifra: ${chordLines.current}`}
+      className="overflow-x-auto text-left font-mono leading-tight font-bold whitespace-pre text-amber-200"
+      style={{
+        fontSize: `calc(clamp(18px, 3cqw, 44px) * ${fontScale})`,
+      }}
+    >
+      {(() => {
+        const display = chordLineForDisplay(chordLines.current);
+        return `${display.chords}\n${display.lyrics}`;
+      })()}
+    </pre>
+  ) : null;
+
   const phraseBlock = (huge = false) => (
-    <p
+    <div className="flex flex-col items-center gap-[1cqh]">
+      {chordBlock}
+      <p
       className="leading-[1.14] font-black tracking-wide uppercase [overflow-wrap:anywhere]"
       style={{
         fontSize: huge
@@ -187,8 +211,9 @@ export function StageMonitor({
         textShadow: "0 4px 30px rgba(0,0,0,.8)",
       }}
     >
-      {currentText || "Aguardando o operador…"}
-    </p>
+        {currentText || "Aguardando o operador…"}
+      </p>
+    </div>
   );
 
   const nextBlock = nextText ? (

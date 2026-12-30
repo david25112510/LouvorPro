@@ -8,6 +8,8 @@ import {
   prepareImport,
 } from "@/lib/song-io";
 import type { Song } from "@/lib/types";
+import { chordProToSong, parseChordPro } from "@/lib/chords";
+import { parseExternalSongFile } from "@/lib/importers";
 import {
   Alert,
   Badge,
@@ -20,7 +22,7 @@ import {
 interface Preview {
   songs: Song[];
   duplicates: Song[];
-  source: "json" | "texto";
+  source: string;
 }
 
 /**
@@ -51,6 +53,12 @@ export function ImportPanel({
   const previewPasted = () => {
     const trimmed = pasted.trim();
     if (!trimmed) return;
+    // D34: texto ChordPro colado (diretivas/acordes) entra com cifra.
+    const chordPro = parseChordPro(trimmed);
+    if (chordPro) {
+      showPreview([chordProToSong(chordPro)], "ChordPro");
+      return;
+    }
     const result = trimmed.startsWith("{")
       ? parseSongFile(trimmed)
       : parseSongText(trimmed);
@@ -63,6 +71,38 @@ export function ImportPanel({
   };
 
   const previewFile = async (file: File) => {
+    const name = file.name.toLowerCase();
+    // D38: formatos externos (OpenLyrics/PowerPoint/PDF) são binários
+    // ou XML — leitura por bytes, prévia igual à dos demais.
+    if (
+      name.endsWith(".xml") ||
+      name.endsWith(".pptx") ||
+      name.endsWith(".pdf")
+    ) {
+      try {
+        const bytes = new Uint8Array(await file.arrayBuffer());
+        const result = await parseExternalSongFile(file.name, bytes);
+        if (!result.ok) {
+          setPreview(null);
+          setFeedback({ kind: "erro", message: result.error });
+          return;
+        }
+        showPreview(
+          result.songs,
+          result.source === "openlyrics"
+            ? "OpenLyrics"
+            : result.source === "pptx"
+              ? "PowerPoint"
+              : "PDF",
+        );
+      } catch {
+        setFeedback({
+          kind: "erro",
+          message: "Não consegui ler este arquivo.",
+        });
+      }
+      return;
+    }
     let text: string;
     try {
       text = await file.text();
@@ -70,8 +110,14 @@ export function ImportPanel({
       setFeedback({ kind: "erro", message: "Não consegui ler este arquivo." });
       return;
     }
+    // D34: arquivo ChordPro (.cho/.chordpro ou .txt com diretivas).
+    const chordPro = parseChordPro(text);
+    if (chordPro) {
+      showPreview([chordProToSong(chordPro)], "ChordPro");
+      return;
+    }
     const isJson =
-      file.name.toLowerCase().endsWith(".json") || text.trim().startsWith("{");
+      name.endsWith(".json") || text.trim().startsWith("{");
     const result = isJson
       ? parseSongFile(text)
       : parseSongText(text, file.name.replace(/\.[^.]+$/, ""));
@@ -80,7 +126,7 @@ export function ImportPanel({
       setFeedback({ kind: "erro", message: result.error });
       return;
     }
-    showPreview(result.songs, result.source);
+    showPreview(result.songs, result.source === "json" ? "arquivo JSON" : "texto");
   };
 
   const confirm = (mode: "somente-novas" | "todas-como-copia") => {
@@ -106,10 +152,13 @@ export function ImportPanel({
       <CardTitle>Importar músicas</CardTitle>
       <p className="mt-1 mb-4 text-sm leading-relaxed text-texto-suave">
         Cole o texto de uma música (primeira linha é o título, ou use o
-        cabeçalho exportado pelo LouvorPro) ou escolha um arquivo{" "}
-        <strong>.txt</strong> / <strong>.json</strong> seu. Você confere a
-        prévia antes — duplicadas são sinalizadas e nada é sobrescrito.
-        Só entra conteúdo que você fornecer.
+        cabeçalho exportado pelo LouvorPro) ou escolha um arquivo seu:{" "}
+        <strong>.txt</strong>, <strong>.json</strong>,{" "}
+        <strong>ChordPro</strong> (.cho/.chordpro, com cifras),{" "}
+        <strong>OpenLyrics</strong> (.xml), <strong>PowerPoint</strong>{" "}
+        (.pptx) ou <strong>PDF</strong>. Você confere a prévia antes —
+        duplicadas são sinalizadas e nada é sobrescrito. Só entra
+        conteúdo que você fornecer.
       </p>
       <Textarea
         label="Texto da música para importar"
@@ -124,12 +173,12 @@ export function ImportPanel({
           Conferir texto colado
         </Button>
         <Button onClick={() => fileInputRef.current?.click()}>
-          Escolher arquivo .txt/.json
+          Escolher arquivo
         </Button>
         <input
           ref={fileInputRef}
           type="file"
-          accept=".txt,.json,text/plain,application/json"
+          accept=".txt,.json,.cho,.chordpro,.xml,.pptx,.pdf,text/plain,application/json"
           className="hidden"
           aria-label="Arquivo de música para importar"
           onChange={(event) => {
@@ -144,7 +193,7 @@ export function ImportPanel({
         <div className="mt-4 rounded-cartao border border-linha bg-superficie-fundo p-4">
           <p className="font-bold text-texto">
             Prévia da importação ({preview.songs.length} música(s), via{" "}
-            {preview.source === "json" ? "arquivo JSON" : "texto"})
+            {preview.source})
           </p>
           <ul className="mt-2 max-h-56 space-y-1.5 overflow-y-auto text-sm">
             {preview.songs.map((song) => {

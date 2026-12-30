@@ -151,6 +151,21 @@ export function FollowPanel({
             tela preta.
           </span>
         </label>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-texto">
+          <input
+            type="checkbox"
+            className="h-5 w-5 accent-dourado"
+            checked={config.showChords ?? false}
+            onChange={(event) =>
+              patch({ showChords: event.target.checked })
+            }
+          />
+          <span>
+            <strong>Mostrar cifra no celular (músico)</strong> — inclui a
+            cifra da frase, já transposta, para a banda acompanhar pelo
+            celular. Desligado, a congregação vê só a letra.
+          </span>
+        </label>
       </div>
 
       {config.enabled && follow.status === "precisa-login" && (
