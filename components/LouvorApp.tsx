@@ -1993,7 +1993,7 @@ export function LouvorApp() {
       <header className="workspace-header mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1>
           <Logo
-            tagline={operatorFocused ? undefined : "Projeção de louvor — letra animada e fundo que pulsa com a banda."}
+            tagline={operatorFocused ? undefined : "Projeção de louvor — letras, Bíblia, mídia e temas personalizáveis."}
             symbolClassName={operatorFocused ? "h-9 w-9" : undefined}
             wordmarkClassName={operatorFocused ? "text-2xl" : undefined}
           />
@@ -2285,7 +2285,7 @@ export function LouvorApp() {
                 : null
             }
             connection={connection}
-            online={app.online}
+            cloudConnection={app.connectionState}
             syncStatus={app.syncStatus}
             history={history}
             churchLogo={churchLogo}

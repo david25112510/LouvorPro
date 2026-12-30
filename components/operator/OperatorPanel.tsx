@@ -61,6 +61,7 @@ import {
   type ResolvedPerformance,
 } from "@/lib/performance";
 import { ariaKeyShortcut } from "@/lib/accessibility";
+import { CONNECTION_LABELS as CLOUD_LABELS, type ConnectionState } from "@/lib/offline";
 // Fase 18: painéis abaixo do caminho crítico (Bíblia, palco,
 // remoto, transmissão, saídas, ajustes) baixam sob demanda; o
 // preparo offline pré-carrega todos (components/LazyPanel.tsx).
@@ -132,7 +133,7 @@ export interface OperatorPanelProps {
   autoAdvanceEnabled: boolean;
   onAutoAdvanceChange: (enabled: boolean) => void;
   connection: ProjectionConnection;
-  online: boolean;
+  cloudConnection: ConnectionState;
   syncStatus: string;
   history: LiveHistoryEntry[];
   churchLogo: string | null;
@@ -316,11 +317,11 @@ export function OperatorPanel(props: OperatorPanelProps) {
           </span>
         </span>
         <StatusBadge
-          tone={props.online ? "sucesso" : "alerta"}
-          label={props.online ? "Online" : "Offline"}
+          tone={props.cloudConnection === "online" || props.cloudConnection === "desktop-local" ? "sucesso" : props.cloudConnection === "sem-conta" || props.cloudConnection === "nuvem-desligada" ? "neutro" : "alerta"}
+          label={CLOUD_LABELS[props.cloudConnection].label}
         />
-        <span className="text-sm text-texto-suave">
-          Sync: {props.syncStatus}
+        <span className="text-sm text-texto-suave" title={CLOUD_LABELS[props.cloudConnection].description}>
+          {props.cloudConnection === "desktop-local" ? "Nuvem opcional" : props.cloudConnection === "online" ? `Sync: ${props.syncStatus}` : "Dados locais"}
         </span>
         <span className="operator-mode-tip text-xs text-texto-suave" title={modeTip}>
           {previewMode ? "Prévia: envie ao vivo para projetar" : "Direto: seleção vai ao telão"}
