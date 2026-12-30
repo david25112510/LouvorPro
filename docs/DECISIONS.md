@@ -1553,3 +1553,32 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   Não se valida titularidade bancária automaticamente, nem se
   alteram dados/esquema do banco. Tesouraria confere o recebedor e
   QR no banco antes do culto.
+
+## D50 — Dependências Rust reproduzíveis e auditadas no CI
+
+- **Data:** 2026-12-30 (Onda 1, item 8).
+- **Decisão:** versionar `src-tauri/Cargo.lock`, produzido pelo Cargo,
+  para fixar versões e checksums das dependências diretas e transitivas.
+  O job `desktop-windows` instala o binário oficial RustSec cargo-audit
+  0.23.0, com SHA-256 do arquivo Windows verificado antes de extrair:
+  `aafeb61206730029601a72e669a12231f8674427e6248d02f6cb382cb36d56b4`.
+  Executa `cargo audit --file src-tauri/Cargo.lock` sem ignorar
+  advisories nem filtrar plataformas. Confere o lockfile com
+  `--locked` nos metadados e testes nativos e exige que o build
+  não altere o lockfile antes de publicar os instaladores.
+- **Dependabot:** atualizações Cargo semanais em `/src-tauri`;
+  grupos de versões minor/patch e atualizações de segurança para
+  Cargo e npm. React, React DOM e seus tipos ficam agrupados para
+  evitar atualizações incompatíveis; as majors restantes têm PR
+  próprio. A configuração de GitHub Actions permanece inalterada.
+- **Verificação:** Cargo 1.101.0 gerou 438 entradas, incluindo o
+  projeto. A auditoria local de 30/12/2026 não encontrou
+  vulnerabilidades e apresentou três avisos de dependências sem
+  manutenção, via `zbus`/plugin de instância única no Linux:
+  RUSTSEC-2026-0370 (`zvariant`), 0371 (`zbus_names`) e 0372
+  (`zvariant_derive`). Não há atualização corretiva disponível
+  informada pelo RustSec. Os avisos permanecem visíveis, conforme
+  o comportamento padrão da ferramenta, sem supressão.
+- **Limites:** esta auditoria é de dependências; a compilação e os
+  testes Windows continuam obrigatórios. Não altera dados, versão
+  do produto, assinatura digital ou identidade do aplicativo.

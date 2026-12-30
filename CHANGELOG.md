@@ -25,6 +25,15 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
   considera o modo de restauração; mesclagem, backup antigo e chave
   igual não geram confirmação desnecessária.
 
+### Segurança — cadeia de suprimentos Rust e Dependabot (D50)
+
+- `Cargo.lock` versionado, auditoria RustSec no CI Windows sem
+  supressões, testes nativos com lockfile fixado e verificação de
+  que o build não modifica as dependências auditadas.
+- Dependabot semanal para Cargo e agrupamento de atualizações
+  compatíveis; React/React DOM e tipos evoluem juntos. Majors
+  restantes mantêm PR próprio.
+
 ## [0.2.1] — 2026-12-30
 
 ### Alterado — Interface clara (D46)
