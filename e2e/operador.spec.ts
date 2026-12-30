@@ -113,11 +113,18 @@ test("edita tema de fábrica com prévia isolada, salva e restaura sem trocar id
 
 test("offline: shell recarrega sem rede depois de preparado", async ({ page, context }) => {
   await page.goto("/");
-  await page.waitForLoadState("networkidle");
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker?.controller))).toBe(true);
+  await page.getByRole("tab", { name: "Conta e sincronização", exact: true }).click();
+  await page.getByRole("button", { name: "Preparar para offline" }).click();
+  await expect(page.getByText("Pronto: app e Bíblia guardados para abrir sem internet.", { exact: true })).toBeVisible({ timeout: 40_000 });
   await context.setOffline(true);
-  await page.reload();
-  await expect(page.getByText(/LouvorPro/i).first()).toBeVisible();
-  await context.setOffline(false);
+  try {
+    await page.reload();
+    await expect(page.getByTestId("operator-desk")).toBeVisible();
+    await expect(page.getByRole("region", { name: "Pré-visualização" })).toBeVisible();
+  } finally {
+    await context.setOffline(false);
+  }
 });
 
 test("privacidade pública abre sem conta", async ({ page }) => {
