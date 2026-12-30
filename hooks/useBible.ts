@@ -82,6 +82,8 @@ export function useBible(
   const projecting = currentProjection !== null;
   const projectionRequest = useRef(0);
   const draftRequest = useRef(0);
+  const compareRequest = useRef(0);
+  const chapterRequest = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [importedState, setImportedState] = useState<{ contextId: string; texts: ImportedBibleTexts; ready: boolean }>({ contextId, texts: {}, ready: false });
   const importedTexts = importedState.contextId === contextId ? importedState.texts : EMPTY_IMPORTED_TEXTS;
@@ -114,7 +116,7 @@ export function useBible(
   useLayoutEffect(() => {
     if (lastContext.current === contextId) return;
     lastContext.current = contextId;
-    ++projectionRequest.current; ++draftRequest.current;
+    ++projectionRequest.current; ++draftRequest.current; ++compareRequest.current; ++chapterRequest.current;
     keywordAbortRef.current?.abort();
     // Reset ephemeral Bible state before the new account paints; durable text stays scoped.
     setProjectionState(null);
@@ -210,6 +212,8 @@ export function useBible(
 
   const loadCompare = useCallback(
     async (references: BibleReference[]) => {
+      const generation = ++compareRequest.current;
+      const context = storageContextId(getStorageContext());
       const compareId = settingsRef.current.compareTranslationId;
       if (!compareId) {
         setComparePassage(null);
@@ -222,7 +226,9 @@ export function useBible(
         return;
       }
       const result = await fetchPassages(references, source);
-      setComparePassage(result.ok ? result.passage : null);
+      if (generation === compareRequest.current && context === storageContextId(getStorageContext()) && compareId === settingsRef.current.compareTranslationId) {
+        setComparePassage(result.ok ? result.passage : null);
+      }
     },
     [missingNotice, resolveSource],
   );
@@ -268,9 +274,13 @@ export function useBible(
   /** Capítulo navegável para leitura no operador (não mexe no telão). */
   const openChapter = useCallback(
     async (bookCode: string, chapter: number): Promise<string | null> => {
-      const source = resolveSource(settingsRef.current.translationId);
-      if (source.missingText) return missingNotice(settingsRef.current.translationId);
+      const generation = ++chapterRequest.current;
+      const context = storageContextId(getStorageContext());
+      const translation = settingsRef.current.translationId;
+      const source = resolveSource(translation);
+      if (source.missingText) return missingNotice(translation);
       const result = await fetchChapter(bookCode, chapter, source);
+      if (generation !== chapterRequest.current || context !== storageContextId(getStorageContext()) || translation !== settingsRef.current.translationId) return "A seleção mudou; abra o capítulo novamente.";
       if (!result.ok) return result.error;
       setChapterPassage(result.passage);
       if (source.missingText) {
@@ -289,8 +299,10 @@ export function useBible(
       if (trimmed.length < 2) {
         return "Digite pelo menos 2 letras para buscar por palavra-chave.";
       }
-      const source = resolveSource(settingsRef.current.translationId);
-      if (source.missingText) return missingNotice(settingsRef.current.translationId);
+      const context = storageContextId(getStorageContext());
+      const translation = settingsRef.current.translationId;
+      const source = resolveSource(translation);
+      if (source.missingText) return missingNotice(translation);
       keywordAbortRef.current?.abort();
       const controller = new AbortController();
       keywordAbortRef.current = controller;
@@ -306,6 +318,7 @@ export function useBible(
           bookCodes: translationInfo(settingsRef.current, settingsRef.current.translationId).bookCodes,
           signal: controller.signal,
           onProgress: (progress) => {
+            if (controller.signal.aborted || keywordAbortRef.current !== controller || context !== storageContextId(getStorageContext()) || translation !== settingsRef.current.translationId) return;
             setKeywordProgress({
               booksDone: progress.booksDone,
               booksTotal: progress.booksTotal,
@@ -313,6 +326,7 @@ export function useBible(
             setKeywordResults(progress.results);
           },
         });
+        if (controller.signal.aborted || keywordAbortRef.current !== controller || context !== storageContextId(getStorageContext()) || translation !== settingsRef.current.translationId) return null;
         setKeywordResults(outcome.results);
         setKeywordTruncated(outcome.truncated);
         setKeywordFailedBooks(outcome.failedBooks.length);
@@ -391,8 +405,11 @@ export function useBible(
   /** Buttons in the Bible browser advance only the draft, never the outputs. */
   const shiftVerse = useCallback(async (delta: number): Promise<string | null> => {
     if (!passage) return null;
+    const generation = ++draftRequest.current;
+    const context = storageContextId(getStorageContext());
     const result = await browseShift(passage, delta);
     if (!result.ok) return result.error;
+    if (generation !== draftRequest.current || context !== storageContextId(getStorageContext()) || passage.translationId !== settingsRef.current.translationId) return "A seleção mudou; abra o trecho novamente.";
     setPassage(result.passage);
     setPage(0);
     void loadCompare(result.passage.references);
