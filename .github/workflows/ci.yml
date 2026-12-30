@@ -134,13 +134,34 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src-tauri
+      - name: Confere lockfile Rust versionado
+        run: cargo metadata --manifest-path src-tauri/Cargo.toml --locked --no-deps --format-version 1
+      - name: Baixa dependencias Rust do lockfile
+        run: cargo fetch --manifest-path src-tauri/Cargo.toml --locked
+      - name: Instala auditor RustSec 0.23.0 (SHA-256 fixado)
+        shell: pwsh
+        run: |
+          $archive = Join-Path $env:RUNNER_TEMP 'cargo-audit-0.23.0.zip'
+          $dest = Join-Path $env:RUNNER_TEMP 'cargo-audit-0.23.0'
+          Invoke-WebRequest -Uri 'https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-pc-windows-msvc-v0.23.0.zip' -OutFile $archive
+          if ((Get-FileHash -Algorithm SHA256 $archive).Hash.ToLowerInvariant() -ne 'aafeb61206730029601a72e669a12231f8674427e6248d02f6cb382cb36d56b4') {
+            throw 'SHA-256 do cargo-audit divergente'
+          }
+          Expand-Archive -Path $archive -DestinationPath $dest
+          $executables = @(Get-ChildItem -LiteralPath $dest -Filter cargo-audit.exe -Recurse -File)
+          if ($executables.Count -ne 1) { throw 'Executavel cargo-audit nao encontrado ou ambiguo' }
+          Add-Content -Path $env:GITHUB_PATH -Value $executables[0].DirectoryName
+      - name: Auditoria Rust (Cargo.lock)
+        run: cargo audit --file src-tauri/Cargo.lock
       - run: npm ci
       - name: Front-end desktop (exportação estática)
         run: npm run desktop:front
       - name: Compila o aplicativo e os instaladores
         run: npm run desktop:build
       - name: Testes nativos do transporte LAN
-        run: cargo test --manifest-path src-tauri/Cargo.toml --lib --release
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked --lib --release
+      - name: Confere lockfile apos build
+        run: git diff --exit-code -- src-tauri/Cargo.lock
       - name: Publica instaladores como artefatos
         uses: actions/upload-artifact@v7
         with:
