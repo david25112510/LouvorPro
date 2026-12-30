@@ -4,10 +4,29 @@ Todas as mudanças relevantes do projeto são registradas aqui.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) a partir da
-primeira versão pública; o MVP foi entregue sem numeração de release (o
-`package.json` está em `0.1.0`).
+primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
+
+### LouvorPro 0.2.0 — Mesa de operação e rede local (D42–D45)
+
+- Interface compacta inspirada na ergonomia de aplicativos de
+  projeção para igrejas: repertório, conteúdo e prévia/ao vivo,
+  comandos fixos, ferramentas em abas.
+- Temas de fábrica editáveis/restauráveis; transição opcional
+  do slide inteiro e avanço manual por padrão. Campos legados
+  preservados no backup. Retorno de palco mantido.
+- Bíblia com versões próprias/licenciadas, armazenamento local
+  durável, navegação por livro/capítulo/versículo e leitura sem
+  alterar a projeção até comando explícito.
+- Controle e acompanhamento de letras pela rede local privada
+  do Windows, com QR, pareamento, permissões e revogação.
+  Nuvem/sincronização separadas do uso local; não há hospedagem
+  de nuvem automaticamente configurada.
+- Versão do instalador sincronizada em 0.2.0; o identificador
+  do app e os dados locais são preservados. Janela inicial
+  maximizada e cache web atualizado de forma segura.
+
 
 ### Corrigido (CI e empacotamento Windows, 2026-12-30)
 
