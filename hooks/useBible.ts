@@ -1,8 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   BUILTIN_TRANSLATION_ID,
+  BIBLE_BOOKS,
+  loadBook,
   fetchChapter,
   fetchPassage,
   fetchPassages,
@@ -15,17 +17,22 @@ import {
   searchBibleByKeyword,
   type BiblePassage,
   type BibleReference,
+  type BiblePageMode,
+  type BibleReader,
+  type BookData,
   type BookProvider,
   type KeywordSearchResult,
   type PassageSource,
 } from "@/lib/bible";
 import {
   addHistory,
+  BIBLE_LIMITS,
   translationInfo,
   verseOfDayReference,
 } from "@/lib/bible-library";
 import {
   loadImportedBibleTexts,
+  getStorageContext,
   removeImportedBibleText,
   saveImportedBibleText,
   isActiveStorageKey,
@@ -33,6 +40,7 @@ import {
   type ImportedBibleTexts,
 } from "@/lib/repository";
 import type { BibleSettings, VerseOfDayProjection } from "@/lib/types";
+import { storageContextId } from "@/lib/namespace";
 
 /**
  * Estado da Bíblia no operador (Fase 2; profissional na Fase 10):
@@ -42,18 +50,22 @@ import type { BibleSettings, VerseOfDayProjection } from "@/lib/types";
  * (favoritos/histórico/listas via lib/bible-library.ts).
  *
  * A tradução selecionada manda na leitura/projeção; a de comparação só
- * aparece na prévia. Texto de tradução importada vive neste navegador:
- * se a seleção aponta para uma importada sem texto aqui (backup/nuvem
- * de outro computador), cai para a Bíblia Livre com aviso — nunca
- * projeta texto inventado nem trava o culto.
+ * aparece na prévia. Texto importado fica no IndexedDB do contexto local.
+ * Se não estiver disponível neste computador, avisa e mantém a projeção
+ * atual; não troca para outra versão sem escolha explícita do operador.
  */
+const EMPTY_IMPORTED_TEXTS: ImportedBibleTexts = {};
+
 export function useBible(
   settings: BibleSettings,
   onSettingsChange: (
     update: (current: BibleSettings) => BibleSettings,
   ) => void,
+  contextId: string = storageContextId(getStorageContext()),
 ) {
-  const [passage, setPassage] = useState<BiblePassage | null>(null);
+  const [draft, setDraft] = useState<{ contextId: string; value: BiblePassage | null }>({ contextId, value: null });
+  const passage = draft.contextId === contextId ? draft.value : null;
+  const setPassage = useCallback((value: BiblePassage | null) => setDraft({ contextId, value }), [contextId]);
   const [comparePassage, setComparePassage] = useState<BiblePassage | null>(
     null,
   );
@@ -61,11 +73,19 @@ export function useBible(
     null,
   );
   const [page, setPage] = useState(0);
-  const [projecting, setProjecting] = useState(false);
+  // Reading/searching is a draft; only explicit project commands replace
+  // the content published to the outputs. Keep live mode/page separate.
+  const [projectionState, setProjectionState] = useState<{
+    passage: BiblePassage; page: number; mode: BiblePageMode; reader: BibleReader; contextId: string;
+  } | null>(null);
+  const currentProjection = projectionState?.contextId === contextId ? projectionState : null;
+  const projecting = currentProjection !== null;
+  const projectionRequest = useRef(0);
+  const draftRequest = useRef(0);
   const [notice, setNotice] = useState<string | null>(null);
-  const [importedTexts, setImportedTexts] = useState<ImportedBibleTexts>(
-    () => loadImportedBibleTexts(),
-  );
+  const [importedState, setImportedState] = useState<{ contextId: string; texts: ImportedBibleTexts; ready: boolean }>({ contextId, texts: {}, ready: false });
+  const importedTexts = importedState.contextId === contextId ? importedState.texts : EMPTY_IMPORTED_TEXTS;
+  const importedReady = importedState.contextId === contextId && importedState.ready;
   const [keywordResults, setKeywordResults] = useState<KeywordSearchResult[]>(
     [],
   );
@@ -87,20 +107,39 @@ export function useBible(
   const inputRef = useRef<HTMLInputElement>(null);
   const keywordAbortRef = useRef<AbortController | null>(null);
   const settingsRef = useRef(settings);
-  useEffect(() => {
+  useLayoutEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+  const lastContext = useRef(contextId);
+  useLayoutEffect(() => {
+    if (lastContext.current === contextId) return;
+    lastContext.current = contextId;
+    ++projectionRequest.current; ++draftRequest.current;
+    keywordAbortRef.current?.abort();
+    // Reset ephemeral Bible state before the new account paints; durable text stays scoped.
+    setProjectionState(null);
+    setComparePassage(null); setChapterPassage(null); setKeywordResults([]); setNotice(null); setPage(0);
+  }, [contextId]);
 
-  // Outra aba importou/removeu tradução: relê o texto local.
+  // Load the account-scoped durable store. Guard delayed reads and
+  // react to another tab importing/removing a version (small ping only).
   useEffect(() => {
-    const onStorage = (event: StorageEvent) => {
-      if (isActiveStorageKey(event.key, STORAGE_KEYS.bibleTranslations)) {
-        setImportedTexts(loadImportedBibleTexts());
+    let cancelled = false;
+    const context = getStorageContext();
+    const reload = async () => {
+      const texts = await loadImportedBibleTexts(context);
+      if (!cancelled && storageContextId(getStorageContext()) === storageContextId(context)) {
+        setImportedState({ contextId, texts, ready: true });
       }
     };
+    void reload();
+    const onStorage = (event: StorageEvent) => {
+      if (isActiveStorageKey(event.key, STORAGE_KEYS.bibleTranslationsPing) ||
+          isActiveStorageKey(event.key, STORAGE_KEYS.bibleTranslationsV2)) void reload();
+    };
     window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, []);
+    return () => { cancelled = true; window.removeEventListener("storage", onStorage); };
+  }, [contextId]);
 
   const updateSettings = useCallback(
     (update: (current: BibleSettings) => BibleSettings) => {
@@ -109,10 +148,11 @@ export function useBible(
     [onSettingsChange],
   );
 
-  /** Fonte de texto da tradução; importada sem texto aqui cai p/ BLIVRE. */
+  /** Never substitute a different version silently; missing local text is an explicit error. */
   const resolveSource = useCallback(
     (translationId: string): PassageSource & { missingText: boolean } => {
       const info = translationInfo(settingsRef.current, translationId);
+      if (info.id !== translationId) return { provider: async () => { throw new Error("Versão ausente"); }, translationId, missingText: true };
       if (info.source === "embutida") {
         return {
           translationId: info.id,
@@ -123,14 +163,11 @@ export function useBible(
       }
       const books = importedTexts[info.id];
       if (!books || Object.keys(books).length === 0) {
-        const builtin = translationInfo(
-          settingsRef.current,
-          BUILTIN_TRANSLATION_ID,
-        );
         return {
-          translationId: builtin.id,
-          translationName: builtin.name,
-          translationCredit: builtin.credit,
+          provider: async () => { throw new Error("Texto ausente"); },
+          translationId: info.id,
+          translationName: info.name,
+          translationCredit: info.credit,
           missingText: true,
         };
       }
@@ -148,7 +185,7 @@ export function useBible(
 
   const missingNotice = useCallback((translationId: string) => {
     const info = translationInfo(settingsRef.current, translationId);
-    return `A tradução "${info.name}" está cadastrada, mas o texto não está neste computador — mostrando a Bíblia Livre. Importe o arquivo de novo para usá-la aqui.`;
+    return `A tradução "${info.id === translationId ? info.name : translationId}" não tem texto disponível neste computador. Importe o arquivo novamente ou selecione a Bíblia Livre.`;
   }, []);
 
   const pages = useMemo(
@@ -165,10 +202,8 @@ export function useBible(
   const safePage = Math.min(page, Math.max(0, pages.length - 1));
 
   const recordHistory = useCallback(
-    (references: BibleReference[], kind: "projetada" | "lida") => {
-      updateSettings((current) =>
-        references.reduce((acc, ref) => addHistory(acc, ref, kind), current),
-      );
+    (references: BibleReference[], kind: "projetada" | "lida", translationId = settingsRef.current.translationId) => {
+      updateSettings((current) => ({ ...current, history: references.reduce((acc, ref) => addHistory(acc, ref, kind), { ...current, translationId }).history }));
     },
     [updateSettings],
   );
@@ -198,9 +233,14 @@ export function useBible(
       references: BibleReference[],
       options: { recordRead?: boolean } = {},
     ): Promise<string | null> => {
-      const source = resolveSource(settingsRef.current.translationId);
+      const generation = ++draftRequest.current;
+      const context = storageContextId(getStorageContext());
+      const translation = settingsRef.current.translationId;
+      const source = resolveSource(translation);
+      if (source.missingText) return missingNotice(translation);
       const result = await fetchPassages(references, source);
       if (!result.ok) return result.error;
+      if (generation !== draftRequest.current || context !== storageContextId(getStorageContext()) || translation !== settingsRef.current.translationId) return "A seleção mudou; abra o trecho novamente.";
       setPassage(result.passage);
       setPage(0);
       setNotice(
@@ -212,7 +252,7 @@ export function useBible(
       void loadCompare(references);
       return null;
     },
-    [loadCompare, missingNotice, recordHistory, resolveSource],
+    [loadCompare, missingNotice, recordHistory, resolveSource, setPassage],
   );
 
   /** Busca a referência digitada (aceita lista); devolve o erro, se houver. */
@@ -229,6 +269,7 @@ export function useBible(
   const openChapter = useCallback(
     async (bookCode: string, chapter: number): Promise<string | null> => {
       const source = resolveSource(settingsRef.current.translationId);
+      if (source.missingText) return missingNotice(settingsRef.current.translationId);
       const result = await fetchChapter(bookCode, chapter, source);
       if (!result.ok) return result.error;
       setChapterPassage(result.passage);
@@ -248,10 +289,11 @@ export function useBible(
       if (trimmed.length < 2) {
         return "Digite pelo menos 2 letras para buscar por palavra-chave.";
       }
+      const source = resolveSource(settingsRef.current.translationId);
+      if (source.missingText) return missingNotice(settingsRef.current.translationId);
       keywordAbortRef.current?.abort();
       const controller = new AbortController();
       keywordAbortRef.current = controller;
-      const source = resolveSource(settingsRef.current.translationId);
       setKeywordSearching(true);
       setKeywordQuery(trimmed);
       setKeywordResults([]);
@@ -261,6 +303,7 @@ export function useBible(
       try {
         const outcome = await searchBibleByKeyword(trimmed, {
           provider: source.provider,
+          bookCodes: translationInfo(settingsRef.current, settingsRef.current.translationId).bookCodes,
           signal: controller.signal,
           onProgress: (progress) => {
             setKeywordProgress({
@@ -292,91 +335,104 @@ export function useBible(
     keywordAbortRef.current?.abort();
   }, []);
 
+  const publishPassage = useCallback((value: BiblePassage, startPage = 0) => {
+    setProjectionState({ contextId, passage: value, page: startPage,
+      mode: settingsRef.current.projectionMode, reader: settingsRef.current.responsiveStart });
+    recordHistory(value.references, "projetada", value.translationId);
+  }, [contextId, recordHistory]);
+
   const project = useCallback(() => {
-    if (!passage) return;
-    setProjecting(true);
-    recordHistory(passage.references, "projetada");
-  }, [passage, recordHistory]);
+    ++projectionRequest.current;
+    if (passage && passage.translationId === settingsRef.current.translationId) publishPassage(passage, safePage);
+  }, [passage, safePage, publishPassage]);
 
-  /** Projeta direto uma referência (resultado da busca, favorito, capítulo). */
-  const projectReference = useCallback(
-    async (input: string): Promise<string | null> => {
-      const error = await search(input);
-      if (error) return error;
-      setProjecting(true);
-      const parsed = parseReferences(input);
-      if (parsed.ok) recordHistory(parsed.references, "projetada");
-      return null;
-    },
-    [recordHistory, search],
-  );
+  /** Direct project only after a successful read; never sends a stale draft. */
+  const projectReference = useCallback(async (input: string): Promise<string | null> => {
+    const parsed = parseReferences(input);
+    if (!parsed.ok) return parsed.error;
+    const generation = ++projectionRequest.current;
+    const draftGeneration = ++draftRequest.current;
+    const context = storageContextId(getStorageContext());
+    const translation = settingsRef.current.translationId;
+    const source = resolveSource(translation);
+    if (source.missingText) return missingNotice(translation);
+    const result = await fetchPassages(parsed.references, source);
+    if (!result.ok) return result.error;
+    if (generation !== projectionRequest.current || context !== storageContextId(getStorageContext()) || translation !== settingsRef.current.translationId) return "A seleção mudou; escolha o texto novamente.";
+    if (draftGeneration === draftRequest.current) {
+      setPassage(result.passage);
+      setPage(0);
+      setNotice(null);
+      void loadCompare(parsed.references);
+    }
+    recordHistory(parsed.references, "lida");
+    publishPassage(result.passage);
+    return null;
+  }, [loadCompare, missingNotice, publishPassage, recordHistory, resolveSource, setPassage]);
 
-  /**
-   * Anda um versículo (ou um capítulo, em capítulo inteiro) mantendo o
-   * tamanho do trecho. Lista/trecho entre capítulos navega por telas.
-   */
-  const shiftVerse = useCallback(
-    async (delta: number): Promise<string | null> => {
-      if (!passage || passage.references.length !== 1) return null;
-      const ref = passage.reference;
-      if (ref.chapterEnd !== undefined) {
-        return "Trecho entre capítulos: navegue pelas telas do trecho.";
-      }
-      if (ref.verseStart === undefined) {
-        const chapter = ref.chapter + delta;
-        if (chapter < 1) return "Já está no primeiro capítulo do livro.";
-        const source = resolveSource(settingsRef.current.translationId);
-        const result = await fetchChapter(ref.bookCode, chapter, source);
-        if (!result.ok) return result.error;
-        setPassage(result.passage);
-        setPage(0);
-        if (projecting) recordHistory([result.passage.reference], "projetada");
-        void loadCompare([result.passage.reference]);
-        return null;
-      }
-      const start = ref.verseStart + delta;
-      const size = passage.verses.length;
-      if (start < 1) return "Já está no primeiro versículo do capítulo.";
-      if (start + size - 1 > passage.chapterVerseCount) {
-        return "Já está no último versículo do capítulo.";
-      }
-      const nextRef: BibleReference = {
-        ...ref,
-        verseStart: start,
-        verseEnd: size > 1 ? start + size - 1 : undefined,
-      };
-      const error = await openReferences([nextRef], { recordRead: false });
-      if (!error && projecting) recordHistory([nextRef], "projetada");
-      return error;
-    },
-    [
-      loadCompare,
-      openReferences,
-      passage,
-      projecting,
-      recordHistory,
-      resolveSource,
-    ],
-  );
+  const browseShift = useCallback(async (value: BiblePassage, delta: number) => {
+    if (value.references.length !== 1) return { ok: false as const, error: "Navegue pelas telas do trecho." };
+    const ref = value.reference;
+    if (ref.chapterEnd !== undefined) return { ok: false as const, error: "Trecho entre capítulos: navegue pelas telas do trecho." };
+    const source = resolveSource(value.translationId);
+    if (source.missingText) return { ok: false as const, error: missingNotice(value.translationId) };
+    if (ref.verseStart === undefined) {
+      const chapter = ref.chapter + delta;
+      if (chapter < 1) return { ok: false as const, error: "Já está no primeiro capítulo do livro." };
+      return fetchChapter(ref.bookCode, chapter, source);
+    }
+    const start = ref.verseStart + delta;
+    const size = value.verses.length;
+    if (start < 1) return { ok: false as const, error: "Já está no primeiro versículo do capítulo." };
+    if (start + size - 1 > value.chapterVerseCount) return { ok: false as const, error: "Já está no último versículo do capítulo." };
+    return fetchPassage({ ...ref, verseStart: start, verseEnd: size > 1 ? start + size - 1 : undefined }, source);
+  }, [missingNotice, resolveSource]);
 
-  /** Espaço/seta com a Bíblia no telão: próxima tela ou próximo versículo. */
+  /** Buttons in the Bible browser advance only the draft, never the outputs. */
+  const shiftVerse = useCallback(async (delta: number): Promise<string | null> => {
+    if (!passage) return null;
+    const result = await browseShift(passage, delta);
+    if (!result.ok) return result.error;
+    setPassage(result.passage);
+    setPage(0);
+    void loadCompare(result.passage.references);
+    return null;
+  }, [passage, browseShift, loadCompare, setPassage]);
+
+  const projectedPassage = currentProjection?.passage ?? null;
+  const projectedMode = currentProjection?.mode;
+  const projectedReader = currentProjection?.reader;
+  const projectedPages = useMemo(() => projectedPassage && projectedMode && projectedReader
+    ? paginatePassage(projectedPassage.verses, projectedMode, projectedReader)
+    : [], [projectedPassage, projectedMode, projectedReader]);
+  const projectedPage = currentProjection?.page ?? 0;
+  const setProjectedPage = useCallback((next: number) => {
+    ++projectionRequest.current;
+    setProjectionState((state) => state ? { ...state, page: Math.max(0, Math.min(next, paginatePassage(state.passage.verses, state.mode, state.reader).length - 1)) } : null);
+  }, []);
+  const shiftProjected = useCallback(async (delta: number) => {
+    if (!currentProjection) return;
+    const generation = ++projectionRequest.current;
+    const context = storageContextId(getStorageContext());
+    const result = await browseShift(currentProjection.passage, delta);
+    if (generation !== projectionRequest.current || context !== storageContextId(getStorageContext())) return;
+    if (!result.ok) { setNotice(result.error); return; }
+    // Late requests cannot replace a newer explicit projection.
+    setProjectionState((current) => current === currentProjection
+      ? { ...current, passage: result.passage, page: 0 } : current);
+    recordHistory(result.passage.references, "projetada", result.passage.translationId);
+  }, [currentProjection, browseShift, recordHistory]);
+
+  /** Global Next/Previous controls operate on the projected passage. */
   const next = useCallback(() => {
-    if (safePage + 1 < pages.length) {
-      setPage(safePage + 1);
-    } else {
-      void shiftVerse(1);
-    }
-  }, [pages.length, safePage, shiftVerse]);
-
+    if (projectedPage + 1 < projectedPages.length) setProjectedPage(projectedPage + 1);
+    else void shiftProjected(1);
+  }, [projectedPage, projectedPages.length, setProjectedPage, shiftProjected]);
   const prev = useCallback(() => {
-    if (safePage > 0) {
-      setPage(safePage - 1);
-    } else {
-      void shiftVerse(-1);
-    }
-  }, [safePage, shiftVerse]);
-
-  const stopProjecting = useCallback(() => setProjecting(false), []);
+    if (projectedPage > 0) setProjectedPage(projectedPage - 1);
+    else void shiftProjected(-1);
+  }, [projectedPage, setProjectedPage, shiftProjected]);
+  const stopProjecting = useCallback(() => { ++projectionRequest.current; setProjectionState(null); }, []);
 
   // Próximo versículo depois do trecho (retorno do palco: atual/próximo).
   useEffect(() => {
@@ -402,7 +458,7 @@ export function useBible(
         verseStart: end + 1,
         verseEnd: undefined,
       };
-      const source = resolveSource(settingsRef.current.translationId);
+      const source = resolveSource(passage.translationId);
       const result = await fetchPassage(nextRef, source);
       if (cancelled) return;
       setNextVerse(
@@ -433,26 +489,56 @@ export function useBible(
     return nextVerse;
   }, [nextVerse, pages, passage, safePage]);
 
-  // Trocar de tradução recarrega o trecho aberto (mesma referência).
-  const passageTranslationRef = useRef<string | null>(null);
+  const [projectedNextVerse, setProjectedNextVerse] = useState<{ passage: BiblePassage; label: string; text: string } | null>(null);
   useEffect(() => {
-    if (!passage) {
-      passageTranslationRef.current = null;
-      return;
-    }
-    const selected = settings.translationId;
-    if (passageTranslationRef.current === null) {
-      passageTranslationRef.current = passage.translationId;
-      return;
-    }
-    if (passage.translationId === selected) {
-      passageTranslationRef.current = selected;
-      return;
-    }
-    passageTranslationRef.current = selected;
-    void openReferences(passage.references, { recordRead: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- só na troca de tradução
-  }, [settings.translationId]);
+    let cancelled = false;
+    const compute = async () => {
+      const current = projectedPassage;
+      if (!current || current.references.length !== 1 || current.reference.verseStart === undefined || current.reference.chapterEnd !== undefined) {
+        if (!cancelled) setProjectedNextVerse(null);
+        return;
+      }
+      const end = current.reference.verseEnd ?? current.reference.verseStart;
+      if (end >= current.chapterVerseCount) { if (!cancelled) setProjectedNextVerse(null); return; }
+      const ref = { ...current.reference, verseStart: end + 1, verseEnd: undefined };
+      const result = await fetchPassage(ref, resolveSource(current.translationId));
+      if (!cancelled) setProjectedNextVerse(result.ok ? { passage: current, label: result.passage.label, text: result.passage.verses.map((verse) => verse.text).join(" ") } : null);
+    };
+    void compute();
+    return () => { cancelled = true; };
+  }, [projectedPassage, resolveSource]);
+  const projectedNextPreview = useMemo(() => {
+    const verses = projectedPages[projectedPage + 1];
+    return verses ? { label: verses[0]?.referenceLabel ?? projectedPassage!.label, text: verses.map((v) => v.text).join(" ") } : projectedNextVerse?.passage === projectedPassage ? projectedNextVerse : null;
+  }, [projectedPages, projectedPage, projectedPassage, projectedNextVerse]);
+
+  // Changing the selected version only refreshes the draft. Keep the
+  // live projection unchanged until an explicit project command.
+  useEffect(() => {
+    if (!passage || passage.translationId === settings.translationId || !importedReady) return;
+    let cancelled = false;
+    const generation = ++draftRequest.current;
+    const load = async () => {
+      const source = resolveSource(settings.translationId);
+      if (source.missingText) { if (!cancelled) { setPassage(null); setNotice(missingNotice(settings.translationId)); } return; }
+      const result = await fetchPassages(passage.references, source);
+      if (cancelled || generation !== draftRequest.current) return;
+      if (!result.ok) { setPassage(null); setNotice(result.error); return; }
+      setPassage(result.passage); setPage(0); setNotice(null);
+      void loadCompare(result.passage.references);
+    };
+    void load();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- refresh only on translation/availability changes, not while browsing
+  }, [settings.translationId, importedReady, importedTexts]);
+
+  /** Books/chapters/verse numbers from the actual selected version. */
+  const bookCodes = translationInfo(settings, settings.translationId).bookCodes ?? BIBLE_BOOKS.map((book) => book.code);
+  const getBook = useCallback(async (code: string): Promise<BookData | null> => {
+    const source = resolveSource(settingsRef.current.translationId);
+    if (source.missingText) return null;
+    try { return await (source.provider ?? loadBook)(code); } catch { return null; }
+  }, [resolveSource]);
 
   // Comparação ligada/trocada recarrega a prévia comparada.
   useEffect(() => {
@@ -495,76 +581,49 @@ export function useBible(
     };
   }, [resolveSource, settings.translationId, verseOfDayRef]);
 
-  /** Importa tradução do usuário (texto fica neste navegador). */
-  const importTranslation = useCallback(
-    (
-      fileText: string,
-    ): { error: string | null; warnings: string[]; savedText: boolean } => {
-      const parsed = parseImportedTranslation(fileText);
-      if (!parsed.ok)
-        return { error: parsed.error, warnings: [], savedText: false };
-      const { info, books } = parsed.translation;
-      const savedText = saveImportedBibleText(info.id, books);
-      setImportedTexts(loadImportedBibleTexts());
-      updateSettings((current) => ({
-        ...current,
-        translationId: info.id,
-        importedTranslations: [
-          {
-            id: info.id,
-            name: info.name,
-            language: info.language,
-            credit: info.credit,
-            license: info.license,
-            bookCodes: info.bookCodes ?? Object.keys(books),
-            importedAt: new Date().toISOString(),
-          },
-          ...current.importedTranslations.filter(
-            (meta) => meta.id !== info.id,
-          ),
-        ],
-      }));
-      return {
-        error: savedText
-          ? null
-          : "A tradução foi cadastrada, mas o texto não coube no armazenamento deste navegador. Libere espaço ou importe uma tradução parcial (menos livros) — até lá, a Bíblia Livre continua valendo.",
-        warnings: parsed.warnings,
-        savedText,
-      };
-    },
-    [updateSettings],
-  );
+  /** Import one version atomically, commit metadata only after durable text. */
+  const importTranslation = useCallback(async (fileText: string): Promise<{ error: string | null; warnings: string[]; savedText: boolean }> => {
+    const parsed = parseImportedTranslation(fileText);
+    if (!parsed.ok) return { error: parsed.error, warnings: [], savedText: false };
+    const { info, books } = parsed.translation;
+    const context = getStorageContext();
+    const actual = await loadImportedBibleTexts(context);
+    const registered = settingsRef.current.importedTranslations;
+    if (Object.hasOwn(actual, info.id)) return { error: "Já existe uma tradução com este nome neste computador. Para importar outra edição, altere o nome do arquivo JSON; o texto anterior foi preservado.", warnings: [], savedText: false };
+    if (registered.some((m) => m.id === info.id && (m.name !== info.name || m.credit !== info.credit))) return { error: "Este nome já está registrado para outra edição. Use um nome distinto no arquivo JSON.", warnings: [], savedText: false };
+    if (!registered.some((m) => m.id === info.id) && registered.length >= BIBLE_LIMITS.importedTranslations) return { error: `Limite de ${BIBLE_LIMITS.importedTranslations} traduções. Remova uma tradução antes de importar outra.`, warnings: [], savedText: false };
+    const result = await saveImportedBibleText(info.id, books, context);
+    if (!result.ok) return { error: result.error, warnings: [], savedText: false };
+    if (storageContextId(getStorageContext()) !== storageContextId(context)) return { error: "Conta alterada durante a importação. O arquivo foi guardado no contexto original; volte a ele para conferir.", warnings: [], savedText: false };
+    const texts = await loadImportedBibleTexts(context);
+    if (storageContextId(getStorageContext()) !== storageContextId(context)) return { error: "Conta alterada durante a importação. Volte ao contexto original para conferir o texto guardado.", warnings: [], savedText: false };
+    setImportedState({ contextId, texts, ready: true });
+    updateSettings((current) => ({ ...current, translationId: info.id,
+      compareTranslationId: current.compareTranslationId === info.id ? undefined : current.compareTranslationId,
+      importedTranslations: [{ id: info.id, name: info.name, language: info.language, credit: info.credit, license: info.license,
+        bookCodes: info.bookCodes ?? Object.keys(books), importedAt: new Date().toISOString() },
+      ...current.importedTranslations.filter((meta) => meta.id !== info.id)],
+    }));
+    return { error: null, warnings: parsed.warnings, savedText: true };
+  }, [contextId, updateSettings]);
 
-  const removeTranslation = useCallback(
-    (translationId: string) => {
-      removeImportedBibleText(translationId);
-      setImportedTexts(loadImportedBibleTexts());
-      updateSettings((current) => ({
-        ...current,
-        translationId:
-          current.translationId === translationId
-            ? BUILTIN_TRANSLATION_ID
-            : current.translationId,
-        compareTranslationId:
-          current.compareTranslationId === translationId
-            ? undefined
-            : current.compareTranslationId,
-        importedTranslations: current.importedTranslations.filter(
-          (meta) => meta.id !== translationId,
-        ),
-      }));
-    },
-    [updateSettings],
-  );
+  const removeTranslation = useCallback(async (translationId: string): Promise<string | null> => {
+    const context = getStorageContext();
+    const result = await removeImportedBibleText(translationId, context);
+    if (!result.ok) return result.error;
+    if (storageContextId(getStorageContext()) !== storageContextId(context)) return "Conta alterada durante a remoção; confira no contexto original.";
+    const texts = await loadImportedBibleTexts(context);
+    if (storageContextId(getStorageContext()) !== storageContextId(context)) return "Conta alterada durante a remoção; confira no contexto original.";
+    setImportedState({ contextId, texts, ready: true });
+    updateSettings((current) => ({ ...current,
+      translationId: current.translationId === translationId ? BUILTIN_TRANSLATION_ID : current.translationId,
+      compareTranslationId: current.compareTranslationId === translationId ? undefined : current.compareTranslationId,
+      importedTranslations: current.importedTranslations.filter((meta) => meta.id !== translationId),
+    }));
+    return null;
+  }, [contextId, updateSettings]);
 
-  const hasImportedText = useCallback(
-    (translationId: string) =>
-      Boolean(
-        importedTexts[translationId] &&
-          Object.keys(importedTexts[translationId]).length > 0,
-      ),
-    [importedTexts],
-  );
+  const hasImportedText = useCallback((translationId: string) => Boolean(importedTexts[translationId] && Object.keys(importedTexts[translationId]).length), [importedTexts]);
 
   return {
     settings,
@@ -576,7 +635,12 @@ export function useBible(
     page: safePage,
     setPage,
     projecting,
-    setProjecting,
+    projectedPassage,
+    projectedPages,
+    projectedPage,
+    projectedMode,
+    projectedNextPreview,
+    setProjectedPage,
     stopProjecting,
     notice,
     setNotice,
@@ -602,6 +666,9 @@ export function useBible(
     importTranslation,
     removeTranslation,
     hasImportedText,
+    importedReady,
+    bookCodes,
+    getBook,
   };
 }
 

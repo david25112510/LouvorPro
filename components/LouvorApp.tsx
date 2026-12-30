@@ -548,7 +548,8 @@ export function LouvorApp() {
 
   // Versículo do plano sem texto próprio: busca na Bíblia embutida e
   // projeta. Com texto informado, a prévia monta o versículo direto.
-  const bibleProjectReference = bible.projectReference;
+  const bibleProjectReference = useRef(bible.projectReference);
+  useEffect(() => { bibleProjectReference.current = bible.projectReference; }, [bible.projectReference]);
   useEffect(() => {
     if (
       currentPlanItem?.type !== "bible" ||
@@ -558,7 +559,7 @@ export function LouvorApp() {
       return;
     }
     let cancelled = false;
-    void bibleProjectReference(currentPlanItem.bibleReference).then((error) => {
+    void bibleProjectReference.current(currentPlanItem.bibleReference).then((error) => {
       if (cancelled) return;
       if (error) {
         setPlanBibleError(
@@ -571,7 +572,7 @@ export function LouvorApp() {
     return () => {
       cancelled = true;
     };
-  }, [bibleProjectReference, currentPlanItem]);
+  }, [currentPlanItem]);
 
   // Prévia: o que o operador está preparando. Emergência/comandos de
   // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
@@ -593,19 +594,19 @@ export function LouvorApp() {
           }
         : undefined;
     const fetchedBible =
-      bible.projecting && bible.passage
+      bible.projecting && bible.projectedPassage
         ? {
-            label: bible.passage.label,
-            version: bible.passage.translationName,
-            credit: bible.passage.translationCredit,
-            pages: bible.pages,
-            pageIndex: bible.page,
+            label: bible.projectedPassage.label,
+            version: bible.projectedPassage.translationName,
+            credit: bible.projectedPassage.translationCredit,
+            pages: bible.projectedPages,
+            pageIndex: bible.projectedPage,
             // Fase 10: tradução, leitura responsiva e atual/próximo
             // para o retorno do palco/celular.
-            translationId: bible.passage.translationId,
-            responsive: settings.bible.projectionMode === "responsiva",
-            nextLabel: bible.nextPreview?.label,
-            nextText: bible.nextPreview?.text,
+            translationId: bible.projectedPassage.translationId,
+            responsive: bible.projectedMode === "responsiva",
+            nextLabel: bible.projectedNextPreview?.label,
+            nextText: bible.projectedNextPreview?.text,
           }
         : undefined;
     const bibleProjection = manualBible ?? fetchedBible;
@@ -863,7 +864,7 @@ export function LouvorApp() {
         bibleReference:
           bibleProjection?.label ?? item?.bibleReference ?? undefined,
         bibleNextReference:
-          bible.nextPreview?.label ?? nextPlanItem?.bibleReference,
+          bible.projectedNextPreview?.label ?? nextPlanItem?.bibleReference,
         countdownEndsAt: planProjection?.countdownEndsAt,
         estimatedItemSec: item
           ? planItemDurationSec(item, songs) || undefined
@@ -900,11 +901,12 @@ export function LouvorApp() {
       },
     };
   }, [
-    bible.nextPreview,
-    bible.pages,
-    bible.passage,
+    bible.projectedNextPreview,
+    bible.projectedPages,
+    bible.projectedPassage,
     bible.projecting,
-    bible.page,
+    bible.projectedPage,
+    bible.projectedMode,
     bible.verseOfDay,
     churchLogo,
     countdown,
@@ -1191,10 +1193,10 @@ export function LouvorApp() {
    */
   const nextInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
-    if (bible.projecting && bible.passage) {
+    if (bible.projecting && bible.projectedPassage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
-        if (bible.page + 1 < bible.pages.length) {
-          bible.setPage(bible.page + 1);
+        if (bible.projectedPage + 1 < bible.projectedPages.length) {
+          bible.setProjectedPage(bible.projectedPage + 1);
           return;
         }
         if (nextPlanItem) goToPlanItem(nextPlanItem.id, 0);
@@ -1232,10 +1234,10 @@ export function LouvorApp() {
 
   const prevInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
-    if (bible.projecting && bible.passage) {
+    if (bible.projecting && bible.projectedPassage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
-        if (bible.page > 0) {
-          bible.setPage(bible.page - 1);
+        if (bible.projectedPage > 0) {
+          bible.setProjectedPage(bible.projectedPage - 1);
           return;
         }
       } else if (!currentPlanItem) {
@@ -1490,10 +1492,10 @@ export function LouvorApp() {
     });
   }, [setSettings]);
 
-  const projectBible = useCallback(() => {
+  const projectBible = useCallback((alreadyPrepared = false) => {
     cancelAutoAdvance();
     setPlanSelection({ mode: "adhoc" });
-    bible.project();
+    if (!alreadyPrepared) bible.project();
     clearLiveCommandsIfDirect();
   }, [bible, cancelAutoAdvance, clearLiveCommandsIfDirect]);
 
@@ -2157,13 +2159,13 @@ export function LouvorApp() {
             title={
               currentPlanItem
                 ? planItemTitle(currentPlanItem, songs)
-                : bible.projecting && bible.passage
-                  ? bible.passage.label
+                : bible.projecting && bible.projectedPassage
+                  ? bible.projectedPassage.label
                   : (currentSong?.title ?? "LouvorPro")
             }
             currentText={
-              bible.projecting && bible.passage
-                ? (bible.pages[bible.page] ?? [])
+              bible.projecting && bible.projectedPassage
+                ? (bible.projectedPages[bible.projectedPage] ?? [])
                     .map((verse) => verse.text)
                     .join(" ")
                 : (currentPhrase?.text ??
@@ -2173,8 +2175,8 @@ export function LouvorApp() {
                     : "Nenhum item selecionado."))
             }
             nextText={
-              bible.projecting && bible.passage && !currentPlanItem
-                ? (bible.nextPreview?.text ?? "Próximo versículo")
+              bible.projecting && bible.projectedPassage && !currentPlanItem
+                ? (bible.projectedNextPreview?.text ?? "Próximo versículo")
                 : nextPhraseText
             }
             emergency={commands.emergency}

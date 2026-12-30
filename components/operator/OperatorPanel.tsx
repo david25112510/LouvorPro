@@ -137,7 +137,7 @@ export interface OperatorPanelProps {
   onGoTo: (songId: string, index: number) => void;
   onGoToPlanItem: (itemId: string) => void;
   onRestartCountdown: () => void;
-  onProjectBible: () => void;
+  onProjectBible: (alreadyPrepared?: boolean) => void;
   onBackToSong: () => void;
   /** Fase 10: adiciona referência bíblica ao plano do culto ativo. */
   onAddBibleToPlan: (referenceLabel: string) => void;
@@ -216,6 +216,8 @@ export function OperatorPanel(props: OperatorPanelProps) {
   void _bibleInputRef;
   const bibleLive = Boolean(
     liveState.bible &&
+      liveState.bible.label === bible.projectedPassage?.label &&
+      liveState.bible.translationId === bible.projectedPassage?.translationId &&
       !liveState.emergency &&
       (liveState.displayMode ?? "content") === "content",
   );
@@ -571,7 +573,7 @@ export function OperatorPanel(props: OperatorPanelProps) {
             {props.currentPlanItem
               ? `${planItemTitle(props.currentPlanItem, songs)} · ${PLAN_ITEM_TYPE_LABELS[props.currentPlanItem.type]} · tema ${previewState.theme?.name ?? "padrão"}`
               : currentSong
-                ? `${bible.projecting && bible.passage ? bible.passage.label : currentSong.title} · tema ${previewState.theme?.name ?? "padrão"}`
+                ? `${bible.projecting && bible.projectedPassage ? bible.projectedPassage.label : currentSong.title} · tema ${previewState.theme?.name ?? "padrão"}`
                 : "Nenhum item selecionado."}
             {props.nextPlanItem
               ? ` · Próximo: ${planItemTitle(props.nextPlanItem, songs)}`

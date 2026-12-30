@@ -760,9 +760,11 @@ abertos uma vez.
   Enter abre na prévia, Shift+Enter projeta. Na primeira busca
   completa, os livros ainda não abertos são baixados (~4 MB no total,
   com progresso e botão cancelar); depois a busca funciona offline.
-- **Ler capítulo**: escolha livro e capítulo, leia no operador, clique
-  num versículo para abrir na prévia ou projete direto; capítulo
-  anterior/próximo e projetar o capítulo inteiro estão ali.
+- **Navegação compacta**: escolha a versão, livro, capítulo e versículo
+  (ou capítulo inteiro). Abrir na prévia, navegar e rolar a leitura não
+  alteram o telão; use **Projetar seleção** ou **Projetar versículo**
+  quando estiver pronto. Em Ler capítulo, a leitura é paginada em até
+  12 versículos, com anterior/próximo capítulo e projeção explícita.
 
 ### Projetar: blocos, versículo a versículo ou leitura responsiva
 
@@ -771,7 +773,8 @@ versículos (padrão), um versículo por tela ou **leitura responsiva**
 (alterna dirigente/congregação, com o rótulo de quem lê no telão e
 quem começa configurável). A referência fica sempre no telão, a fonte
 se adapta ao tamanho do texto e o **retorno do palco/celular mostra
-atual e próximo**. Espaço/setas navegam telas e versículos.
+atual e próximo**. Espaço/setas nos controles gerais navegam o texto projetado; a navegação
+da leitura do painel mantém o conteúdo ao vivo.
 
 ### Favoritos, histórico, marcadores, anotações e listas
 
@@ -799,8 +802,12 @@ selecioná-la para leitura/telão e escolher uma segunda para
 **comparar lado a lado na prévia** (o telão mostra só a selecionada,
 com o crédito dela). O texto importado fica **só neste navegador**:
 backup e nuvem guardam apenas o cadastro (nome/crédito/licença), e em
-outro computador é preciso importar de novo — até lá, o app mostra a
-Bíblia Livre com aviso, sem travar.
+outro computador é preciso importar de novo. Sem o arquivo local, o
+app avisa e não projeta outra versão em seu lugar. A Bíblia Livre
+continua disponível para escolha explícita. O texto das traduções é
+guardado no IndexedDB local, com migração dos arquivos antigos e
+limite de até 20 versões; o armazenamento local de reserva tem menor
+capacidade. Nomes de edições distintas devem ser diferentes.
 
 Formato do arquivo de importação (JSON):
 

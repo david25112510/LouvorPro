@@ -496,3 +496,10 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
   assert.equal(old.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(old.verseOfDay, undefined);
 });
+
+test("importação não trunca versos nem aceita versão de formato desconhecida", () => {
+  const fixture = { formato: "louvorpro-biblia", versao: 1, nome: "Fixture", credito: "Crédito de teste", licenca: "Fixture", livros: { jo: [["x".repeat(4001)]] } };
+  assert.equal(parseImportedTranslation(fixture).ok, false);
+  assert.equal(parseImportedTranslation({ ...fixture, versao: 2, livros: { jo: [["Fixture"]] } }).ok, false);
+  assert.equal(parseImportedTranslation({ ...fixture, livros: { jo: [Array.from({ length: 201 }, () => "Fixture")] } }).ok, false);
+});
