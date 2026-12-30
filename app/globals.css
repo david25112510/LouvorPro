@@ -466,3 +466,132 @@ body {
     border: 1px solid ButtonText;
   }
 }
+
+/* Mesa de operação — identidade LouvorPro, densidade de aplicativo de
+   mesa. Dimensões restritas a este shell; Stage, tela pública e editores
+   independentes continuam com o seu próprio layout. */
+.operator-workspace {
+  display: flex;
+  flex-direction: column;
+  gap: .625rem;
+  min-width: 0;
+}
+.operator-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .85rem;
+  padding: .5rem .75rem;
+}
+.operator-mode-switch { margin-inline-start: auto; }
+.operator-toolbar { order: 0; }
+.operator-tool-nav { order: 1; }
+.operator-live-actions { order: 2; }
+.operator-desk { order: 3; }
+.operator-tool-nav, .operator-source-nav, .workspace-main-nav {
+  border-radius: .75rem;
+}
+.operator-tool-nav > button, .operator-source-nav > button,
+.operator-shell .workspace-main-nav > button {
+  padding: .4rem .85rem;
+  min-height: 2.75rem;
+  font-size: .875rem;
+  border-radius: .5rem;
+}
+.operator-desk, .operator-content-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: .625rem;
+  min-width: 0;
+}
+.operator-pane { padding: .75rem; min-width: 0; }
+.operator-pane > h2, .operator-pane > div:first-child > h2 { font-size: 1rem; }
+.operator-library-filters > button { padding-inline: .35rem; border-radius: .5rem; min-width: 0; }
+.operator-content { order: -1; }
+.operator-source-panel { margin-top: .65rem; min-width: 0; }
+.operator-source-panel > .operator-list, .operator-content-scroll { max-height: 28rem; overflow-y: auto; }
+.operator-source-panel > button { width: 100%; }
+.operator-list { min-width: 0; }
+.operator-list [aria-current="true"] { outline-offset: -2px; }
+.operator-navigation > button, .operator-open-actions > button, .operator-live-commands > button {
+  white-space: normal;
+  line-height: 1.18;
+  padding-inline: .45rem;
+  gap: .35rem;
+  border-radius: .5rem;
+}
+.operator-navigation > button { flex: 1 1 6rem; }
+.operator-navigation > button[disabled] { cursor: not-allowed; }
+.operator-screens { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; }
+.operator-live { order: -1; }
+.operator-screen { min-width: 0; }
+.operator-screen-frame { display: grid; place-items: center; background: #070710; border-radius: .625rem; }
+.operator-screen-canvas {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--color-linha-forte);
+  border-radius: .625rem;
+}
+.operator-live-actions { display: grid; gap: .45rem; padding: .4rem .65rem; }
+.operator-projection-heading > h2 { font-size: 1rem; }
+.operator-frozen-tip { grid-column: 1 / -1; }
+.operator-output-hint > button { min-height: 1.5rem; }
+.operator-advanced { min-width: 0; }
+.operator-advanced > section:first-child, .operator-advanced > div:first-child { margin-top: 0; }
+.operator-content-grid[hidden], .operator-source-panel[hidden],
+.operator-advanced[hidden], .workspace-account-panel[hidden] { display: none !important; }
+
+@media (min-width: 1120px) and (min-height: 630px) {
+  .operator-shell {
+    display: flex;
+    flex-direction: column;
+    max-width: none;
+    min-height: 0;
+    height: 100dvh;
+    padding: .5rem .75rem .625rem;
+    overflow: hidden;
+  }
+  .operator-shell .workspace-header {
+    flex: none;
+    align-items: center;
+    gap: .5rem;
+    margin-bottom: .5rem;
+  }
+  .operator-shell .workspace-header-actions { margin-left: auto; }
+  .operator-shell .operator-critical-notices {
+    flex: none;
+    max-height: 8rem;
+    overflow-y: auto;
+  }
+  .operator-shell .operator-critical-notices > * { margin-bottom: .5rem; }
+  .operator-shell #painel-secoes-operador,
+  .operator-shell .operator-workspace { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .operator-shell .workspace-footer { display: none; }
+  .operator-toolbar, .operator-tool-nav { flex: none; }
+  .operator-toolbar { padding-block: .25rem; }
+  .operator-toolbar .operator-mode-tip { display: none; }
+  .operator-desk { order: 2; flex: 1; min-height: 0; grid-template-columns: minmax(0, 1.8fr) minmax(340px, 1fr); }
+  .operator-content-grid { min-height: 0; grid-template-columns: minmax(0, .82fr) minmax(0, 1.18fr); }
+  .operator-content { order: initial; }
+  .operator-pane, .operator-source-panel { display: flex; flex-direction: column; min-height: 0; }
+  .operator-source-panel { flex: 1; }
+  .operator-source-panel > .operator-list { flex: 1; max-height: none; min-height: 0; }
+  .operator-source-panel > :not(.operator-list) { flex-shrink: 0; }
+  .operator-content-scroll { flex: 1; max-height: none; min-height: 0; overflow-y: auto; }
+  .operator-advanced { overflow-y: auto; min-height: 0; padding-right: .3rem; }
+  .operator-screens { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: repeat(2, minmax(0, 1fr)); }
+  .operator-screen { display: flex; min-height: 0; flex-direction: column; }
+  .operator-screen-frame { flex: 1; min-height: 0; container-type: size; overflow: hidden; }
+  .operator-screen-canvas { width: min(100cqw, calc(100cqh * 16 / 9)); }
+  .operator-live-actions {
+    order: 3;
+    flex: none;
+    grid-template-columns: minmax(240px, 1fr) minmax(190px, .8fr) minmax(0, 2fr);
+    align-items: center;
+  }
+  .operator-live-commands { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .operator-live-commands > button { flex-wrap: wrap; min-width: 0; }
+  .operator-live { order: initial; overflow-y: auto; }
+}
