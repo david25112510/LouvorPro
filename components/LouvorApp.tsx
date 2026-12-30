@@ -2376,6 +2376,7 @@ export function LouvorApp() {
             mediaAssets={mediaAssets}
             mediaLoaded={mediaLoaded}
             onOpenMediaLibrary={() => setTab("midia")}
+            churchPixKey={settings.church?.pixKey}
             themeContrastRatio={
               themeContrast(
                 resolveThemeSelection({

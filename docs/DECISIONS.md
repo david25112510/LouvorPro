@@ -1514,3 +1514,42 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   reativação, consumo concorrente de TOTP/recuperação, desativação após
   consumo e concorrente, oito falhas partindo da mesma leitura e MFA ativo
   sem segredo. Testes unitários verificam a fronteira comum de validação.
+
+## D48 — Capacidade dos QR Codes locais para Pix e agenda
+
+- **Data:** 2026-12-30.
+- **Contexto:** o limite anterior de 213 bytes (versão 10, modo byte
+  e nível M) impedia representar alguns QR de Pix e eventos iCalendar,
+  inclusive eventos com pouco texto, apesar de os payloads serem válidos.
+- **Decisão:** estender o codificador existente até a versão 20
+  (666 bytes UTF-8, nível M), preservando a menor versão suficiente,
+  máscara, correção Reed–Solomon e geração 100% local, sem dependência
+  nova. Validar a quantidade de módulos e testar cada limite de versão,
+  decodificação independente, síndrome e renderização SVG do QR real.
+- **Limites:** sem ECI nem versões superiores a 20; texto vazio ou
+  acima de 666 bytes não gera QR truncado. A interface explica a falta
+  de conteúdo ou pede reduzi-lo/usá-lo em texto, sem prometer link
+  copiável inexistente. Homologação com câmera de celular e banco da
+  igreja permanece necessária.
+
+## D49 — Prontidão de ofertas/eventos e confirmação da chave Pix
+
+- **Data:** 2026-12-30.
+- **Decisão:** "Verificar culto" avisa sobre chave Pix ausente ou
+  inválida (chave do item prevalece, depois a da igreja), meta
+  indicada sem alvo positivo e evento sem data/hora completa ou
+  inválida. A meta é opcional e Pix de valor aberto continua válido;
+  a checagem orienta o operador, não bloqueia o culto.
+- **Confirmação:** ajustes da igreja guardam a chave digitada em
+  rascunho local até confirmar explicitamente a transição de chave
+  anterior para nova, inclusive remoção. Chave nova inválida não é
+  salva. No backup, a prévia usa o resultado efetivo de mesclar ou
+  substituir e sinaliza a troca; confirmação acontece antes de criar
+  ponto de restauração e aplicar o backup, tanto de arquivo quanto
+  de ponto local. Chaves iguais não produzem aviso extra; mesclagem e
+  backup antigo sem campo da igreja continuam preservando a chave.
+- **Limites:** não há registro da chave em logs/históricos de mudança;
+  a mensagem com os valores é apresentada localmente ao operador.
+  Não se valida titularidade bancária automaticamente, nem se
+  alteram dados/esquema do banco. Tesouraria confere o recebedor e
+  QR no banco antes do culto.

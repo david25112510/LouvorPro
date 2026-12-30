@@ -1,5 +1,6 @@
 import { parseReference } from "./bible";
 import { checkArrangement } from "./library";
+import { buildEventIcs, validatePixKey } from "./pix-event";
 import type { PlanItem, ServicePlan, Song } from "./types";
 
 /**
@@ -39,6 +40,8 @@ export interface ReadinessInput {
   mediaAvailable?: (mediaRef: string) => boolean | undefined;
   /** Razão de contraste texto/fundo do tema (1–21), se calculada. */
   themeContrastRatio?: number;
+  /** Chave padrão da igreja: mesma reserva usada no QR do telão. */
+  churchPixKey?: string;
   /** Teto de caracteres por frase antes de avisar (padrão 60). */
   maxLineChars?: number;
 }
@@ -239,6 +242,56 @@ export function checkServiceReadiness(
         break;
       }
 
+      case "offering": {
+        // A chave específica prevalece; não esconda uma chave inválida
+        // com a reserva da igreja.
+        const key = item.pixKey ?? input.churchPixKey;
+        if (!key?.trim()) {
+          report({
+            ...base, severity: "aviso", code: "oferta-sem-chave-pix",
+            message: `"${itemTitle}" está sem chave Pix. Informe a chave no item ou nos Ajustes › Igreja / Pix da oferta e confira com a tesouraria.`,
+          }, index);
+        } else {
+          const validation = validatePixKey(key);
+          if (!validation.ok) {
+            report({
+              ...base, severity: "aviso", code: "oferta-chave-pix-invalida",
+              message: `A chave Pix de "${itemTitle}" é inválida. ${validation.error ?? "Confira com a tesouraria."}`,
+            }, index);
+          }
+        }
+        // Meta é opcional. Sem alvo e sem arrecadação, não há campanha
+        // a conferir. Pix de valor aberto continua válido.
+        if ((item.goalCents !== undefined || item.goalRaisedCents !== undefined) &&
+            (!Number.isFinite(item.goalCents) || (item.goalCents ?? 0) <= 0)) {
+          report({
+            ...base, severity: "aviso", code: "oferta-meta-sem-valor",
+            message: `A meta de "${itemTitle}" está sem valor positivo. Informe a meta da campanha ou deixe os campos de meta/arrecadação vazios.`,
+          }, index);
+        }
+        break;
+      }
+
+      case "event": {
+        const startsAt = item.eventStartsAt?.trim();
+        if (!startsAt || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/.test(startsAt)) {
+          report({
+            ...base, severity: "aviso", code: "evento-sem-data-hora",
+            message: `"${itemTitle}" está sem data e hora de início completas. Informe ambas para gerar o QR de agenda.`,
+          }, index);
+        } else {
+          try {
+            buildEventIcs({ title: item.title, startsAt, endsAt: item.eventEndsAt });
+          } catch (error) {
+            report({
+              ...base, severity: "aviso", code: "evento-data-hora-invalida",
+              message: `Confira a data/hora de "${itemTitle}". ${error instanceof Error ? error.message : "Não foi possível gerar o QR de agenda."}`,
+            }, index);
+          }
+        }
+        break;
+      }
+
       case "countdown": {
         if (
           typeof item.countdownSec !== "number" ||
@@ -308,6 +361,8 @@ const KNOWN_TYPES = new Set([
   "black",
   "logo",
   "custom",
+  "offering",
+  "event",
 ]);
 
 function isKnownType(type: string): boolean {

@@ -22,7 +22,9 @@ export function QrCode({
   if (!qr) {
     return (
       <p className="text-sm text-texto-suave">
-        Endereço longo demais para o QR — use o link copiável.
+        {value
+          ? "Conteúdo longo demais para o QR. Reduza o conteúdo ou use as informações exibidas."
+          : "Nenhum conteúdo disponível para gerar o QR."}
       </p>
     );
   }

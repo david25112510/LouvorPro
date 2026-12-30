@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { ThemePicker } from "@/components/themes/ThemePicker";
 import { lazyPanel } from "@/components/LazyPanel";
 import { Alert, Button, Card, CardTitle, Input } from "@/components/ui";
-import { validatePixKey } from "@/lib/pix-event";
+import { pixKeyChangeMessage, validatePixKey } from "@/lib/pix-event";
 import type { BeatState } from "@/hooks/useBeat";
 import { validateChurchLogoFile } from "@/lib/operator";
 import type { ThemeMediaMap } from "@/lib/repository";
@@ -265,30 +265,13 @@ export function OperatorSettings({
           chave com a tesouraria antes do culto.
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <Input
-            label="Chave Pix da igreja"
-            value={settings.church?.pixKey ?? ""}
-            placeholder="CPF/CNPJ, e-mail, telefone ou aleatória"
-            hint={
-              settings.church?.pixKey
-                ? validatePixKey(settings.church.pixKey).ok
-                  ? `Chave reconhecida (${validatePixKey(settings.church.pixKey).kind}).`
-                  : undefined
-                : undefined
-            }
-            error={
-              settings.church?.pixKey &&
-              !validatePixKey(settings.church.pixKey).ok
-                ? validatePixKey(settings.church.pixKey).error
-                : null
-            }
-            onChange={(event) =>
+          <PixKeyEditor
+            key={settings.church?.pixKey ?? ""}
+            currentKey={settings.church?.pixKey}
+            onConfirm={(pixKey) =>
               setSettings((current) => ({
                 ...current,
-                church: {
-                  ...current.church,
-                  pixKey: event.target.value || undefined,
-                },
+                church: { ...current.church, pixKey },
               }))
             }
           />
@@ -339,6 +322,53 @@ export function OperatorSettings({
             onThemeMediaChange={onThemeMediaChange}
           />
         </Card>
+      )}
+    </div>
+  );
+}
+
+
+// Um rascunho não troca o recebedor em cada tecla. A key do
+// componente reinicia o rascunho se backup/sync mudar a chave salva.
+function PixKeyEditor({
+  currentKey,
+  onConfirm,
+}: {
+  currentKey?: string;
+  onConfirm: (next?: string) => void;
+}) {
+  const [draft, setDraft] = useState(currentKey ?? "");
+  const proposed = draft.trim();
+  const check = proposed ? validatePixKey(proposed) : null;
+  const change = pixKeyChangeMessage(currentKey, proposed);
+  return (
+    <div className="space-y-2">
+      <Input
+        label="Chave Pix da igreja"
+        value={draft}
+        placeholder="CPF/CNPJ, e-mail, telefone ou aleatória"
+        hint={check?.ok ? `Chave reconhecida (${check.kind}).` : undefined}
+        error={check && !check.ok ? check.error : null}
+        onChange={(event) => setDraft(event.target.value)}
+      />
+      {change && (
+        <>
+          <Alert tone="alerta">{change}</Alert>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={check !== null && !check.ok}
+              onClick={() => {
+                if (check && !check.ok) return;
+                if (window.confirm(change + "\n\nConfirma a alteração da chave Pix da igreja?")) {
+                  onConfirm(proposed || undefined);
+                }
+              }}
+            >Salvar chave Pix</Button>
+            <Button size="sm" onClick={() => setDraft(currentKey ?? "")}>Cancelar</Button>
+          </div>
+        </>
       )}
     </div>
   );

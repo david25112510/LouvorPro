@@ -334,12 +334,12 @@ test("contraste do tema: abaixo de 3 é erro, abaixo de 4,5 é aviso", () => {
 });
 
 test("tipo de item desconhecido não vira apontamento", () => {
-  // Tipos futuros (oferta/evento) ainda não existem no plano: a
+  // Um tipo realmente futuro ainda não existe no plano: a
   // checagem trata genericamente, sem erro nem ruído.
   const futuro = {
     id: "i1",
-    type: "offering",
-    title: "Oferta",
+    type: "futuro-desconhecido",
+    title: "Recurso futuro",
   } as unknown as PlanItem;
   const issues = checkServiceReadiness({
     plan: makePlan([futuro, { id: "i2", type: "logo", title: "Logo" }]),
@@ -372,4 +372,39 @@ test("ordenação: erro, aviso, info — ordem do plano dentro do grupo", () => 
     infos: 1,
     pronto: false,
   });
+});
+
+test("oferta sem chave Pix, inclusive sem chave padrão da igreja", () => {
+  const plan = makePlan([{ id: "o", type: "offering", title: "Oferta", durationSec: 60 }]);
+  const issues = checkServiceReadiness({ plan, songs: [] });
+  assert.deepEqual(codes(issues), ["oferta-sem-chave-pix"]);
+  assert.equal(issues[0].severity, "aviso");
+  assert.equal(issues[0].itemId, "o");
+  assert.deepEqual(checkServiceReadiness({ plan, songs: [], churchPixKey: "igreja@example.invalid" }), []);
+});
+
+test("oferta com chave inválida não é escondida por chave padrão válida", () => {
+  const plan = makePlan([{ id: "o", type: "offering", title: "Oferta", pixKey: "invalida", durationSec: 60 }]);
+  assert.deepEqual(codes(checkServiceReadiness({ plan, songs: [], churchPixKey: "igreja@example.invalid" })), ["oferta-chave-pix-invalida"]);
+  delete plan.items[0].pixKey;
+  assert.deepEqual(codes(checkServiceReadiness({ plan, songs: [], churchPixKey: "invalida" })), ["oferta-chave-pix-invalida"]);
+});
+
+test("campanha com arrecadação sem meta ou meta zero avisa; valor sugerido livre é válido", () => {
+  const offer: PlanItem = { id: "o", type: "offering", title: "Oferta", pixKey: "igreja@example.invalid", durationSec: 60 };
+  const check = (patch: Partial<PlanItem>) => codes(checkServiceReadiness({ plan: makePlan([{ ...offer, ...patch }]), songs: [] }));
+  assert.deepEqual(check({ goalRaisedCents: 100 }), ["oferta-meta-sem-valor"]);
+  assert.deepEqual(check({ goalCents: 0 }), ["oferta-meta-sem-valor"]);
+  assert.deepEqual(check({ goalCents: 1000, goalRaisedCents: 100 }), []);
+  assert.deepEqual(check({}), []);
+});
+
+test("evento sem data/hora e data inválida são avisos, evento completo passa", () => {
+  const event: PlanItem = { id: "e", type: "event", title: "Evento", durationSec: 60 };
+  const check = (patch: Partial<PlanItem>) => codes(checkServiceReadiness({ plan: makePlan([{ ...event, ...patch }]), songs: [] }));
+  assert.deepEqual(check({}), ["evento-sem-data-hora"]);
+  assert.deepEqual(check({ eventStartsAt: "2027-01-01" }), ["evento-sem-data-hora"]);
+  assert.deepEqual(check({ eventStartsAt: "2027-99-01T12:00" }), ["evento-data-hora-invalida"]);
+  assert.deepEqual(check({ eventStartsAt: "2027-01-01T12:00:00Z", eventEndsAt: "2027-01-01T11:00:00Z" }), ["evento-data-hora-invalida"]);
+  assert.deepEqual(check({ eventStartsAt: "2027-01-01T12:00:00Z" }), []);
 });

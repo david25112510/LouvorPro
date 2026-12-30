@@ -31,6 +31,7 @@ import { serializeServicePlan } from "@/lib/service-plan";
 import { localMediaBackupWarning } from "@/lib/media-library";
 import { serializeSongFile } from "@/lib/song-io";
 import { parseThemesPackage, serializeThemesPackage } from "@/lib/theme-studio";
+import { pixKeyChangeMessage } from "@/lib/pix-event";
 import type { Settings } from "@/lib/types";
 import { Alert, Button, Card, CardTitle, Select } from "@/components/ui";
 import { saveTextFile } from "./download";
@@ -105,11 +106,19 @@ export function BackupPanel({
     () => (pending ? summarizeBackup(pending.parsed) : null),
     [pending],
   );
-  const mergePreview = useMemo(
-    () =>
-      pending ? applyBackup(data, pending.parsed.data, "mesclar").report : null,
+  const mergeSimulation = useMemo(
+    () => pending ? applyBackup(data, pending.parsed.data, "mesclar") : null,
     [data, pending],
   );
+  const mergePreview = mergeSimulation?.report ?? null;
+  const pendingApplication = useMemo(
+    () => mode === "mesclar" ? mergeSimulation
+      : pending ? applyBackup(data, pending.parsed.data, mode) : null,
+    [data, pending, mode, mergeSimulation],
+  );
+  const pixChange = pendingApplication
+    ? pixKeyChangeMessage(settings.church?.pixKey, pendingApplication.data.settings.church?.pixKey)
+    : null;
   const selectedService =
     data.services.find((service) => service.id === exportServiceId) ??
     data.services.find((service) => service.id === data.activeServiceId) ??
@@ -227,7 +236,11 @@ export function BackupPanel({
   };
 
   const confirmPending = () => {
-    if (!pending) return;
+    if (!pendingApplication) return;
+    // Tanto arquivo quanto ponto local chegam por este caminho.
+    // A comparação é com o resultado do modo escolhido, não com a
+    // chave bruta do arquivo (mesclar/backup antigo preservam a atual).
+    if (pixChange && !window.confirm(pixChange + "\n\nConfirma esta alteração ao aplicar o backup?")) return;
     const reason =
       mode === "substituir" ? "antes-de-restaurar" : "antes-de-importar";
     if (!ensureRestorePoint(reason)) {
@@ -237,11 +250,7 @@ export function BackupPanel({
       });
       return;
     }
-    const { data: applied, report } = applyBackup(
-      data,
-      pending.parsed.data,
-      mode,
-    );
+    const { data: applied, report } = pendingApplication;
     onApply(applied);
     setPending(null);
     refreshPoints();
@@ -509,6 +518,9 @@ export function BackupPanel({
             </label>
           </fieldset>
 
+          {pixChange && (
+            <Alert tone="alerta" className="mt-4">{pixChange}</Alert>
+          )}
           <div className="mt-4 flex flex-wrap gap-3">
             <Button variant="primary" onClick={confirmPending}>
               {mode === "mesclar" ? "Mesclar backup" : "Substituir pelo backup"}
