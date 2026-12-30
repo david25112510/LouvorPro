@@ -1,5 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { QrCode } from "../components/follow/QrCode";
+import { buildEventIcs, buildPixPayload } from "../lib/pix-event";
 import {
   encodeQr,
   qrByteCapacity,
@@ -11,7 +15,7 @@ import {
 
 /**
  * QR local (D31): codificador próprio (byte/UTF-8, correção M,
- * versões 1–10) sem dependência e sem serviço externo. A prova
+ * versões 1–20) sem dependência e sem serviço externo. A prova
  * aqui é estrutural + decodificação independente dentro do teste:
  * extrai os codewords da matriz (desmascara, desintercala),
  * confere a síndrome Reed–Solomon zerada e o conteúdo de volta.
@@ -32,10 +36,30 @@ const BLOCKS: Record<number, { groups: [number, number][]; ec: number }> = {
   8: { groups: [[2, 38], [2, 39]], ec: 22 },
   9: { groups: [[3, 36], [2, 37]], ec: 22 },
   10: { groups: [[4, 43], [1, 44]], ec: 26 },
+  11: { groups: [[1, 50], [4, 51]], ec: 30 },
+  12: { groups: [[6, 36], [2, 37]], ec: 22 },
+  13: { groups: [[8, 37], [1, 38]], ec: 22 },
+  14: { groups: [[4, 40], [5, 41]], ec: 24 },
+  15: { groups: [[5, 41], [5, 42]], ec: 24 },
+  16: { groups: [[7, 45], [3, 46]], ec: 28 },
+  17: { groups: [[10, 46], [1, 47]], ec: 28 },
+  18: { groups: [[9, 43], [4, 44]], ec: 26 },
+  19: { groups: [[3, 44], [11, 45]], ec: 26 },
+  20: { groups: [[3, 41], [13, 42]], ec: 26 },
 };
 const ALIGNMENT: Record<number, number[]> = {
   1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30],
   6: [6, 34], 7: [6, 22, 38], 8: [6, 24, 42], 9: [6, 26, 46], 10: [6, 28, 50],
+  11: [6, 30, 54],
+  12: [6, 32, 58],
+  13: [6, 34, 62],
+  14: [6, 26, 46, 66],
+  15: [6, 26, 48, 70],
+  16: [6, 26, 50, 74],
+  17: [6, 30, 54, 78],
+  18: [6, 30, 56, 82],
+  19: [6, 30, 58, 86],
+  20: [6, 34, 62, 90],
 };
 
 const MASKS: ((x: number, y: number) => boolean)[] = [
@@ -186,10 +210,10 @@ function decodePayload(qr: QrMatrix): string {
   return new TextDecoder().decode(bytes);
 }
 
-test("capacidades byte/M das versões 1–10 são as da tabela do padrão", () => {
+test("capacidades byte/M das versões 1–20 são as da tabela do padrão", () => {
   assert.deepEqual(
-    [1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(qrByteCapacity),
-    [14, 26, 42, 62, 84, 106, 122, 152, 180, 213],
+    Array.from({ length: 20 }, (_, i) => i + 1).map(qrByteCapacity),
+    [14, 26, 42, 62, 84, 106, 122, 152, 180, 213, 251, 287, 331, 362, 412, 450, 504, 560, 624, 666],
   );
 });
 
@@ -232,7 +256,7 @@ test("estrutura: localização, temporização, módulo escuro, alinhamento", ()
   assert.equal(qr.modules[20][22], true);
 });
 
-test("ida e volta: matriz decodifica de volta ao texto (v1–v10)", () => {
+test("ida e volta: matriz decodifica de volta ao texto (v1–v20)", () => {
   const samples = [
     "HELLO WORLD",
     "http://192.168.0.10:3000/acompanhar",
@@ -251,7 +275,9 @@ test("menor versão que couber; vazio/longo demais devolve null", () => {
   assert.equal(encodeQr("a".repeat(14))?.version, 1);
   assert.equal(encodeQr("a".repeat(15))?.version, 2);
   assert.equal(encodeQr("a".repeat(213))?.version, 10);
-  assert.equal(encodeQr("a".repeat(214)), null);
+  assert.equal(encodeQr("a".repeat(214))?.version, 11);
+  assert.equal(encodeQr("a".repeat(666))?.version, 20);
+  assert.equal(encodeQr("a".repeat(667)), null);
   assert.equal(encodeQr(""), null);
   // UTF-8 multibyte conta bytes, não caracteres.
   assert.equal(encodeQr("ç".repeat(8))?.version, 2);
@@ -263,4 +289,56 @@ test("SVG: viewBox com zona de silêncio e caminho dos módulos", () => {
   assert.equal(viewBox, `0 0 ${qr.size + 8} ${qr.size + 8}`);
   assert.ok(path.startsWith("M4 4h7v1h-7z"), "primeira fileira do padrão");
   assert.ok(path.length > 200);
+});
+
+test("todas as versões novas: limites e decodificação com síndrome zero", () => {
+  for (let version = 11; version <= 20; version += 1) {
+    for (const length of [qrByteCapacity(version - 1) + 1, qrByteCapacity(version)]) {
+      const payload = "a".repeat(length);
+      const qr = encodeQr(payload)!;
+      assert.equal(qr.version, version);
+      assert.equal(decodePayload(qr), payload, `v${version} / ${length} bytes`);
+    }
+  }
+});
+
+test("evento iCalendar e Pix longos cabem no QR sem perder dados", () => {
+  const payloads = [
+    buildEventIcs({ title: "Culto", startsAt: "2027-01-01T20:00:00-03:00" }),
+    buildEventIcs({
+      title: "Celebração comunitária da família e encontro de gratidão em Contagem",
+      startsAt: "2027-01-01T20:00:00-03:00",
+      location: "Avenida de Exemplo, 1234 — bairro São Sebastião, Contagem, Minas Gerais",
+      description: "Programação especial de boas-vindas e confraternização.",
+      url: "https://exemplo.org/agenda",
+    }),
+    buildPixPayload({
+      key: "a".repeat(59) + "@example.org",
+      name: "RECEBEDOR DE TESTE EXEMPLO",
+      city: "BELO HORIZONTE",
+      amountCents: 123456789,
+      txid: "ABCDEFGHIJKLMN12345678901",
+    }),
+  ];
+  for (const payload of payloads) {
+    assert.ok(new TextEncoder().encode(payload).length > 213);
+    const qr = encodeQr(payload);
+    assert.ok(qr, "payload completo deve caber");
+    assert.equal(decodePayload(qr), payload);
+    // O componente real utilizado pelo telão deve desenhar o QR, não
+    // cair no aviso de conteúdo longo. Conferimos também o caminho SVG.
+    const markup = renderToStaticMarkup(createElement(QrCode, {
+      value: payload, label: "QR do culto", size: 320,
+    }));
+    assert.match(markup, /<svg[^>]+aria-label="QR do culto"/);
+    assert.ok(markup.includes(qrSvgPath(qr).path));
+  }
+});
+
+test("componente QR não oferece um link inexistente para Pix ou agenda", () => {
+  const markup = renderToStaticMarkup(createElement(QrCode, {
+    value: "a".repeat(667), label: "QR de evento",
+  }));
+  assert.match(markup, /Conteúdo longo demais/);
+  assert.doesNotMatch(markup, /<svg|link copiável/);
 });

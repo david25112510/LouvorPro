@@ -110,6 +110,7 @@ export function ServicePlanEditor({
   mediaLoaded = true,
   onOpenMediaLibrary,
   themeContrastRatio,
+  churchPixKey,
 }: {
   songs: Song[];
   services: ServicePlan[];
@@ -129,6 +130,7 @@ export function ServicePlanEditor({
   onOpenMediaLibrary?: () => void;
   /** D40: contraste do tema padrão, para a checagem pré-culto. */
   themeContrastRatio?: number;
+  churchPixKey?: string;
 }) {
   const [filter, setFilter] = useState<Filter>("proximos");
   const [selectedId, setSelectedId] = useState<string | null>(activeServiceId);
@@ -590,6 +592,7 @@ export function ServicePlanEditor({
                       plan: selected,
                       songs,
                       themeContrastRatio,
+                      churchPixKey,
                       mediaAvailable: (mediaRef) => {
                         const local = parseLocalMediaRef(mediaRef);
                         if (!local) return undefined;

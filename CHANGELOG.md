@@ -13,6 +13,18 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 - MFA ativo não pode ser reiniciado apenas com senha. Desativação exige senha e código novo ou recuperação válida; TOTP e recuperação são consumidos atomicamente com a sessão de login, sem reutilização concorrente.
 - Incrementos de falhas e bloqueio progressivo são atômicos, e MFA ativo sem segredo legível não libera login por senha. Regressões de API com PostgreSQL real exercitam os fluxos legítimos e as corridas.
 
+### Corrigido (QR, prontidão e segurança operacional do Pix — D48–D49)
+
+- QR local até 666 bytes (versões 1–20, byte/M): Pix e agenda iCalendar
+  longos preservados integralmente; aviso honesto acima do limite.
+- "Verificar culto" avisa sobre oferta sem chave Pix, chave inválida,
+  meta sem alvo positivo e evento sem data/hora completa ou inválida;
+  Pix de valor aberto permanece válido.
+- Alterar/remover a chave Pix nos ajustes ou em restauração de backup
+  exige confirmação explícita com valor anterior/novo. A prévia
+  considera o modo de restauração; mesclagem, backup antigo e chave
+  igual não geram confirmação desnecessária.
+
 ## [0.2.1] — 2026-12-30
 
 ### Alterado — Interface clara (D46)

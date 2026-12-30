@@ -437,3 +437,17 @@ export function buildEventIcs(input: EventQrInput): string {
 
   return `${lines.map(foldIcsLine).join("\r\n")}\r\n`;
 }
+
+
+/** Mensagem local, sem registrar a chave em histórico/logs.
+ * Campos vazios representam ausência; o saneamento também apara espaços.
+ */
+export function pixKeyChangeMessage(
+  current?: string,
+  next?: string,
+): string | null {
+  const previous = current?.trim() ?? "";
+  const proposed = next?.trim() ?? "";
+  if (previous === proposed) return null;
+  return `A chave Pix muda de "${previous || "(sem chave)"}" para "${proposed || "(sem chave)"}". Confira com a tesouraria antes de confirmar.`;
+}

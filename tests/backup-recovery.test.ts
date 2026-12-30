@@ -10,6 +10,7 @@ import {
   summarizeBackup,
   type BackupData,
 } from "../lib/backup";
+import { pixKeyChangeMessage } from "../lib/pix-event";
 import { createSong } from "../lib/library";
 import { parseLyrics } from "../lib/lyrics";
 import {
@@ -694,4 +695,19 @@ test("fiação: ponto antes do destrutivo e lembrete fora do modo culto", () => 
     "utf8",
   );
   assert.match(migration, /ADD COLUMN IF NOT EXISTS "backup"/);
+});
+
+test("comparação do Pix considera o resultado de substituir/mesclar e backup antigo", () => {
+  const current = data({ settings: settings({ church: { pixKey: "atual@example.invalid" } }) });
+  const incoming = data({ settings: settings({ church: { pixKey: "nova@example.invalid" } }) });
+  const change = (mode: "mesclar" | "substituir", backup = incoming) =>
+    pixKeyChangeMessage(current.settings.church?.pixKey, applyBackup(current, backup, mode).data.settings.church?.pixKey);
+  assert.match(change("substituir") ?? "", /A chave Pix muda de "atual@example.invalid" para "nova@example.invalid"/);
+  assert.equal(change("mesclar"), null);
+  assert.equal(change("substituir", { ...incoming, churchAbsent: true }), null);
+  assert.equal(change("substituir", current), null);
+  assert.match(change("substituir", data({ settings: settings({ church: {} }) })) ?? "", /para "\(sem chave\)"/);
+  assert.match(pixKeyChangeMessage(undefined, "nova@example.invalid") ?? "", /de "\(sem chave\)" para "nova@example.invalid"/);
+  assert.equal(pixKeyChangeMessage("atual@example.invalid", " atual@example.invalid "), null);
+  assert.equal(pixKeyChangeMessage(undefined, ""), null);
 });
