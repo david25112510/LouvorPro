@@ -203,6 +203,7 @@ export function StageMonitor({
     <div className="flex flex-col items-center gap-[1cqh]">
       {chordBlock}
       <p
+      data-stage-current-phrase=""
       className="leading-[1.14] font-black tracking-wide uppercase [overflow-wrap:anywhere]"
       style={{
         fontSize: huge

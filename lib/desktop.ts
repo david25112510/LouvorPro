@@ -269,7 +269,7 @@ export function cloudAvailability(input: {
 
 /** Texto honesto exibido nos painéis de conta/remoto no desktop local. */
 export const DESKTOP_LOCAL_ONLY_NOTICE =
-  "Você está no aplicativo Windows em modo local: biblioteca, culto, Bíblia, temas e backup funcionam completos e offline neste computador. Conta, sincronização, equipe e controle remoto dependem da nuvem do LouvorPro, que ainda não foi ligada para o desktop — nada é enviado a lugar nenhum.";
+  "O aplicativo Windows guarda a biblioteca, cultos, Bíblia e temas neste computador. Não é necessário criar conta ou ter internet para projetar. A nuvem é um serviço separado para sincronizar dados entre computadores; ainda não está configurada. Use a área de backup para guardar ou transferir sua biblioteca. A conexão com celulares na mesma rede é configurada no painel Controle remoto.";
 
 // ------------------------------------------------------- atalhos globais
 

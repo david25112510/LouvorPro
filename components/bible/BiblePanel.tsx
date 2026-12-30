@@ -1,14 +1,16 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   BIBLE_BOOKS,
   bookByCode,
+  type BookData,
   highlightSegments,
   type BibleReference,
 } from "@/lib/bible";
 import {
   addBookmark,
+  availableTranslations,
   addToBibleList,
   isFavorite,
   noteForReference,
@@ -55,14 +57,14 @@ export function BiblePanel({
 }: {
   bible: Omit<UseBible, "inputRef">;
   inputRef: React.RefObject<HTMLInputElement | null>;
-  onProject: () => void;
+  onProject: (alreadyPrepared?: boolean) => void;
   onBackToSong: () => void;
   /** Adiciona a referência ao plano do culto ativo. */
   onAddToPlan: (referenceLabel: string) => void;
   operatorMode?: "direct" | "preview";
   bibleLive?: boolean;
 }) {
-  const { settings, passage, comparePassage, chapterPassage } = bible;
+  const { settings, passage, comparePassage, chapterPassage, getBook } = bible;
   const [mode, setMode] = useState<SearchMode>("referencia");
   const [query, setQuery] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -76,10 +78,28 @@ export function BiblePanel({
   const resultRefs = useRef<(HTMLLIElement | null)[]>([]);
   const [bookCode, setBookCode] = useState("jo");
   const [chapter, setChapter] = useState(3);
+  const [verseNumber, setVerseNumber] = useState(0);
+  const [chapterPage, setChapterPage] = useState(0);
+  const [bookData, setBookData] = useState<{ key: string; data: BookData | null } | null>(null);
+  const translations = availableTranslations(settings);
+  const availableCodes = new Set(bible.bookCodes);
+  const selectableBooks = BIBLE_BOOKS.filter((item) => availableCodes.has(item.code));
+  const selectedBook = availableCodes.has(bookCode) ? bookCode : selectableBooks[0]?.code ?? "";
+  const bookKey = `${settings.translationId}:${selectedBook}`;
+  const selectedData = bookData?.key === bookKey ? bookData.data : null;
+  const availableChapters = (selectedData?.capitulos ?? []).flatMap((verses, i) => verses.some(Boolean) ? [i + 1] : []);
+  const selectedChapter = availableChapters.includes(chapter) ? chapter : availableChapters[0] ?? 0;
+  const availableVerses = (selectedData?.capitulos[selectedChapter - 1] ?? []).flatMap((text, i) => text ? [i + 1] : []);
+  const selectedVerse = availableVerses.includes(verseNumber) ? verseNumber : 0;
+  const browseLabel = selectedChapter && selectedBook ? `${bookByCode(selectedBook)?.name} ${selectedChapter}${selectedVerse ? `:${selectedVerse}` : ""}` : "";
+  useEffect(() => {
+    let cancelled = false;
+    if (selectedBook) void getBook(selectedBook).then((data) => { if (!cancelled) setBookData({ key: bookKey, data }); });
+    return () => { cancelled = true; };
+  }, [getBook, selectedBook, bookKey]);
   const [noteState, setNoteState] = useState({ label: "", text: "" });
   const [listId, setListId] = useState("");
 
-  const book = bookByCode(bookCode);
   const singleRef: BibleReference | null =
     passage && passage.references.length === 1 ? passage.reference : null;
   const favorite = singleRef ? isFavorite(settings, singleRef) : false;
@@ -113,10 +133,12 @@ export function BiblePanel({
 
   const openLabel = (label: string, project = false) => {
     setQuery(label);
-    void run(() =>
-      project ? bible.projectReference(label) : bible.search(label),
-    );
-    if (project) onProject();
+    void run(async () => {
+      if (!project) return bible.search(label);
+      const failure = await bible.projectReference(label);
+      if (!failure) onProject(true);
+      return failure;
+    });
   };
 
   const currentPageVerses = useMemo(
@@ -155,6 +177,34 @@ export function BiblePanel({
         <strong>Ctrl+K</strong>.
       </p>
 
+      <div className="mb-3 space-y-2 rounded-campo border border-linha/70 p-3">
+        <Select label="Versão da Bíblia" value={settings.translationId} onChange={(event) => {
+          const value = event.target.value;
+          bible.updateSettings((current) => ({ ...current, translationId: value,
+            compareTranslationId: current.compareTranslationId === value ? undefined : current.compareTranslationId }));
+        }}>
+          {translations.map((info) => <option key={info.id} value={info.id}>{info.name}{info.source === "importada" && !bible.hasImportedText(info.id) ? " — texto ausente" : ""}</option>)}
+        </Select>
+        <p className="text-xs text-texto-suave">Para adicionar versões licenciadas, use Traduções abaixo. Escolher ou ler não muda o telão.</p>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <Select label="Livro" value={selectedBook} onChange={(event) => { setBookCode(event.target.value); setChapter(1); setVerseNumber(0); setChapterPage(0); }}>
+            {selectableBooks.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+          </Select>
+          <Select label="Capítulo" value={selectedChapter || ""} disabled={!availableChapters.length} onChange={(event) => { setChapter(Number(event.target.value)); setVerseNumber(0); setChapterPage(0); }}>
+            {!availableChapters.length && <option value="">Carregando…</option>}
+            {availableChapters.map((number) => <option key={number} value={number}>{number}</option>)}
+          </Select>
+          <Select label="Versículo" value={selectedVerse} disabled={!availableVerses.length} onChange={(event) => setVerseNumber(Number(event.target.value))}>
+            <option value={0}>Capítulo inteiro</option>
+            {availableVerses.map((number) => <option key={number} value={number}>{number}</option>)}
+          </Select>
+        </div>
+        {!selectedData && bookData?.key === bookKey && <p className="text-xs text-texto-suave">Livro indisponível nesta versão; confira o arquivo importado ou selecione outra versão.</p>}
+        <div className="flex flex-wrap gap-2">
+          <Button disabled={!browseLabel || loading} onClick={() => openLabel(browseLabel)}>Abrir na prévia</Button>
+          <Button disabled={!browseLabel || loading} variant="primary" onClick={() => openLabel(browseLabel, true)}>Projetar seleção</Button>
+        </div>
+      </div>
       <Tabs
         label="Tipo de busca bíblica"
         value={mode}
@@ -342,7 +392,7 @@ export function BiblePanel({
                 tela {bible.page + 1} de {bible.pages.length}
               </span>
             )}
-            {bible.projecting &&
+            {bible.projecting && bible.projectedPassage?.label === passage.label && bible.projectedPassage.translationId === passage.translationId &&
               (bibleLive ? (
                 <Badge tone="sucesso">No telão</Badge>
               ) : (
@@ -354,7 +404,7 @@ export function BiblePanel({
           >
             <div>
               <p className="leading-relaxed text-texto">
-                {passage.verses.map((verse) => {
+                {(bible.pages[bible.page] ?? []).map((verse) => {
                   const onCurrentPage = currentPageVerses.has(
                     `${verse.chapter ?? ""}:${verse.number}:${verse.referenceLabel ?? ""}`,
                   );
@@ -385,7 +435,7 @@ export function BiblePanel({
                   </span>
                 </p>
                 <p className="leading-relaxed text-texto">
-                  {comparePassage.verses.map((verse) => (
+                  {comparePassage.verses.filter((verse) => currentPageVerses.has(`${verse.chapter ?? ""}:${verse.number}:${verse.referenceLabel ?? ""}`)).map((verse) => (
                     <span
                       key={`${verse.referenceLabel ?? ""}-${verse.chapter ?? ""}-${verse.number}`}
                     >
@@ -412,17 +462,10 @@ export function BiblePanel({
           )}
 
           <div className="mt-4 flex flex-wrap items-end gap-2">
-            {bible.projecting ? (
-              <Button variant="primary" onClick={onBackToSong}>
-                Voltar ao louvor
-              </Button>
-            ) : (
-              <Button variant="primary" onClick={onProject}>
-                {operatorMode === "preview"
-                  ? "Preparar na prévia"
-                  : "Projetar versículo"}
-              </Button>
-            )}
+            <Button variant="primary" disabled={passage.translationId !== settings.translationId} onClick={() => onProject()}>
+              {operatorMode === "preview" ? "Preparar na prévia" : "Projetar versículo"}
+            </Button>
+            {bible.projecting && <Button onClick={onBackToSong}>Voltar ao louvor</Button>}
             <Button
               size="sm"
               disabled={loading}
@@ -574,135 +617,49 @@ export function BiblePanel({
           )}
           {bible.projecting && (
             <p className="mt-3 text-sm text-texto-suave">
-              {bibleLive
-                ? "No telão agora."
-                : "Na prévia — use “Enviar ao vivo” para mostrar no telão."}{" "}
-              Espaço/setas navegam as telas e os versículos; o retorno do
-              palco mostra atual e próximo.
+              {bibleLive ? `No telão: ${bible.projectedPassage?.label ?? ""}.` : "Conteúdo preparado — use ‘Enviar ao vivo’ para mostrar no telão."}{" "}
+              Os botões acima navegam a leitura; os controles gerais avançam o texto projetado.
             </p>
           )}
         </div>
       )}
 
-      <details className="mt-4 rounded-campo border border-linha/70 p-4">
-        <summary className="cursor-pointer font-bold text-texto">
-          Ler capítulo
-        </summary>
-        <div className="mt-3 flex flex-wrap items-end gap-2">
-          <Select
-            label="Livro"
-            wrapperClassName="min-w-48 flex-1"
-            value={bookCode}
-            onChange={(event) => {
-              setBookCode(event.target.value);
-              setChapter(1);
-            }}
-          >
-            {BIBLE_BOOKS.map((item) => (
-              <option key={item.code} value={item.code}>
-                {item.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            label="Capítulo"
-            wrapperClassName="min-w-32"
-            value={chapter}
-            onChange={(event) => setChapter(Number(event.target.value))}
-          >
-            {Array.from({ length: book?.chapters ?? 1 }, (_, index) => (
-              <option key={index + 1} value={index + 1}>
-                {index + 1}
-              </option>
-            ))}
-          </Select>
-          <Button
-            disabled={loading}
-            onClick={() => void run(() => bible.openChapter(bookCode, chapter))}
-          >
-            Abrir capítulo
-          </Button>
-          {chapterPassage && (
-            <>
-              <Button
-                size="sm"
-                disabled={chapterPassage.reference.chapter <= 1 || loading}
-                onClick={() => {
-                  const prev = chapterPassage.reference.chapter - 1;
-                  setChapter(prev);
-                  void run(() =>
-                    bible.openChapter(chapterPassage.reference.bookCode, prev),
-                  );
-                }}
-              >
-                ← Capítulo anterior
-              </Button>
-              <Button
-                size="sm"
-                disabled={
-                  loading ||
-                  chapterPassage.reference.chapter >=
-                    (bookByCode(chapterPassage.reference.bookCode)?.chapters ?? 1)
-                }
-                onClick={() => {
-                  const next = chapterPassage.reference.chapter + 1;
-                  setChapter(next);
-                  void run(() =>
-                    bible.openChapter(chapterPassage.reference.bookCode, next),
-                  );
-                }}
-              >
-                Próximo capítulo →
-              </Button>
-              <Button
-                size="sm"
-                variant="primary"
-                onClick={() => openLabel(chapterPassage.label, true)}
-              >
-                Projetar capítulo
-              </Button>
-            </>
-          )}
+      <details className="mt-4 rounded-campo border border-linha/70 p-3">
+        <summary className="cursor-pointer font-bold text-texto">Ler capítulo</summary>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <Button disabled={loading || !selectedChapter} onClick={() => { setChapterPage(0); void run(() => bible.openChapter(selectedBook, selectedChapter)); }}>Abrir capítulo selecionado</Button>
+          {availableChapters.length > 1 && <>
+            <Button size="sm" disabled={loading || availableChapters.indexOf(selectedChapter) <= 0} onClick={() => {
+              const previous = availableChapters[availableChapters.indexOf(selectedChapter) - 1];
+              setChapter(previous); setVerseNumber(0); setChapterPage(0);
+              void run(() => bible.openChapter(selectedBook, previous));
+            }}>← Capítulo anterior</Button>
+            <Button size="sm" disabled={loading || availableChapters.indexOf(selectedChapter) >= availableChapters.length - 1} onClick={() => {
+              const next = availableChapters[availableChapters.indexOf(selectedChapter) + 1];
+              setChapter(next); setVerseNumber(0); setChapterPage(0);
+              void run(() => bible.openChapter(selectedBook, next));
+            }}>Próximo capítulo →</Button>
+          </>}
+          {chapterPassage && chapterPassage.translationId === settings.translationId && <Button variant="primary" size="sm" onClick={() => openLabel(chapterPassage.label, true)}>Projetar capítulo lido</Button>}
         </div>
-        {chapterPassage && (
+        {chapterPassage && chapterPassage.translationId === settings.translationId && (
           <div className="mt-3">
-            <p className="font-bold text-dourado-luminoso">
-              {chapterPassage.label}{" "}
-              <Badge tone="dourado">{chapterPassage.translationName}</Badge>
-            </p>
-            <ol className="mt-2 max-h-96 space-y-1 overflow-y-auto pr-1">
-              {chapterPassage.verses.map((verse) => {
+            <p className="font-bold text-dourado-luminoso">{chapterPassage.label} <Badge tone="dourado">{chapterPassage.translationName}</Badge></p>
+            <ol className="mt-2 max-h-72 space-y-1 overflow-y-auto pr-1">
+              {chapterPassage.verses.slice(Math.min(chapterPage, Math.max(0, Math.ceil(chapterPassage.verses.length / 12) - 1)) * 12, (Math.min(chapterPage, Math.max(0, Math.ceil(chapterPassage.verses.length / 12) - 1)) + 1) * 12).map((verse) => {
                 const label = `${chapterPassage.reference.bookName} ${chapterPassage.reference.chapter}:${verse.number}`;
-                return (
-                  <li
-                    key={verse.number}
-                    className="flex items-start gap-2 rounded-campo px-2 py-1 hover:bg-superficie-fundo"
-                  >
-                    <button
-                      type="button"
-                      className="min-w-0 flex-1 text-left leading-relaxed text-texto"
-                      onClick={() => openLabel(label)}
-                      title={`Abrir ${label} na prévia`}
-                    >
-                      <sup className="mr-1 font-bold text-dourado">
-                        {verse.number}
-                      </sup>
-                      {verse.text}
-                    </button>
-                    <Button
-                      size="sm"
-                      onClick={() => openLabel(label, true)}
-                      aria-label={`Projetar ${label}`}
-                    >
-                      Projetar
-                    </Button>
-                  </li>
-                );
+                return <li key={verse.number} className="flex items-start gap-2 rounded-campo px-2 py-1 hover:bg-superficie-fundo">
+                  <button type="button" className="min-w-0 flex-1 text-left leading-relaxed text-texto" onClick={() => openLabel(label)} title={`Abrir ${label} na prévia`}><sup className="mr-1 font-bold text-dourado">{verse.number}</sup>{verse.text}</button>
+                  <Button size="sm" onClick={() => openLabel(label, true)} aria-label={`Projetar ${label}`}>Projetar</Button>
+                </li>;
               })}
             </ol>
-            <p className="mt-2 text-xs text-texto-suave">
-              {chapterPassage.translationCredit}
-            </p>
+            <div className="mt-2 flex items-center gap-2">
+              <Button size="sm" disabled={chapterPage === 0} onClick={() => setChapterPage((page) => page - 1)}>Anterior</Button>
+              <span className="text-xs text-texto-suave">{Math.min(chapterPage + 1, Math.ceil(chapterPassage.verses.length / 12))} / {Math.ceil(chapterPassage.verses.length / 12)}</span>
+              <Button size="sm" disabled={(chapterPage + 1) * 12 >= chapterPassage.verses.length} onClick={() => setChapterPage((page) => page + 1)}>Próxima</Button>
+            </div>
+            <p className="mt-2 text-xs text-texto-suave">{chapterPassage.translationCredit}</p>
           </div>
         )}
       </details>

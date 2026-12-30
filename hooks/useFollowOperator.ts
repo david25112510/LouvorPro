@@ -11,7 +11,8 @@ import {
 } from "@/lib/follow-along";
 import { newId } from "@/lib/lyrics";
 import type { FollowAlongSettings, FollowProjection } from "@/lib/types";
-import { apiUrl, cloudStatus } from "@/lib/platform/api";
+import { operatorRequest } from "@/lib/platform/lan";
+import { isDesktop } from "@/lib/platform/api";
 
 /**
  * Operador da letra no celular (decisão D31).
@@ -125,20 +126,10 @@ export function useFollowOperator(input: {
         wasEnabledRef.current = false;
         lastSentRef.current = null;
         // Desligar corta a leitura pública no servidor na hora.
-        void fetch(apiUrl("/api/acompanhar/operador"), {
+        void operatorRequest("/api/acompanhar/operador", {
           method: "DELETE",
         }).catch(() => undefined);
       }
-      return;
-    }
-    // Aplicativo Windows sem base de API (Fase 20): a letra no
-    // celular depende do servidor (nuvem ou rede da igreja).
-    if (!cloudStatus().available) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- estado honesto sem servidor no desktop
-      setStatus("sem-servidor");
-      setError(
-        "Letra no celular indisponível no aplicativo Windows em modo local: ela depende do servidor do LouvorPro (nuvem ou rede da igreja).",
-      );
       return;
     }
     wasEnabledRef.current = true;
@@ -161,7 +152,7 @@ export function useFollowOperator(input: {
         return;
       }
       try {
-        const response = await fetch(apiUrl("/api/acompanhar/operador"), {
+        const response = await operatorRequest("/api/acompanhar/operador", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -195,11 +186,13 @@ export function useFollowOperator(input: {
           };
           applyResponse(data);
         }
-      } catch {
+      } catch (cause) {
         if (cancelled) return;
         setStatus("sem-servidor");
         setError(
-          "Servidor do LouvorPro inacessível neste endereço. A letra no celular precisa do app rodando em servidor (nuvem ou rede da igreja).",
+          isDesktop() && cause instanceof Error
+            ? cause.message
+            : "Servidor do LouvorPro inacessível neste endereço. Confira a conexão com a rede.",
         );
         delay = ERROR_RETRY_MS;
       }
@@ -221,7 +214,7 @@ export function useFollowOperator(input: {
   const rotate = useCallback(
     async (action: "novo-codigo" | "novo-endereco") => {
       try {
-        const response = await fetch(apiUrl("/api/acompanhar/operador"), {
+        const response = await operatorRequest("/api/acompanhar/operador", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ action }),
@@ -246,7 +239,7 @@ export function useFollowOperator(input: {
     typeof window !== "undefined" ? window.location.origin : null;
   const effectiveBase = baseUrl ?? origin;
   const url =
-    settings.enabled && mode
+    settings.enabled && mode && status === "principal"
       ? followAlongUrl({ mode, baseUrl: effectiveBase, publicToken })
       : null;
   const projection: FollowProjection | undefined =

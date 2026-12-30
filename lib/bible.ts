@@ -686,6 +686,7 @@ export function parseImportedTranslation(
       error: 'Formato não reconhecido: o arquivo precisa ter "formato": "louvorpro-biblia" (veja o guia do usuário).',
     };
   }
+  if (raw.versao !== undefined && raw.versao !== 1) return { ok: false, error: "Versão do formato de tradução não reconhecida (use versao 1)." };
   const name = typeof raw.nome === "string" ? raw.nome.trim().slice(0, 120) : "";
   if (!name) return { ok: false, error: 'A tradução precisa de um "nome".' };
   const credit =
@@ -736,8 +737,10 @@ export function parseImportedTranslation(
         continue;
       }
       const verses: string[] = [];
-      for (const verseRaw of chapterRaw.slice(0, 200)) {
-        const text = typeof verseRaw === "string" ? verseRaw.trim().slice(0, MAX_VERSE_CHARS) : "";
+      if (chapterRaw.length > 200) return { ok: false, error: `${book.name}: capítulo com mais de 200 posições de versículos. Confira o formato da tradução.` };
+      for (const verseRaw of chapterRaw) {
+        const text = typeof verseRaw === "string" ? verseRaw.trim() : "";
+        if (text.length > MAX_VERSE_CHARS) return { ok: false, error: `${book.name}: versículo acima do limite de ${MAX_VERSE_CHARS} caracteres. O arquivo não foi importado.` };
         totalChars += text.length;
         verses.push(text);
       }

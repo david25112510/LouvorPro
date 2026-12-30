@@ -16,7 +16,7 @@ const archivo = Archivo({
 export const metadata: Metadata = {
   title: "LouvorPro — Projeção de louvor",
   description:
-    "Letra animada palavra por palavra, temas e fundo que pulsa com a banda, para o telão da igreja.",
+    "Letras em slides completos, temas editáveis e fundo que pulsa com a banda, para o telão da igreja.",
   manifest: "/manifest.webmanifest",
   // Favicon: app/icon.svg (convenção do Next). Ícones PWA no manifest.
 };

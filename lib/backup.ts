@@ -544,6 +544,14 @@ export function applyBackup(
       }
       continue;
     }
+    // O id de fábrica é estável nas músicas/cultos; uma edição dele
+    // não pode ser redirecionada para um tema distinto com o mesmo nome.
+    if (theme.builtinOverride) {
+      themesById.set(theme.id, theme);
+      themeIdByName.set(theme.name.trim().toLowerCase(), theme.id);
+      report.themesAdded += 1;
+      continue;
+    }
     const sameName = themeIdByName.get(theme.name.trim().toLowerCase());
     if (sameName) {
       themeRemap.set(theme.id, sameName);

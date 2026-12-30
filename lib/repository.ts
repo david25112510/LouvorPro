@@ -43,6 +43,7 @@ import {
   idbGetMany,
   idbSet,
   idbSetEntryResult,
+  idbUpdateEntryResult,
   isIndexedDbAvailable,
   scheduleIdbMirror,
 } from "./platform/idb";
@@ -187,6 +188,8 @@ export const STORAGE_KEYS = {
   // navegador — fora de Settings/backup/nuvem, como a mídia de tema.
   // O cadastro (nome/crédito/licença) viaja em Settings.bible.
   bibleTranslations: "louvorpro.bible-translations.v1",
+  bibleTranslationsV2: "louvorpro.bible-translations.v2",
+  bibleTranslationsPing: "louvorpro.bible-translations-ping.v2",
   // Fase 14: metadados de sync (aparelho/base comum), histórico de
   // sincronizações, modo culto, id do aparelho e marcas de gravação
   // para a migração IndexedDB. Tudo local deste navegador — fila,
@@ -232,7 +235,6 @@ export const MIRRORED_STORAGE_KEYS: readonly string[] = [
   STORAGE_KEYS.queue,
   STORAGE_KEYS.churchLogo,
   STORAGE_KEYS.themeMedia,
-  STORAGE_KEYS.bibleTranslations,
   STORAGE_KEYS.syncMeta,
   STORAGE_KEYS.syncHistory,
   STORAGE_KEYS.updatedAt,
@@ -1236,55 +1238,140 @@ export type ImportedBibleTexts = Record<
   Record<string, string[][]>
 >;
 
-function sanitizeImportedTexts(value: unknown): ImportedBibleTexts {
+/** Sanitize locally persisted text, including the v1 format. */
+export function sanitizeImportedTexts(value: unknown): ImportedBibleTexts {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const texts: ImportedBibleTexts = {};
-  for (const [translationId, books] of Object.entries(
-    value as Record<string, unknown>,
-  )) {
-    if (!books || typeof books !== "object" || Array.isArray(books)) continue;
-    const cleanBooks: Record<string, string[][]> = {};
-    for (const [code, chapters] of Object.entries(
-      books as Record<string, unknown>,
-    )) {
-      if (!bookByCode(code) || !Array.isArray(chapters)) continue;
-      cleanBooks[code] = chapters.map((chapter) =>
+  const texts: ImportedBibleTexts = Object.create(null) as ImportedBibleTexts;
+  for (const [translationId, books] of Object.entries(value)) {
+    if (!/^importada-[a-z0-9-]{1,40}$/.test(translationId) || !books || typeof books !== "object" || Array.isArray(books)) continue;
+    const cleanBooks: Record<string, string[][]> = Object.create(null) as Record<string, string[][]>;
+    for (const [code, chapters] of Object.entries(books)) {
+      const book = bookByCode(code);
+      if (!book || !Array.isArray(chapters)) continue;
+      const cleaned = chapters.slice(0, book.chapters).map((chapter) =>
         Array.isArray(chapter)
-          ? chapter.map((verse) =>
-              typeof verse === "string" ? verse.slice(0, 4000) : "",
-            )
+          ? chapter.slice(0, 200).map((verse) => typeof verse === "string" ? verse.slice(0, 4000) : "")
           : [],
       );
+      if (cleaned.some((chapter) => chapter.some(Boolean))) cleanBooks[code] = cleaned;
     }
     if (Object.keys(cleanBooks).length > 0) texts[translationId] = cleanBooks;
   }
   return texts;
 }
 
-export function loadImportedBibleTexts(): ImportedBibleTexts {
-  return sanitizeImportedTexts(readJson(KEYS.bibleTranslations));
+function parseImportedTexts(raw: string | null): ImportedBibleTexts {
+  try { return sanitizeImportedTexts(raw ? JSON.parse(raw) : null); }
+  catch { return {}; }
 }
 
-/**
- * Guarda o texto de uma tradução importada neste navegador. Devolve
- * false quando não coube no armazenamento (tradução completa é grande)
- * — o cadastro em Settings.bible continua, e o operador pode importar
- * de novo ou usar a Bíblia Livre embutida.
- */
+function readImportedRaw(key: string): string | null {
+  try { return browserStorage.get(key); }
+  catch { return null; }
+}
+
+/** Capture physical keys before awaiting: a login cannot redirect a write. */
+async function importedStore(context: StorageContext) {
+  const v1 = scopedStorageKey(KEYS.bibleTranslations, context);
+  const v2 = scopedStorageKey(KEYS.bibleTranslationsV2, context);
+  const ping = scopedStorageKey(KEYS.bibleTranslationsPing, context);
+  const localLegacy = readImportedRaw(v1);
+  const localV2 = readImportedRaw(v2);
+  const oldMirror = await idbGetEntry(v1);
+  // A previous v2 local fallback is authoritative, including intentional removals.
+  const legacy = localV2 !== null ? parseImportedTexts(localV2) : {
+    ...parseImportedTexts(oldMirror?.value ?? null),
+    ...parseImportedTexts(localLegacy),
+  };
+  return { v1, v2, ping, localLegacy, legacy };
+}
+
+/** IndexedDB is authoritative after v2 migration; old v1 remains a fallback until committed. */
+export async function loadImportedBibleTexts(
+  context: StorageContext = getStorageContext(),
+): Promise<ImportedBibleTexts> {
+  const store = await importedStore(context);
+  const current = await idbGetEntry(store.v2);
+  if (current) return parseImportedTexts(current.value);
+  if (!isIndexedDbAvailable()) {
+    const localV2 = readImportedRaw(store.v2);
+    if (localV2 !== null) return parseImportedTexts(localV2);
+    return store.legacy;
+  }
+  if (Object.keys(store.legacy).length > 0) {
+    // Transaction also protects a simultaneous import by another window.
+    const result = await idbUpdateEntryResult(store.v2, (existing) => existing ?? {
+      value: JSON.stringify(store.legacy), savedAt: Date.now(),
+    });
+    if (result.ok) {
+      // Release only the exact legacy local copy now that v2 is committed.
+      try {
+        if (readImportedRaw(store.v1) === store.localLegacy) browserStorage.remove(store.v1);
+      } catch { /* The original remains safe. */ }
+      const migrated = await idbGetEntry(store.v2);
+      if (migrated) return parseImportedTexts(migrated.value);
+    }
+  }
+  return store.legacy;
+}
+
+export type BibleTextWriteResult = { ok: true } | { ok: false; error: string };
+
+async function updateImportedBibleTexts(
+  context: StorageContext,
+  update: (texts: ImportedBibleTexts) => ImportedBibleTexts,
+): Promise<BibleTextWriteResult> {
+  const store = await importedStore(context);
+  const transform = (entry: { value: string } | null) => ({
+    value: JSON.stringify(update(entry ? parseImportedTexts(entry.value) : store.legacy)),
+    savedAt: Date.now(),
+  });
+  if (isIndexedDbAvailable()) {
+    const result = await idbUpdateEntryResult(store.v2, transform);
+    if (!result.ok) return { ok: false, error: result.reason === "quota"
+      ? "Não há espaço para esta tradução. O texto anterior foi preservado."
+      : "Não foi possível gravar as traduções neste computador. Nenhum texto anterior foi alterado." };
+  } else {
+    // Navegador antigo sem IndexedDB: gravação síncrona limitada, nunca finge sucesso.
+    try {
+      const local = readImportedRaw(store.v2);
+      browserStorage.set(store.v2, transform(local === null ? null : { value: local }).value);
+    } catch {
+      return { ok: false, error: "Este navegador não oferece IndexedDB e não há espaço no armazenamento local. O texto anterior foi preservado." };
+    }
+  }
+  // Avisa outras abas sem copiar o texto para localStorage/backup/nuvem.
+  try {
+    browserStorage.set(store.ping, `${Date.now()}:${newId("biblia")}`);
+    if (readImportedRaw(store.v1) === store.localLegacy) browserStorage.remove(store.v1);
+  } catch { /* O conteúdo está gravado; o aviso é auxiliar. */ }
+  return { ok: true };
+}
+
 export function saveImportedBibleText(
   translationId: string,
   books: Record<string, string[][]>,
-): boolean {
-  const texts = loadImportedBibleTexts();
-  texts[translationId] = books;
-  return writeLocal(KEYS.bibleTranslations, texts);
+  context: StorageContext = getStorageContext(),
+): Promise<BibleTextWriteResult> {
+  const sanitized = sanitizeImportedTexts({ [translationId]: books });
+  if (!Object.hasOwn(sanitized, translationId)) {
+    return Promise.resolve({ ok: false, error: "A tradução não possui texto válido." });
+  }
+  return updateImportedBibleTexts(context, (texts) => {
+    if (Object.hasOwn(texts, translationId)) throw new Error("Tradução já existente");
+    return { ...texts, ...sanitized };
+  });
 }
 
-export function removeImportedBibleText(translationId: string): boolean {
-  const texts = loadImportedBibleTexts();
-  if (!(translationId in texts)) return true;
-  delete texts[translationId];
-  return writeLocal(KEYS.bibleTranslations, texts);
+export function removeImportedBibleText(
+  translationId: string,
+  context: StorageContext = getStorageContext(),
+): Promise<BibleTextWriteResult> {
+  return updateImportedBibleTexts(context, (texts) => {
+    const next = { ...texts };
+    delete next[translationId];
+    return next;
+  });
 }
 
 // ---- Fase 19: pontos de restauração, lembrete e sessão do operador ----

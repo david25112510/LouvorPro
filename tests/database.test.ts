@@ -268,12 +268,23 @@ test("migrations: banco vazio sobe do zero (toda tabela é criada)", () => {
       `migration criando ${table}`,
     );
   }
-  // Histórico ordenado e terminando em cifras/oferta/evento (D37/D39).
+  // Histórico ordenado: mantém a migração de cifras/oferta/evento (D37/D39)
+  // e aplica por último o novo padrão de entrada sem animação.
   assert.equal(migrationDirs[0], "20261212210000_fase3_conta_nuvem");
   assert.equal(
-    migrationDirs[migrationDirs.length - 1],
+    migrationDirs[migrationDirs.length - 2],
     "20261230010000_cifras_oferta_evento",
   );
+  assert.equal(
+    migrationDirs[migrationDirs.length - 1],
+    "20261230020000_transicao_manual_padrao",
+  );
+  const transitionSql = readFileSync(
+    "prisma/migrations/20261230020000_transicao_manual_padrao/migration.sql", "utf8",
+  );
+  assert.match(transitionSql, /ALTER TABLE "UserSettings" ALTER COLUMN "transitionType" SET DEFAULT 'none'/);
+  assert.doesNotMatch(transitionSql, /\b(?:UPDATE|DELETE|DROP)\b/i);
+  assert.match(schema, /transitionType\s+String\s+@default\("none"\)/);
   assert.deepEqual(migrationDirs, [...migrationDirs].sort());
 });
 

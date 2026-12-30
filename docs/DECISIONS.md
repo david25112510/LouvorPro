@@ -1413,3 +1413,68 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   codificação própria/CMap complexo e PPTX com texto só em imagem
   não extraem — a mensagem diz isso e sugere colar a letra. Sem
   dependência pesada nova: o extrator é mínimo de propósito.
+
+
+## D42 — Mesa compacta com operação ao vivo fixa
+
+- **Data:** 2026-12-30 (feedback do David após instalar).
+- **Contexto:** a página longa dificultava operar em 1366×768. A
+  referência de ergonomia é Holyrics (organização e agilidade, não
+  cópia de marca, layout ou código).
+- **Decisão:** repertório/plano, lista de conteúdo e prévia/ao vivo
+  em três áreas, com pesquisa, filtros e rolagem interna. Barra de
+  comandos sempre acessível; ferramentas de Bíblia, retorno, remoto,
+  leitura pelo celular, transmissão, saídas, ajustes e histórico
+  ficam em abas. Conta/sincronização/backup têm área própria com
+  indicação de pendências; os avisos críticos continuam visíveis.
+- **Consequência:** operar não exige rolar a página inteira; demais
+  fluxos e modos continuam disponíveis. Testes de viewport e de
+  navegação exercitam 1280×720, 1366×768 e 1920×1080.
+
+## D43 — Temas editáveis sem avanço indesejado
+
+- **Data:** 2026-12-30.
+- **Decisão:** permitir editar e restaurar temas de fábrica com
+  override identificado pelo mesmo ID, preservando os vínculos com
+  músicas/cultos. Ajustes de composição e aparência, prévia isolada
+  e entrada opcional do slide completo com duração configurável.
+  Texto aparece inteiro; nenhuma animação palavra a palavra. O
+  avanço por compasso existente continua opcional na sessão, iniciado
+  explicitamente pelo operador e desarmado por comando manual.
+- **Compatibilidade:** campos de animação por palavra antigos permanecem
+  nos dados/backup, mas não dirigem a apresentação nova. A migração
+  ajusta só o padrão de novos registros, sem UPDATE dos dados existentes.
+  Atualize junto os aparelhos que compartilham temas via sincronização,
+  pois uma versão anterior não conhece o override de fábrica.
+
+## D44 — Bíblia: versões locais e navegação independente do telão
+
+- **Data:** 2026-12-30.
+- **Decisão:** manter a Bíblia Livre offline de D3. Importar arquivos
+  próprios/licenciados com metadados e crédito; armazenar texto local
+  em IndexedDB, com migração verificada do armazenamento anterior.
+  Seletor de versão, livro, capítulo e versículo; leitura em páginas
+  limitadas não modifica o conteúdo ao vivo. Projetar é comando explícito.
+  Respostas atrasadas de outra versão ou conta são descartadas.
+- **Consequência:** biblioteca de traduções não é distribuída nem
+  sincronizada sem autorização; ausência de texto não troca a versão
+  silenciosamente. Não há download de traduções protegidas.
+
+## D45 — Rede privada integrada no desktop, nuvem separada
+
+- **Data:** 2026-12-30.
+- **Decisão:** servidor HTTP LAN embutido em Rust, ativado pelas
+  ferramentas de controle remoto e leitura no celular (sem servidor
+  externo ou conta). IP privado/subrede, validação de Host/Origin,
+  rotas móveis e recursos em lista branca, limites de corpo,
+  concorrência, timeout e expiração do listener. Administrar só
+  pela main via IPC; pareamento efêmero, aprovação e papéis continuam
+  governados pelas regras existentes. Desativar/reiniciar revoga sessões.
+  Leitura segue a lista branca de estado público, não dá controle.
+- **Limites:** mesma rede privada confiável, HTTP sem TLS; não abre
+  firewall automaticamente nem publica na internet. Veja
+  [LAN.md](LAN.md) para uso, problemas de rede e homologação física.
+  Conta e sincronização entre computadores ainda dependem de nuvem
+  configurada; o app informa armazenamento local, sem simular sync.
+  Nada exige internet para operar o telão. A identidade Tauri
+  permanece, para manter dados das instalações existentes.

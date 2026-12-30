@@ -112,10 +112,13 @@ internet e sem servidor.
 
 ## Conta, sincronização, equipe e remoto no desktop
 
-Hoje: **modo local declarado**. A nuvem ainda não foi ligada (nem
-para a web), e o desktop não finge o contrário: o painel de conta
-mostra o aviso de modo local, não oferece login sem destino, o
-controle remoto declara indisponível e nenhuma chamada é tentada.
+O desktop é **modo local declarado** quando a nuvem não está
+configurada. A conta da nuvem sincroniza dados entre computadores,
+mas não é necessária para usar o app. O painel mostra o estado
+"Neste computador", oferece backup e explica a diferença.
+O controle remoto e a leitura de letras no celular usam um servidor
+local integrado, ativado pela interface do operador, independente
+de internet ou nuvem. Veja [Rede local no Windows](LAN.md).
 
 O caminho quando a nuvem existir:
 

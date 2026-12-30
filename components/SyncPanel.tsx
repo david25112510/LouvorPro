@@ -27,6 +27,7 @@ const CONNECTION_TONES: Record<
   "servidor-inacessivel": "alerta",
   "nuvem-desligada": "info",
   "sem-conta": "neutro",
+  "desktop-local": "sucesso",
 };
 
 const HISTORY_LABELS: Record<SyncHistoryEntry["kind"], string> = {
@@ -124,6 +125,7 @@ export function SyncPanel({
   ) => setChoiceState({ key: conflictKey, choices: update(choices) });
 
   const connection = CONNECTION_LABELS[connectionState];
+  const desktopLocal = connectionState === "desktop-local";
   const updateAction = decideUpdateAction({
     updateAvailable,
     serviceMode,
@@ -193,11 +195,11 @@ export function SyncPanel({
 
       <div className="mt-4 grid gap-3 text-sm text-texto-secundario sm:grid-cols-2 lg:grid-cols-4">
         <p>
-          <strong className="text-texto">Sincronização:</strong> {syncStatus}
+          <strong className="text-texto">Armazenamento de dados:</strong> {desktopLocal ? "Neste computador" : syncStatus}
         </p>
         <p>
           <strong className="text-texto">Última sincronização:</strong>{" "}
-          {lastSyncAt
+          {desktopLocal ? "nuvem não configurada" : lastSyncAt
             ? `${describeSince(lastSyncAt, now)} (${formatTime(lastSyncAt)})`
             : "nunca neste aparelho"}
         </p>
@@ -220,9 +222,9 @@ export function SyncPanel({
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={onSyncNow} disabled={!loggedIn}>
+        {!desktopLocal && <Button size="sm" onClick={onSyncNow} disabled={!loggedIn}>
           Sincronizar agora
-        </Button>
+        </Button>}
         <Button
           size="sm"
           loading={preparing}
@@ -233,7 +235,7 @@ export function SyncPanel({
               setPrepareNotice(
                 ok
                   ? "Pronto: app e Bíblia guardados para abrir sem internet."
-                  : "Não consegui preparar agora. Abra o app com internet antes do culto e tente de novo.",
+                  : desktopLocal ? "Não consegui preparar todos os recursos locais. Confira a biblioteca e a Bíblia antes do culto." : "Não consegui preparar agora. Abra o app com internet antes do culto e tente de novo.",
               );
             } finally {
               setPreparing(false);
@@ -256,7 +258,7 @@ export function SyncPanel({
         >
           Limpar caches antigos
         </Button>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-texto-secundario">
+        {!desktopLocal && <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-texto-secundario">
           <input
             type="checkbox"
             className="h-4 w-4 accent-dourado"
@@ -269,7 +271,7 @@ export function SyncPanel({
             }
           />
           Sincronizar automaticamente ao reconectar
-        </label>
+        </label>}
       </div>
       {prepareNotice && (
         <p className="mt-2 text-sm text-texto-secundario">{prepareNotice}</p>

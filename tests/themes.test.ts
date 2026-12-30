@@ -15,10 +15,13 @@ import {
   BUILTIN_THEMES,
   MAX_THEME_IMAGE_BYTES,
   MAX_THEME_VIDEO_BYTES,
+  allThemes,
   backgroundCss,
   builtinThemeAt,
   builtinThemeIdAt,
   contrastRatio,
+  countCustomThemes,
+  createBuiltinThemeDraft,
   createCustomThemeFrom,
   effectiveThemeAlign,
   effectiveWordMs,
@@ -140,7 +143,7 @@ test("normalizeResolvedTheme: clamp campo a campo e cores saneadas", () => {
   assert.equal(theme.fontWeight, 900);
   assert.equal(theme.fontScale, 1.6);
   assert.equal(theme.align, "center");
-  assert.equal(theme.wordAnimation, "subir");
+  assert.equal(theme.wordAnimation, "nenhuma"); // entrada sem revelação por padrão
   assert.equal(theme.pulseIntensity, 1.5);
   assert.deepEqual(theme.transition, { type: "zoom", durationMs: 2000 });
 });
@@ -180,6 +183,82 @@ test("normalizeCustomThemes: sem repetidos, sem embutido, sem mídia, com teto",
     customTheme({ id: `tema-${index}`, name: `Tema ${index}` }),
   );
   assert.equal(normalizeCustomThemes(many).length, 60);
+});
+
+test("edição explícita de tema de fábrica mantém id, vínculos e restauração", () => {
+  const factory = builtinThemeAt(4);
+  const draft = createBuiltinThemeDraft(factory, "2026-12-30T00:00:00.000Z");
+  const edited: CustomTheme = {
+    ...draft,
+    name: "Dourado da igreja",
+    textColor: "#abc123",
+    transition: { type: "fade", durationMs: 250 },
+  };
+  assert.equal(draft.id, factory.id);
+  assert.equal(draft.builtinOverride, true);
+  assert.equal(draft.builtin, false);
+  let themes = upsertCustomTheme([], edited);
+  assert.equal(themes.length, 1);
+  assert.equal(countCustomThemes(themes), 0);
+  assert.equal(allThemes(themes).length, BUILTIN_THEMES.length);
+  const chosen = findTheme(factory.id, themes);
+  assert.equal(chosen?.builtin, true);
+  assert.equal(chosen?.name, edited.name);
+  assert.equal(chosen?.textColor, "#abc123");
+  assert.deepEqual(chosen?.transition, { type: "fade", durationMs: 250 });
+  assert.equal(factory.name !== edited.name, true); // original imutável
+  const explicit = resolveThemeSelection({
+    songThemeId: factory.id,
+    customThemes: themes,
+  });
+  assert.equal(explicit.theme.id, factory.id);
+  assert.equal(explicit.theme.textColor, "#abc123");
+  assert.equal(explicit.source, "musica");
+  const fallback = resolveThemeSelection({ legacyThemeIndex: 4, customThemes: themes });
+  assert.equal(fallback.theme.textColor, "#abc123");
+
+  // Temas de versões antigas permanecem legíveis sem perder metadados;
+  // o Stage atual ignora esses campos legados de revelação de palavras.
+  const oldCustom = customTheme({ id: "tema-legado", wordAnimation: "subir", wordSpeed: 0.5 });
+  const settings = clampSettings({
+    ...DEFAULT_SETTINGS,
+    defaultThemeId: factory.id,
+    customThemes: [...themes, oldCustom],
+  });
+  assert.equal(settings.customThemes[0].builtinOverride, true);
+  const schema = settingsSchema.parse(settings);
+  assert.equal(schema.customThemes?.[0].builtinOverride, true);
+  const backup = parseBackup(serializeBackup({
+    songs: [], setlist: [], services: [], activeServiceId: null, settings,
+  }, "2026-12-30T00:00:00.000Z"));
+  assert.equal(backup.ok, true);
+  if (backup.ok) {
+    assert.equal(findTheme(factory.id, backup.data.settings.customThemes)?.textColor, "#abc123");
+    assert.equal(backup.data.settings.defaultThemeId, factory.id);
+    assert.equal(findTheme(oldCustom.id, backup.data.settings.customThemes)?.wordAnimation, "subir");
+    assert.equal(findTheme(oldCustom.id, backup.data.settings.customThemes)?.wordSpeed, 0.5);
+  }
+
+  const copy = createCustomThemeFrom(chosen ?? factory, { id: "tema-copia" });
+  assert.equal(copy.builtinOverride, undefined);
+  themes = upsertCustomTheme(themes, copy);
+  assert.equal(countCustomThemes(themes), 1);
+  themes = removeCustomTheme(themes, factory.id);
+  assert.deepEqual(findTheme(factory.id, themes), factory);
+  assert.equal(findTheme(copy.id, themes)?.textColor, "#abc123");
+});
+
+test("override de fábrica não consome as 60 vagas da igreja nem duplica entrada", () => {
+  const many = Array.from({ length: 60 }, (_, index) =>
+    customTheme({ id: `tema-${index}`, name: `Tema ${index}` }),
+  );
+  const override = createBuiltinThemeDraft(builtinThemeAt(0));
+  const list = normalizeCustomThemes([...many, override, override]);
+  assert.equal(countCustomThemes(list), 60);
+  assert.equal(list.length, 61);
+  assert.equal(allThemes(list).length, BUILTIN_THEMES.length + 60);
+  assert.equal(upsertCustomTheme(many, override).length, 61);
+  assert.equal(upsertCustomTheme(list, customTheme({ id: "tema-extra" })).length, 61);
 });
 
 test("cores: hex curto expande, inválida é null", () => {

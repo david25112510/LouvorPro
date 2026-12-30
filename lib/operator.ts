@@ -528,7 +528,7 @@ export function hasPendingPreview(
 }
 
 export const DEFAULT_TRANSITION: TransitionSettings = {
-  type: "slide",
+  type: "none",
   durationMs: 500,
 };
 

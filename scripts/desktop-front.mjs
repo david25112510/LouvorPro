@@ -181,6 +181,8 @@ const expected = [
   join("projecao", "transmissao", "index.html"),
   join("projecao", "celular", "index.html"),
   join("privacidade", "index.html"),
+  join("remoto", "index.html"),
+  join("acompanhar", "index.html"),
 ];
 for (const file of expected) {
   if (!existsSync(join(output, file))) {

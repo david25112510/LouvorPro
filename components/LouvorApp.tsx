@@ -64,7 +64,7 @@ import { SyncPanel } from "./SyncPanel";
 import { shouldShowNotice } from "@/lib/offline";
 import { Stage } from "./Stage";
 import { lazyPanel, preloadAllLazyPanels } from "@/components/LazyPanel";
-import { OperatorPanel } from "@/components/operator/OperatorPanel";
+import { OperatorPanel, type OperatorWorkspaceTab } from "@/components/operator/OperatorPanel";
 import { SimpleMode } from "@/components/operator/SimpleMode";
 
 import { Logo, LogoSymbol } from "@/components/brand/Logo";
@@ -199,7 +199,7 @@ import {
 import { useBeat, type BeatPulse } from "@/lib/useBeat";
 
 
-type Tab = "operador" | "musicas" | "plano" | "midia";
+type Tab = "operador" | "musicas" | "plano" | "midia" | "conta";
 
 // Fase 18: abas fora do caminho crítico baixam sob demanda (o
 // operador abre leve; "Preparar para offline" pré-carrega tudo).
@@ -232,6 +232,9 @@ type PlanSelection = { mode: "plan"; itemId: string } | { mode: "adhoc" } | null
 
 export function LouvorApp() {
   const [tab, setTab] = useState<Tab>("operador");
+  const [operatorWorkspaceTab, setOperatorWorkspaceTab] = useState<OperatorWorkspaceTab>("conteudo");
+  const [bibleFocusRequest, setBibleFocusRequest] = useState(0);
+  const handledBibleFocus = useRef(0);
   const [currentSongId, setCurrentSongId] = useState<string | null>(null);
   const [phraseIndex, setPhraseIndex] = useState(0);
   const [planSelection, setPlanSelection] = useState<PlanSelection>(null);
@@ -308,7 +311,9 @@ export function LouvorApp() {
     number | null
   >(null);
 
+  const cancelAutoAdvanceRef = useRef<() => void>(() => undefined);
   const resetCurrent = useCallback(() => {
+    cancelAutoAdvanceRef.current();
     setCurrentSongId(null);
     setPhraseIndex(0);
     setPlanSelection(null);
@@ -548,7 +553,8 @@ export function LouvorApp() {
 
   // Versículo do plano sem texto próprio: busca na Bíblia embutida e
   // projeta. Com texto informado, a prévia monta o versículo direto.
-  const bibleProjectReference = bible.projectReference;
+  const bibleProjectReference = useRef(bible.projectReference);
+  useEffect(() => { bibleProjectReference.current = bible.projectReference; }, [bible.projectReference]);
   useEffect(() => {
     if (
       currentPlanItem?.type !== "bible" ||
@@ -558,7 +564,7 @@ export function LouvorApp() {
       return;
     }
     let cancelled = false;
-    void bibleProjectReference(currentPlanItem.bibleReference).then((error) => {
+    void bibleProjectReference.current(currentPlanItem.bibleReference).then((error) => {
       if (cancelled) return;
       if (error) {
         setPlanBibleError(
@@ -571,7 +577,7 @@ export function LouvorApp() {
     return () => {
       cancelled = true;
     };
-  }, [bibleProjectReference, currentPlanItem]);
+  }, [currentPlanItem]);
 
   // Prévia: o que o operador está preparando. Emergência/comandos de
   // exibição NÃO entram aqui — são do snapshot ao vivo, para o operador
@@ -593,19 +599,19 @@ export function LouvorApp() {
           }
         : undefined;
     const fetchedBible =
-      bible.projecting && bible.passage
+      bible.projecting && bible.projectedPassage
         ? {
-            label: bible.passage.label,
-            version: bible.passage.translationName,
-            credit: bible.passage.translationCredit,
-            pages: bible.pages,
-            pageIndex: bible.page,
+            label: bible.projectedPassage.label,
+            version: bible.projectedPassage.translationName,
+            credit: bible.projectedPassage.translationCredit,
+            pages: bible.projectedPages,
+            pageIndex: bible.projectedPage,
             // Fase 10: tradução, leitura responsiva e atual/próximo
             // para o retorno do palco/celular.
-            translationId: bible.passage.translationId,
-            responsive: settings.bible.projectionMode === "responsiva",
-            nextLabel: bible.nextPreview?.label,
-            nextText: bible.nextPreview?.text,
+            translationId: bible.projectedPassage.translationId,
+            responsive: bible.projectedMode === "responsiva",
+            nextLabel: bible.projectedNextPreview?.label,
+            nextText: bible.projectedNextPreview?.text,
           }
         : undefined;
     const bibleProjection = manualBible ?? fetchedBible;
@@ -863,7 +869,7 @@ export function LouvorApp() {
         bibleReference:
           bibleProjection?.label ?? item?.bibleReference ?? undefined,
         bibleNextReference:
-          bible.nextPreview?.label ?? nextPlanItem?.bibleReference,
+          bible.projectedNextPreview?.label ?? nextPlanItem?.bibleReference,
         countdownEndsAt: planProjection?.countdownEndsAt,
         estimatedItemSec: item
           ? planItemDurationSec(item, songs) || undefined
@@ -900,11 +906,12 @@ export function LouvorApp() {
       },
     };
   }, [
-    bible.nextPreview,
-    bible.pages,
-    bible.passage,
+    bible.projectedNextPreview,
+    bible.projectedPages,
+    bible.projectedPassage,
     bible.projecting,
-    bible.page,
+    bible.projectedPage,
+    bible.projectedMode,
     bible.verseOfDay,
     churchLogo,
     countdown,
@@ -1103,16 +1110,19 @@ export function LouvorApp() {
   const [autoBarsElapsed, setAutoBarsElapsed] = useState(0);
   const autoBarsRef = useRef(0);
   const autoSeenFirstAccentRef = useRef(false);
-  const cancelAutoAdvance = useCallback(() => {
+  // A sessão sempre começa manual, mesmo com uma preferência antiga
+  // autoAdvanceEnabled=true no backup/nuvem. Só o operador pode armar.
+  const [autoAdvanceEnabled, setAutoAdvanceEnabled] = useState(false);
+  const autoAdvanceEnabledRef = useRef(false);
+  const changeAutoAdvance = useCallback((enabled: boolean) => {
+    autoAdvanceEnabledRef.current = enabled;
+    setAutoAdvanceEnabled(enabled);
     autoBarsRef.current = 0;
     autoSeenFirstAccentRef.current = false;
     setAutoBarsElapsed(0);
-    setSettings((current) =>
-      current.audio.autoAdvanceEnabled
-        ? { ...current, audio: { ...current.audio, autoAdvanceEnabled: false } }
-        : current,
-    );
-  }, [setSettings]);
+  }, []);
+  const cancelAutoAdvance = useCallback(() => changeAutoAdvance(false), [changeAutoAdvance]);
+  useEffect(() => { cancelAutoAdvanceRef.current = cancelAutoAdvance; }, [cancelAutoAdvance]);
   // Trocar de frase recomeça a contagem de compassos.
   const phraseKeyForAuto = previewState.phraseKey;
   useEffect(() => {
@@ -1191,10 +1201,10 @@ export function LouvorApp() {
    */
   const nextInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
-    if (bible.projecting && bible.passage) {
+    if (bible.projecting && bible.projectedPassage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
-        if (bible.page + 1 < bible.pages.length) {
-          bible.setPage(bible.page + 1);
+        if (bible.projectedPage + 1 < bible.projectedPages.length) {
+          bible.setProjectedPage(bible.projectedPage + 1);
           return;
         }
         if (nextPlanItem) goToPlanItem(nextPlanItem.id, 0);
@@ -1232,10 +1242,10 @@ export function LouvorApp() {
 
   const prevInternal = useCallback(() => {
     clearLiveCommandsIfDirect();
-    if (bible.projecting && bible.passage) {
+    if (bible.projecting && bible.projectedPassage) {
       if (currentPlanItem?.type === "bible" && !currentPlanItem.body) {
-        if (bible.page > 0) {
-          bible.setPage(bible.page - 1);
+        if (bible.projectedPage > 0) {
+          bible.setProjectedPage(bible.projectedPage - 1);
           return;
         }
       } else if (!currentPlanItem) {
@@ -1446,7 +1456,7 @@ export function LouvorApp() {
   useEffect(() => {
     beatHandlerRef.current = (pulse: BeatPulse) => {
       handlePulse(pulse);
-      if (!settings.audio.autoAdvanceEnabled || !pulse.tempo.accent) return;
+      if (!autoAdvanceEnabledRef.current || !pulse.tempo.accent) return;
       if (!autoSeenFirstAccentRef.current) {
         autoSeenFirstAccentRef.current = true;
         return;
@@ -1490,10 +1500,10 @@ export function LouvorApp() {
     });
   }, [setSettings]);
 
-  const projectBible = useCallback(() => {
+  const projectBible = useCallback((alreadyPrepared = false) => {
     cancelAutoAdvance();
     setPlanSelection({ mode: "adhoc" });
-    bible.project();
+    if (!alreadyPrepared) bible.project();
     clearLiveCommandsIfDirect();
   }, [bible, cancelAutoAdvance, clearLiveCommandsIfDirect]);
 
@@ -1511,8 +1521,29 @@ export function LouvorApp() {
 
   const focusBibleSearch = useCallback(() => {
     setTab("operador");
-    window.setTimeout(() => bible.inputRef.current?.focus(), 0);
-  }, [bible.inputRef]);
+    setOperatorWorkspaceTab("biblia");
+    setBibleFocusRequest((current) => current + 1);
+  }, []);
+
+  // A Bíblia carrega sob demanda. Só focamos quando a aba e o campo
+  // estiverem realmente visíveis; funciona também vindo de Músicas.
+  useEffect(() => {
+    if (tab !== "operador" || operatorWorkspaceTab !== "biblia" ||
+        bibleFocusRequest <= handledBibleFocus.current) return;
+    let frame = 0;
+    const deadline = window.performance.now() + 3000;
+    const focusWhenReady = () => {
+      const field = bible.inputRef.current;
+      if (field && field.getClientRects().length > 0) {
+        field.focus();
+        handledBibleFocus.current = bibleFocusRequest;
+      } else if (window.performance.now() < deadline) {
+        frame = window.requestAnimationFrame(focusWhenReady);
+      }
+    };
+    frame = window.requestAnimationFrame(focusWhenReady);
+    return () => window.cancelAnimationFrame(frame);
+  }, [tab, operatorWorkspaceTab, bibleFocusRequest, bible.inputRef]);
 
   const handleShortcut = useCallback(
     (action: ShortcutAction) => {
@@ -1942,10 +1973,16 @@ export function LouvorApp() {
     bibleLabel: live.bible?.label,
   });
 
+  const operatorFocused = tab === "operador" && !settings.simpleMode;
+  const backupDue = backupReminder.due && shouldShowNotice("lembrete-backup", app.serviceMode);
+  const accountNeedsAttention = Boolean(app.pendingConflict || app.pending.count > 0 ||
+    (app.updateAvailable && !app.updateDismissed) || app.importOffer ||
+    app.user?.deletionScheduledFor || app.user?.pendingEmail || app.user?.emailVerified === false);
+
   return (
     <main
       id="conteudo"
-      className="animate-surgir mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto"
+      className={`mx-auto min-h-screen w-full max-w-[1500px] px-4 py-6 text-texto ${operatorFocused ? "operator-shell" : "animate-surgir"}`}
     >
       <a href="#conteudo" className="skip-link">
         Pular para o conteúdo
@@ -1953,12 +1990,17 @@ export function LouvorApp() {
       <p className="sr-only" role="status" aria-live="polite">
         {announcement}
       </p>
-      <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
+      <header className="workspace-header mb-6 flex flex-wrap items-end justify-between gap-4">
         <h1>
-          <Logo tagline="Projeção de louvor — letra animada e fundo que pulsa com a banda." />
+          <Logo
+            tagline={operatorFocused ? undefined : "Projeção de louvor — letras, Bíblia, mídia e temas personalizáveis."}
+            symbolClassName={operatorFocused ? "h-9 w-9" : undefined}
+            wordmarkClassName={operatorFocused ? "text-2xl" : undefined}
+          />
         </h1>
         <Tabs
           idPrefix="secoes"
+          className="workspace-main-nav"
           label="Seções"
           value={tab}
           onChange={setTab}
@@ -1967,10 +2009,25 @@ export function LouvorApp() {
             { value: "musicas", label: "Músicas" },
             { value: "plano", label: "Plano do culto" },
             { value: "midia", label: "Mídia" },
+            { value: "conta", label: "Conta e sincronização" },
           ]}
         />
+        {operatorFocused && (
+          <div className="workspace-header-actions flex flex-wrap items-center gap-1.5">
+            <Button size="sm" variant={app.serviceMode ? "primary" : "secondary"} aria-pressed={app.serviceMode} onClick={() => app.toggleServiceMode(!app.serviceMode)}>
+              {app.serviceMode ? "Modo culto ativo" : "Modo culto"}
+            </Button>
+            {backupDue && (
+              <Button size="sm" onClick={() => setTab("conta")} title="Exportar backup ou lembrar depois">Backup pendente</Button>
+            )}
+            {accountNeedsAttention && (
+              <Button size="sm" variant="danger" onClick={() => setTab("conta")}>Conta: atenção</Button>
+            )}
+          </div>
+        )}
       </header>
 
+      <div role="tabpanel" id="painel-secoes-conta" aria-labelledby="aba-secoes-conta" hidden={tab !== "conta"} className="workspace-account-panel">
       <AccountPanel
         user={app.user}
         cloudConfigured={app.cloudConfigured}
@@ -2014,7 +2071,35 @@ export function LouvorApp() {
         setSettings={setSettings}
         loggedIn={Boolean(app.user)}
       />
+      {backupReminder.due &&
+        shouldShowNotice("lembrete-backup", app.serviceMode) && (
+          <Alert
+            tone="alerta"
+            className="mb-4"
+            actions={
+              <>
+                <Button size="sm" variant="primary" onClick={exportBackupFromBanner}>
+                  Exportar backup agora
+                </Button>
+                <Button
+                  size="sm"
+                  onClick={() =>
+                    setBackupReminderState(snoozeBackupReminderNow())
+                  }
+                >
+                  Lembrar depois
+                </Button>
+              </>
+            }
+          >
+            {backupReminder.daysSinceExport === null
+              ? "Você ainda não exportou um backup neste computador. Guarde uma cópia fora daqui (pendrive ou sua nuvem pessoal) para não perder a biblioteca se o disco ou o navegador falhar."
+              : `Faz ${backupReminder.daysSinceExport} dia(s) desde o último backup exportado neste computador.`}
+          </Alert>
+        )}
+      </div>
 
+      <div className="operator-critical-notices">
       {app.storageError && (
         <Alert
           tone="perigo"
@@ -2113,32 +2198,6 @@ export function LouvorApp() {
           culto, é só seguir daqui.
         </Alert>
       )}
-      {backupReminder.due &&
-        shouldShowNotice("lembrete-backup", app.serviceMode) && (
-          <Alert
-            tone="alerta"
-            className="mb-4"
-            actions={
-              <>
-                <Button size="sm" variant="primary" onClick={exportBackupFromBanner}>
-                  Exportar backup agora
-                </Button>
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setBackupReminderState(snoozeBackupReminderNow())
-                  }
-                >
-                  Lembrar depois
-                </Button>
-              </>
-            }
-          >
-            {backupReminder.daysSinceExport === null
-              ? "Você ainda não exportou um backup neste computador. Guarde uma cópia fora daqui (pendrive ou sua nuvem pessoal) para não perder a biblioteca se o disco ou o navegador falhar."
-              : `Faz ${backupReminder.daysSinceExport} dia(s) desde o último backup exportado neste computador.`}
-          </Alert>
-        )}
       {app.crossTabNotice &&
         shouldShowNotice("outra-aba", app.serviceMode) && (
         <Alert tone="info" className="mb-4 text-sm">
@@ -2146,6 +2205,7 @@ export function LouvorApp() {
         </Alert>
       )}
 
+      </div>
       {tab === "operador" && (
         <div
           role="tabpanel"
@@ -2157,13 +2217,13 @@ export function LouvorApp() {
             title={
               currentPlanItem
                 ? planItemTitle(currentPlanItem, songs)
-                : bible.projecting && bible.passage
-                  ? bible.passage.label
+                : bible.projecting && bible.projectedPassage
+                  ? bible.projectedPassage.label
                   : (currentSong?.title ?? "LouvorPro")
             }
             currentText={
-              bible.projecting && bible.passage
-                ? (bible.pages[bible.page] ?? [])
+              bible.projecting && bible.projectedPassage
+                ? (bible.projectedPages[bible.projectedPage] ?? [])
                     .map((verse) => verse.text)
                     .join(" ")
                 : (currentPhrase?.text ??
@@ -2173,8 +2233,8 @@ export function LouvorApp() {
                     : "Nenhum item selecionado."))
             }
             nextText={
-              bible.projecting && bible.passage && !currentPlanItem
-                ? (bible.nextPreview?.text ?? "Próximo versículo")
+              bible.projecting && bible.projectedPassage && !currentPlanItem
+                ? (bible.projectedNextPreview?.text ?? "Próximo versículo")
                 : nextPhraseText
             }
             emergency={commands.emergency}
@@ -2187,6 +2247,8 @@ export function LouvorApp() {
           />
         ) : (
           <OperatorPanel
+            workspaceTab={operatorWorkspaceTab}
+            onWorkspaceTab={setOperatorWorkspaceTab}
             previewState={previewState}
             liveState={live}
             pendingPreview={pendingPreview}
@@ -2212,8 +2274,10 @@ export function LouvorApp() {
             bpmFromSong={bpmReference.fromSong}
             effectiveBeatsPerBar={effectiveBeatsPerBar}
             beatsFromSong={beatsFromSong}
+            autoAdvanceEnabled={autoAdvanceEnabled}
+            onAutoAdvanceChange={changeAutoAdvance}
             autoAdvanceProgress={
-              settings.audio.autoAdvanceEnabled
+              autoAdvanceEnabled
                 ? {
                     bars: autoBarsElapsed,
                     target: settings.audio.autoAdvanceBars,
@@ -2221,7 +2285,7 @@ export function LouvorApp() {
                 : null
             }
             connection={connection}
-            online={app.online}
+            cloudConnection={app.connectionState}
             syncStatus={app.syncStatus}
             history={history}
             churchLogo={churchLogo}
@@ -2341,7 +2405,7 @@ export function LouvorApp() {
         </div>
       )}
 
-      <footer className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-5 text-sm text-texto-suave">
+      <footer className="workspace-footer mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-linha pt-5 text-sm text-texto-suave">
         <span className="inline-flex items-center gap-2">
           <LogoSymbol className="h-6 w-6" />
           LouvorPro — projeção de louvor para o telão da igreja.

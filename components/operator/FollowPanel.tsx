@@ -1,10 +1,12 @@
 "use client";
 
 import {
+  useEffect,
   useState,
   type Dispatch,
   type SetStateAction,
 } from "react";
+import { isDesktop } from "@/lib/platform/api";
 import { QrCode } from "@/components/follow/QrCode";
 import {
   Alert,
@@ -51,6 +53,11 @@ export function FollowPanel({
 }) {
   const config = settings.followAlong;
   const [copied, setCopied] = useState(false);
+  const [desktop, setDesktop] = useState(false);
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- detecção da casca nativa no cliente
+    setDesktop(isDesktop());
+  }, []);
 
   const patch = (changes: Parameters<typeof withFollowAlongSettings>[1]) =>
     setSettings((current) => ({
@@ -93,6 +100,14 @@ export function FollowPanel({
         pelo acompanhamento, e avisos do palco nunca aparecem nele.
         Desligar corta a leitura na hora.
       </p>
+      {desktop && (
+        <p className="mt-2 text-sm text-texto-suave">
+          No aplicativo Windows, basta ativar a rede local e conectar os
+          celulares ao mesmo Wi-Fi do PC. Sem internet, conta ou servidor
+          externo. Se solicitado, permita o aplicativo apenas em redes
+          privadas no Firewall do Windows. Use uma rede de confiança.
+        </p>
+      )}
 
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <Button
@@ -102,7 +117,7 @@ export function FollowPanel({
         >
           {config.enabled
             ? "Desligar e cortar leitura"
-            : "Ligar letra no celular"}
+            : desktop ? "Ativar rede local — letra no celular" : "Ligar letra no celular"}
         </Button>
         {config.enabled && follow.mode && (
           <Badge tone="info">
@@ -177,11 +192,9 @@ export function FollowPanel({
       )}
       {config.enabled && follow.status === "sem-servidor" && (
         <Alert tone="alerta" className="mt-4">
-          Este endereço não tem o servidor do LouvorPro respondendo.
-          Para usar a letra no celular, rode o app em servidor — na
-          nuvem ou no computador da igreja na rede local — e abra o
-          operador e os celulares pelo mesmo endereço. Guia no manual
-          (docs/USER_GUIDE.md, “Letra no celular”).
+          {desktop
+            ? follow.error || "Não foi possível iniciar a rede local. Confira a conexão privada e permita o app no Firewall do Windows, se solicitado."
+            : "Este endereço não tem o servidor do LouvorPro respondendo. Use o app em servidor na nuvem ou na rede da igreja e abra o celular pelo mesmo endereço."}
         </Alert>
       )}
       {config.enabled && follow.status === "outra-aba" && (

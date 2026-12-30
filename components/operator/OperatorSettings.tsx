@@ -44,6 +44,8 @@ export function OperatorSettings({
   effectiveBeatsPerBar,
   beatsFromSong,
   autoAdvanceProgress,
+  autoAdvanceEnabled,
+  onAutoAdvanceChange,
   churchLogo,
   onLogoChange,
   themeMedia,
@@ -60,6 +62,8 @@ export function OperatorSettings({
   effectiveBeatsPerBar: number;
   beatsFromSong: boolean;
   autoAdvanceProgress: { bars: number; target: number } | null;
+  autoAdvanceEnabled: boolean;
+  onAutoAdvanceChange: (enabled: boolean) => void;
   churchLogo: string | null;
   onLogoChange: (dataUrl: string | null) => boolean;
   themeMedia: ThemeMediaMap;
@@ -110,7 +114,7 @@ export function OperatorSettings({
     <div className="mt-6 grid gap-6 lg:grid-cols-2">
       <div className="space-y-6">
         <Card>
-          <CardTitle className="mb-3">Tema e ritmo da letra</CardTitle>
+          <CardTitle className="mb-3">Tema e visual da letra</CardTitle>
           <ThemePicker
             label="Tema padrão do telão"
             value={settings.defaultThemeId}
@@ -134,31 +138,11 @@ export function OperatorSettings({
           >
             {studioOpen ? "Fechar estúdio de temas" : "Abrir estúdio de temas"}
           </Button>
-          <label
-            htmlFor="velocidade-letra"
-            className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-          >
-            Velocidade da letra
-            <input
-              id="velocidade-letra"
-              type="range"
-              min={180}
-              max={900}
-              step={20}
-              value={settings.wordMs}
-              onChange={(event) =>
-                setSettings((s) => ({ ...s, wordMs: Number(event.target.value) }))
-              }
-              className="w-44 accent-dourado"
-            />
-            <span className="text-texto-suave">
-              {settings.wordMs <= 300
-                ? "rápida"
-                : settings.wordMs >= 650
-                  ? "lenta"
-                  : "normal"}
-            </span>
-          </label>
+          <p className="mt-4 text-sm leading-relaxed text-texto-suave">
+            Cada frase aparece inteira. Avance com os comandos do operador;
+            a animação de entrada do slide é opcional e pode ser ajustada
+            no tema ou na configuração de transição.
+          </p>
         </Card>
 
         <AudioPanel
@@ -173,6 +157,8 @@ export function OperatorSettings({
           effectiveBeatsPerBar={effectiveBeatsPerBar}
           beatsFromSong={beatsFromSong}
           autoAdvanceProgress={autoAdvanceProgress}
+          autoAdvanceEnabled={autoAdvanceEnabled}
+          onAutoAdvanceChange={onAutoAdvanceChange}
         />
 
         <Card>

@@ -21,7 +21,7 @@ import {
   PHRASE_FONT_TIERS,
   PHRASE_MAX_HEIGHT_FRACTION,
 } from "@/lib/outputs";
-import { clampRevealed, phraseSizeTier } from "@/lib/phraseKey";
+import { phraseSizeTier } from "@/lib/phraseKey";
 import {
   particleBudget,
   performanceProfile,
@@ -72,8 +72,8 @@ interface StageProps {
  * A tela que a igreja vê — redesign aprovado pelo David em 12/12/2026:
  * fundo do tema com profundidade (névoa luminosa, feixes de luz, halo,
  * partículas subindo, brilho no chão, grão e vinheta), letra Archivo
- * animada palavra por palavra com a atual em dourado luminoso e o fundo
- * pulsando musicalmente na batida.
+ * com a frase inteira presente e, quando escolhida, transição de entrada;
+ * o fundo continua reagindo musicalmente à batida.
  *
  * Fase 9: reação ao áudio por modo (luz, halo, partículas, feixes,
  * brilho da palavra) = tema × operador × saída, resolvida em
@@ -162,9 +162,9 @@ function MainStage({
   const bgRef = useRef<HTMLDivElement>(null);
   const pulseValue = useRef(0);
   const emergencyRef = useRef(state.emergency);
-  // Pulso/animação palavra por palavra são do telão; palco, transmissão
-  // e celular mostram a frase inteira e o fundo parado (leitura e
-  // desempenho). prefers-reduced-motion também acalma tudo.
+  // Pulso de efeitos é do telão, nunca controla a visibilidade da letra.
+  // Palco, transmissão e celular continuam com leitura apropriada ao papel.
+  // prefers-reduced-motion também acalma tudo.
   const [reducedMotion, setReducedMotion] = useState(false);
   useEffect(() => {
     const query = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -191,8 +191,6 @@ function MainStage({
     document.addEventListener("visibilitychange", update);
     return () => document.removeEventListener("visibilitychange", update);
   }, []);
-  const animateWords =
-    isMain && !reducedMotion && theme.wordAnimation !== "nenhuma";
   // Fase 8: fundo de mídia (imagem/vídeo local ou URL). Se não
   // carregar, cai para o gradiente/cor de reserva sem quebrar o culto;
   // vídeo é mudo, em loop, e pausa em emergência/pausa/congelar e com
@@ -340,42 +338,6 @@ function MainStage({
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
-
-  const words = state.emergency ? [] : state.phrase.split(/\s+/).filter(Boolean);
-  // A primeira palavra já nasce acesa; o intervalo revela as seguintes.
-  // Ao trocar de frase (phraseKey muda), a contagem recomeça sozinha.
-  const [anim, setAnim] = useState({
-    key: state.phraseKey,
-    revealed: 1,
-    done: false,
-  });
-  const revealed =
-    paused || !animateWords
-      ? words.length
-      : clampRevealed(
-          anim.key === state.phraseKey ? anim.revealed : 1,
-          words.length,
-        );
-  const animDone =
-    paused || !animateWords || (anim.key === state.phraseKey && anim.done);
-
-  useEffect(() => {
-    // Congelado para a animação onde está; pausado mostra a frase inteira.
-    if (paused || frozen || !animateWords || words.length <= 1) return;
-    let index = 1;
-    const timer = window.setInterval(() => {
-      index += 1;
-      setAnim({
-        key: state.phraseKey,
-        revealed: clampRevealed(index, words.length),
-        done: index > words.length,
-      });
-      if (index > words.length) window.clearInterval(timer);
-    }, Math.max(60, state.wordMs));
-    return () => window.clearInterval(timer);
-    // Reinicia a animação a cada frase nova.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state.phraseKey, state.wordMs, state.emergency, paused, frozen, animateWords]);
 
   // Frase longa reduz a fonte para não estourar o telão; frase normal
   // mantém exatamente o tamanho aprovado. Fase 7: o tamanho é calculado
@@ -879,7 +841,8 @@ function MainStage({
                 </p>
               )}
             <p
-              className={`${phraseClass} [overflow-wrap:anywhere]`}
+              data-current-phrase=""
+              className={`${phraseClass} whitespace-pre-line [overflow-wrap:anywhere]`}
               style={{
                 fontSize: phraseFontSize,
                 fontFamily: themeFontStack(theme.fontFamily),
@@ -893,45 +856,12 @@ function MainStage({
                 color: keyed ? "#ffffff" : theme.textColor,
                 textShadow: keyed
                   ? "0 2px 18px rgba(0,0,0,.9), 0 0 4px rgba(0,0,0,.9)"
-                  : `0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`,
-                perspective: "600px",
+                  : isMain && theme.textGlow > 0
+                    ? `0 0 calc(${Math.round(12 * theme.textGlow)}px + var(--pulse-word, 0) * 18px) ${theme.highlightColor}, 0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`
+                    : `0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`,
               }}
             >
-              {words.map((word, index) => {
-                const on = index < revealed;
-                const now = !animDone && index === revealed - 1;
-                return (
-                  <span
-                    key={`${state.phraseKey}-${index}`}
-                    className="mx-[0.14em] inline-block transition-all duration-300 ease-out"
-                    style={{
-                      opacity: on ? 1 : 0.13,
-                      transform:
-                        theme.wordAnimation === "fade"
-                          ? undefined
-                          : on
-                            ? "translateY(0) scale(1) rotateX(0deg)"
-                            : "translateY(16px) scale(.96) rotateX(38deg)",
-                      filter:
-                        theme.wordAnimation === "fade" || !profile.wordBlur
-                          ? undefined
-                          : on
-                            ? "blur(0)"
-                            : "blur(3px)",
-                      color: now
-                        ? theme.highlightColor
-                        : keyed
-                          ? "#ffffff"
-                          : theme.textColor,
-                      textShadow: now
-                        ? `0 0 calc(${Math.round(26 * theme.textGlow)}px + var(--pulse-word, 0) * 34px) ${theme.highlightColor}, 0 4px 34px rgba(0,0,0,${(0.65 * theme.textShadow).toFixed(3)})`
-                        : undefined,
-                    }}
-                  >
-                    {word}
-                  </span>
-                );
-              })}
+              {state.phrase}
             </p>
             {config.showNextPhrase && state.nextPhrase && (
               <div

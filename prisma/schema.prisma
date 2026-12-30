@@ -213,7 +213,7 @@ model UserSettings {
   // simplificado, transição e atalhos personalizados (JSON ação→tecla).
   operatorMode   String  @default("direct")
   simpleMode     Boolean @default(false)
-  transitionType String  @default("slide")
+  transitionType String  @default("none")
   transitionMs   Int     @default(500)
   shortcuts      Json    @default(dbgenerated("'{}'::jsonb"))
   // Fase 6 da evolução (plano do culto): culto ativo no operador

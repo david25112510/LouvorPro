@@ -10,8 +10,9 @@ import {
  * Base da API remota (Fase 20, decisão D29).
  *
  * Na web, /api/* é da própria origem e nada muda. No aplicativo
- * Windows não há servidor local: conta/sync/remoto/equipe só existem
- * se o front desktop for compilado com
+ * Windows a conta/sync/equipe usam API externa se compilada com
+ * uma base explícita. O remoto e a letra LAN têm seu próprio transporte
+ * via janela principal, sem compartilhar a API da nuvem. Se
  * NEXT_PUBLIC_LOUVORPRO_API_BASE apontando para a nuvem (endereço
  * público, sem segredo). Sem a variável, o desktop é modo local
  * completo e os painéis declaram isso — nenhuma chamada é tentada e
@@ -29,7 +30,10 @@ export function apiBase(): string | null {
 
 /** URL de uma rota /api/* neste ambiente. */
 export function apiUrl(path: string): string {
-  return apiUrlFor(path, API_BASE);
+  // O navegador móvel pode estar lendo o front exportado do desktop:
+  // mesmo que este tenha uma base cloud, o celular fala só com a sua
+  // própria origem LAN. A base externa permanece exclusiva do Tauri.
+  return apiUrlFor(path, isDesktop() ? API_BASE : null);
 }
 
 /** Estamos dentro da casca Tauri (aplicativo Windows)? */

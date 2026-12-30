@@ -138,3 +138,21 @@ test("P0-2: evento storage de outro contexto é ignorado", () => {
   );
   repo.setStorageContext(LOCAL_CONTEXT);
 });
+
+test("Bíblia: migração de traduções e fallback sem IndexedDB mantêm versões e contextos isolados", async () => {
+  backing.clear();
+  const a = { kind: "user", userId: "biblia-a" } as const;
+  const b = { kind: "user", userId: "biblia-b" } as const;
+  const legacy = { "importada-legado": { jo: [["Fixture legado"]] } };
+  backing.set(scopedStorageKey(repo.STORAGE_KEYS.bibleTranslations, a), JSON.stringify(legacy));
+  assert.equal((await repo.loadImportedBibleTexts(a))["importada-legado"].jo[0][0], "Fixture legado");
+  assert.equal((await repo.saveImportedBibleText("importada-nova", { jo: [["Fixture nova"]] }, a)).ok, true);
+  assert.deepEqual(Object.keys(await repo.loadImportedBibleTexts(a)).sort(), ["importada-legado", "importada-nova"]);
+  assert.deepEqual(Object.keys(await repo.loadImportedBibleTexts(b)), []);
+  assert.equal((await repo.saveImportedBibleText("importada-nova", { jo: [["Sobrescrita não autorizada"]] }, a)).ok, false);
+  assert.equal((await repo.loadImportedBibleTexts(a))["importada-nova"].jo[0][0], "Fixture nova");
+  assert.equal((await repo.removeImportedBibleText("importada-legado", a)).ok, true);
+  assert.deepEqual(Object.keys(await repo.loadImportedBibleTexts(a)), ["importada-nova"]);
+  assert.equal(backing.has(scopedStorageKey(repo.STORAGE_KEYS.bibleTranslations, a)), false);
+  assert.deepEqual(Object.keys(await repo.loadImportedBibleTexts(LOCAL_CONTEXT)), []);
+});
