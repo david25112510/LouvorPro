@@ -65,6 +65,7 @@ import {
 } from "./theme-studio";
 import type {
   BibleProjection,
+  ChurchSettings,
   Phrase,
   PlanItem,
   ProjectionMessage,
@@ -82,6 +83,22 @@ import type {
  * estado da aplicação. Dado inválido é descartado com fallback seguro —
  * nunca derruba o culto com um crash de renderização.
  */
+
+/** D39: dados da igreja/Pix saneados; campo errado some, nunca inventa. */
+export function normalizeChurchSettings(value: unknown): ChurchSettings {
+  const raw =
+    value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const text = (v: unknown, max: number) =>
+    typeof v === "string" && v.trim() ? v.trim().slice(0, max) : undefined;
+  const church: ChurchSettings = {};
+  const pixKey = text(raw.pixKey, 200);
+  const pixName = text(raw.pixName, 120);
+  const pixCity = text(raw.pixCity, 80);
+  if (pixKey) church.pixKey = pixKey;
+  if (pixName) church.pixName = pixName;
+  if (pixCity) church.pixCity = pixCity;
+  return church;
+}
 
 export const DEFAULT_SETTINGS: Settings = {
   themeIndex: 0,
@@ -117,6 +134,8 @@ export const DEFAULT_SETTINGS: Settings = {
   backup: defaultBackupSettings(),
   // D31: letra no celular nasce desligada (opt-in do operador).
   followAlong: defaultFollowAlongSettings(),
+  // D39: sem chave Pix até a igreja cadastrar.
+  church: {},
 };
 
 /** Limites aceitos das preferências (clamp na leitura local). */
@@ -153,6 +172,8 @@ export const phraseSchema = z.object({
     .unknown()
     .optional()
     .transform((value) => (value === true ? true : undefined)),
+  // D37: cifra ChordPro da frase; ausente em música antiga.
+  chords: optionalText(2000),
 });
 
 // ---- Fase 5: campos da biblioteca com migração tolerante ----
@@ -319,6 +340,8 @@ export const PLAN_ITEM_TYPES = [
   "clock",
   "black",
   "logo",
+  "offering",
+  "event",
   "custom",
 ] as const;
 
@@ -379,6 +402,18 @@ export const planItemSchema = z.object({
   body: optionalText(4000),
   mediaRef: optionalText(2000),
   countdownSec: optionalIntInRange(1, 86400),
+  // D39: oferta Pix / evento com QR de agenda. Campo errado saneia
+  // para ausente, nunca derruba o item nem o culto.
+  pixKey: optionalText(200),
+  pixName: optionalText(120),
+  pixCity: optionalText(80),
+  pixAmountCents: optionalIntInRange(0, 100_000_000),
+  goalCents: optionalIntInRange(0, 1_000_000_000),
+  goalRaisedCents: optionalIntInRange(0, 1_000_000_000),
+  eventStartsAt: optionalText(40),
+  eventEndsAt: optionalText(40),
+  eventLocation: optionalText(300),
+  eventUrl: optionalText(1000),
 }).transform((item) => ({
   ...item,
   // Migração themeIndex → themeId: item antigo só com índice ganha o
@@ -623,6 +658,14 @@ export const settingsSchema = z.object({
     .transform((value) =>
       value === undefined ? undefined : normalizeFollowAlongSettings(value),
     ),
+  // D39: dados da igreja/Pix. Ausente (cliente/backup antigos) fica
+  // `undefined` de propósito: a nuvem preserva a chave gravada.
+  church: z
+    .unknown()
+    .optional()
+    .transform((value) =>
+      value === undefined ? undefined : normalizeChurchSettings(value),
+    ),
 });
 
 export const snapshotSchema = z.object({
@@ -719,6 +762,7 @@ export const projectionStateSchema = z.object({
       z.literal(12),
       z.literal(13),
       z.literal(14),
+      z.literal(15),
     ])
     .optional(),
   phrase: z.string().max(2000),
@@ -823,6 +867,8 @@ export const projectionStateSchema = z.object({
         "image",
         "video",
         "audio",
+        "offering",
+        "event",
       ]),
       title: z.string().max(500),
       body: optionalText(4000),
@@ -877,6 +923,15 @@ export const projectionStateSchema = z.object({
       mediaSize: z.number().int().min(1).max(64 * 1024 * 1024).optional(),
       countdownEndsAt: z.number().finite().min(0).optional(),
       countdownSec: z.number().int().min(1).max(86400).optional(),
+      // D39: QR local de oferta/evento. Payload gigante derruba só o
+      // campo (optionalText), nunca o estado inteiro.
+      qrPayload: optionalText(4000),
+      pixKeyLabel: optionalText(200),
+      pixAmountCents: optionalIntInRange(0, 100_000_000),
+      goalCents: optionalIntInRange(0, 1_000_000_000),
+      goalRaisedCents: optionalIntInRange(0, 1_000_000_000),
+      eventWhenLabel: optionalText(200),
+      eventLocation: optionalText(300),
     })
     .optional(),
 });
@@ -1136,6 +1191,8 @@ export function clampSettings(
       raw.followAlong ?? defaults.followAlong,
       defaults.followAlong,
     ),
+    // D39: ausente/quebrado = sem chave cadastrada (nunca inventa).
+    church: normalizeChurchSettings(raw.church ?? defaults.church),
   };
 }
 
@@ -1270,7 +1327,7 @@ export function parseProjectionState(value: unknown): ProjectionState | null {
   const theme = raw.theme ?? builtinThemeAt(raw.themeIndex);
   const state: ProjectionState = {
     ...raw,
-    version: 14,
+    version: 15,
     // Estado anterior à Fase 18 ganha o visual completo aprovado.
     performance: raw.performance ?? "completo",
     // Estado anterior à Fase 13 ganha a transmissão padrão

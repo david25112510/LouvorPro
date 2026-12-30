@@ -50,10 +50,13 @@
     "test:integration": "tsx --test tests-integration/**/*.test.ts",
     "test:e2e": "playwright test"
   },
-  "version": "0.1.0",
+  "version": "0.2.1",
   "overrides": {
     "@prisma/config": {
       "effect": "3.22.5"
+    },
+    "prisma": {
+      "mysql2": "3.25.0"
     }
   }
 }

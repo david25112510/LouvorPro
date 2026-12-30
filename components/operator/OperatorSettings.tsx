@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import { ThemePicker } from "@/components/themes/ThemePicker";
 import { lazyPanel } from "@/components/LazyPanel";
-import { Alert, Button, Card, CardTitle } from "@/components/ui";
+import { Alert, Button, Card, CardTitle, Input } from "@/components/ui";
+import { validatePixKey } from "@/lib/pix-event";
 import type { BeatState } from "@/hooks/useBeat";
 import { validateChurchLogoFile } from "@/lib/operator";
 import type { ThemeMediaMap } from "@/lib/repository";
@@ -43,6 +44,8 @@ export function OperatorSettings({
   effectiveBeatsPerBar,
   beatsFromSong,
   autoAdvanceProgress,
+  autoAdvanceEnabled,
+  onAutoAdvanceChange,
   churchLogo,
   onLogoChange,
   themeMedia,
@@ -59,6 +62,8 @@ export function OperatorSettings({
   effectiveBeatsPerBar: number;
   beatsFromSong: boolean;
   autoAdvanceProgress: { bars: number; target: number } | null;
+  autoAdvanceEnabled: boolean;
+  onAutoAdvanceChange: (enabled: boolean) => void;
   churchLogo: string | null;
   onLogoChange: (dataUrl: string | null) => boolean;
   themeMedia: ThemeMediaMap;
@@ -109,7 +114,7 @@ export function OperatorSettings({
     <div className="mt-6 grid gap-6 lg:grid-cols-2">
       <div className="space-y-6">
         <Card>
-          <CardTitle className="mb-3">Tema e ritmo da letra</CardTitle>
+          <CardTitle className="mb-3">Tema e visual da letra</CardTitle>
           <ThemePicker
             label="Tema padrão do telão"
             value={settings.defaultThemeId}
@@ -133,31 +138,11 @@ export function OperatorSettings({
           >
             {studioOpen ? "Fechar estúdio de temas" : "Abrir estúdio de temas"}
           </Button>
-          <label
-            htmlFor="velocidade-letra"
-            className="mt-4 flex flex-wrap items-center gap-3 font-semibold"
-          >
-            Velocidade da letra
-            <input
-              id="velocidade-letra"
-              type="range"
-              min={180}
-              max={900}
-              step={20}
-              value={settings.wordMs}
-              onChange={(event) =>
-                setSettings((s) => ({ ...s, wordMs: Number(event.target.value) }))
-              }
-              className="w-44 accent-dourado"
-            />
-            <span className="text-texto-suave">
-              {settings.wordMs <= 300
-                ? "rápida"
-                : settings.wordMs >= 650
-                  ? "lenta"
-                  : "normal"}
-            </span>
-          </label>
+          <p className="mt-4 text-sm leading-relaxed text-texto-suave">
+            Cada frase aparece inteira. Avance com os comandos do operador;
+            a animação de entrada do slide é opcional e pode ser ajustada
+            no tema ou na configuração de transição.
+          </p>
         </Card>
 
         <AudioPanel
@@ -172,6 +157,8 @@ export function OperatorSettings({
           effectiveBeatsPerBar={effectiveBeatsPerBar}
           beatsFromSong={beatsFromSong}
           autoAdvanceProgress={autoAdvanceProgress}
+          autoAdvanceEnabled={autoAdvanceEnabled}
+          onAutoAdvanceChange={onAutoAdvanceChange}
         />
 
         <Card>
@@ -268,6 +255,73 @@ export function OperatorSettings({
           </Button>
         </Card>
       )}
+
+      <Card className="lg:col-span-2">
+        <CardTitle className="mb-2">Igreja / Pix da oferta</CardTitle>
+        <p className="mb-3 text-sm leading-relaxed text-texto-suave">
+          Chave Pix usada pelo item “Oferta / campanha” do plano do
+          culto. O QR é gerado neste computador, sem enviar nada para
+          fora — quem escaneia paga pelo próprio banco. Confira a
+          chave com a tesouraria antes do culto.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Input
+            label="Chave Pix da igreja"
+            value={settings.church?.pixKey ?? ""}
+            placeholder="CPF/CNPJ, e-mail, telefone ou aleatória"
+            hint={
+              settings.church?.pixKey
+                ? validatePixKey(settings.church.pixKey).ok
+                  ? `Chave reconhecida (${validatePixKey(settings.church.pixKey).kind}).`
+                  : undefined
+                : undefined
+            }
+            error={
+              settings.church?.pixKey &&
+              !validatePixKey(settings.church.pixKey).ok
+                ? validatePixKey(settings.church.pixKey).error
+                : null
+            }
+            onChange={(event) =>
+              setSettings((current) => ({
+                ...current,
+                church: {
+                  ...current.church,
+                  pixKey: event.target.value || undefined,
+                },
+              }))
+            }
+          />
+          <Input
+            label="Nome do recebedor"
+            value={settings.church?.pixName ?? ""}
+            placeholder="Ex.: Igreja Templo da Glória"
+            onChange={(event) =>
+              setSettings((current) => ({
+                ...current,
+                church: {
+                  ...current.church,
+                  pixName: event.target.value || undefined,
+                },
+              }))
+            }
+          />
+          <Input
+            label="Cidade"
+            value={settings.church?.pixCity ?? ""}
+            placeholder="Ex.: Contagem"
+            onChange={(event) =>
+              setSettings((current) => ({
+                ...current,
+                church: {
+                  ...current.church,
+                  pixCity: event.target.value || undefined,
+                },
+              }))
+            }
+          />
+        </div>
+      </Card>
 
       <ShortcutEditor
         shortcuts={settings.shortcuts}

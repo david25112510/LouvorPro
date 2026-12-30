@@ -568,14 +568,18 @@ function normalizeIso(value: unknown): string {
     : new Date(0).toISOString();
 }
 
-/** Tema personalizado saneado (nunca embutido, nunca com mídia embutida). */
+/** Tema personalizado saneado, sem mídia embutida. IDs de fábrica
+ * só são aceitos com a marca explícita de uma edição do operador. */
 export function normalizeCustomTheme(value: unknown): CustomTheme | null {
   const theme = normalizeResolvedTheme(value);
-  if (!theme || isBuiltinThemeId(theme.id)) return null;
+  if (!theme) return null;
   const raw = value as Record<string, unknown>;
+  const builtinOverride = isBuiltinThemeId(theme.id) && raw.builtinOverride === true;
+  if (isBuiltinThemeId(theme.id) && !builtinOverride) return null;
   return {
     ...theme,
     builtin: false,
+    ...(builtinOverride ? { builtinOverride: true as const } : {}),
     createdAt: normalizeIso(raw.createdAt),
     updatedAt: normalizeIso(raw.updatedAt),
   };
@@ -586,14 +590,21 @@ export function normalizeCustomThemes(value: unknown): CustomTheme[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const themes: CustomTheme[] = [];
+  let customCount = 0;
   for (const item of value) {
     const theme = normalizeCustomTheme(item);
     if (!theme || seen.has(theme.id)) continue;
+    if (!theme.builtinOverride && customCount >= THEME_LIMITS.customThemes.max) continue;
     seen.add(theme.id);
     themes.push(theme);
-    if (themes.length >= THEME_LIMITS.customThemes.max) break;
+    if (!theme.builtinOverride) customCount += 1;
   }
   return themes;
+}
+
+/** Os temas de fábrica personalizados não ocupam vagas de novas cópias. */
+export function countCustomThemes(themes: readonly CustomTheme[]): number {
+  return themes.filter((theme) => !theme.builtinOverride).length;
 }
 
 // ------------------------------------------------------- busca e prioridade
@@ -604,18 +615,22 @@ export function findTheme(
   customThemes: readonly CustomTheme[],
 ): ResolvedTheme | null {
   if (!id) return null;
-  return (
-    builtinTheme(id) ??
-    customThemes.find((theme) => theme.id === id) ??
-    null
-  );
+  const factory = builtinTheme(id);
+  const saved = customThemes.find((theme) => theme.id === id);
+  // O id e a condição de fábrica permanecem na lista e nos vínculos.
+  // Só a aparência muda; apagar a edição restaura o original.
+  if (factory) return saved?.builtinOverride ? { ...saved, builtin: true } : factory;
+  return saved && !saved.builtinOverride ? saved : null;
 }
 
 /** Todos os temas oferecidos: embutidos primeiro, depois os da igreja. */
 export function allThemes(
   customThemes: readonly CustomTheme[],
 ): ResolvedTheme[] {
-  return [...BUILTIN_THEMES, ...customThemes];
+  return [
+    ...BUILTIN_THEMES.map((theme) => findTheme(theme.id, customThemes) ?? theme),
+    ...customThemes.filter((theme) => !theme.builtinOverride),
+  ];
 }
 
 export type ThemeSource = "item" | "musica" | "culto" | "padrao";
@@ -684,7 +699,8 @@ export function resolveThemeSelection(
       };
     }
   }
-  const fallback = builtinThemeAt(input.legacyThemeIndex ?? 0);
+  const factory = builtinThemeAt(input.legacyThemeIndex ?? 0);
+  const fallback = findTheme(factory.id, input.customThemes) ?? factory;
   return {
     theme: fallback,
     source: "padrao",
@@ -769,6 +785,7 @@ export function createCustomThemeFrom(
       THEME_LIMITS.name.max,
     ),
     builtin: false,
+    builtinOverride: undefined,
     background: { ...copy.background, stops: [...copy.background.stops] },
     reaction: normalizeReactionSettings(copy.reaction),
     transition: copy.transition ? { ...copy.transition } : undefined,
@@ -777,7 +794,19 @@ export function createCustomThemeFrom(
   };
 }
 
-/** Insere ou substitui um personalizado (respeitando o teto da lista). */
+/** Rascunho editável do tema de fábrica sem criar um novo id.
+ * Não altera a lista até o usuário salvar. */
+export function createBuiltinThemeDraft(
+  theme: ResolvedTheme,
+  now?: string,
+): CustomTheme {
+  return {
+    ...createCustomThemeFrom(theme, { id: theme.id, name: theme.name, now }),
+    builtinOverride: true,
+  };
+}
+
+/** Insere ou substitui um tema (respeitando o teto de cópias). */
 export function upsertCustomTheme(
   themes: readonly CustomTheme[],
   theme: CustomTheme,
@@ -785,7 +814,7 @@ export function upsertCustomTheme(
   const normalized = normalizeCustomTheme(theme);
   if (!normalized) return [...themes];
   const exists = themes.some((item) => item.id === normalized.id);
-  if (!exists && themes.length >= THEME_LIMITS.customThemes.max) {
+  if (!exists && !normalized.builtinOverride && countCustomThemes(themes) >= THEME_LIMITS.customThemes.max) {
     return [...themes];
   }
   return exists
@@ -1091,7 +1120,7 @@ export function parseThemesPackage(
     );
     taken.push(prepared[prepared.length - 1]);
   }
-  const room = THEME_LIMITS.customThemes.max - existingCustomThemes.length;
+  const room = THEME_LIMITS.customThemes.max - countCustomThemes(existingCustomThemes);
   if (prepared.length > room) {
     warnings.push(
       `Só cabem ${Math.max(0, room)} tema(s) novos (teto de ${THEME_LIMITS.customThemes.max} personalizados); o restante não foi importado.`,

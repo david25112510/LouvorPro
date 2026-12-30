@@ -319,7 +319,7 @@ export const APPROVED_THEME_DEFAULTS = {
   uppercase: true,
   align: "center",
   verticalAlign: "center",
-  wordAnimation: "subir",
+  wordAnimation: "nenhuma",
   wordSpeed: 1,
   pulseIntensity: 1,
 } as const;

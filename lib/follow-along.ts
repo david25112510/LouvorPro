@@ -74,6 +74,8 @@ export function defaultFollowAlongSettings(): FollowAlongSettings {
     enabled: false,
     requireCode: false,
     showQrOnScreen: false,
+    // D37: cifra no celular só quando o operador liga (músico).
+    showChords: false,
   };
 }
 
@@ -96,6 +98,10 @@ export function normalizeFollowAlongSettings(
       typeof raw.showQrOnScreen === "boolean"
         ? raw.showQrOnScreen
         : defaults.showQrOnScreen,
+    showChords:
+      typeof raw.showChords === "boolean"
+        ? raw.showChords
+        : (defaults.showChords ?? false),
   };
 }
 
@@ -202,6 +208,12 @@ export interface FollowPublicState {
   verseOfDay?: { label: string; version: string; credit: string; text: string };
   /** Créditos da música (compositores/artista/CCLI), só o cadastrado. */
   creditsLine?: string;
+  /**
+   * D37: cifra da frase atual (ChordPro transposta), SOMENTE quando
+   * o operador liga "cifra no celular" para o músico. Desligado, o
+   * campo não existe no estado público.
+   */
+  chordLine?: string;
   /** Contagem regressiva do aviso: instante final (epoch ms). */
   countdownEndsAt?: number;
 }
@@ -222,6 +234,7 @@ function neutral(kind: FollowKind, phrase: string): FollowPublicState {
  */
 export function publicStateFromProjection(
   state: ProjectionState,
+  options: { showChords?: boolean } = {},
 ): FollowPublicState {
   // Emergência manda em tudo: mensagem neutra, nunca letra antiga.
   if (state.emergency) return neutral("emergencia", FOLLOW_EMERGENCY_MESSAGE);
@@ -324,6 +337,11 @@ export function publicStateFromProjection(
     ...(creditsLine
       ? { creditsLine: creditsLine.slice(0, FOLLOW_LIMITS.creditsMaxLength) }
       : {}),
+    // D37: a cifra viaja no bloco do palco do estado ao vivo; só
+    // entra no público com a opção do operador ligada.
+    ...(options.showChords && state.stage?.chordLine
+      ? { chordLine: state.stage.chordLine.slice(0, 2000) }
+      : {}),
   };
 }
 
@@ -372,6 +390,7 @@ export const followPublicStateSchema = z.object({
     })
     .optional(),
   creditsLine: optionalTrimmed(FOLLOW_LIMITS.creditsMaxLength),
+  chordLine: optionalTrimmed(2000),
   countdownEndsAt: z.number().finite().min(0).optional(),
 });
 

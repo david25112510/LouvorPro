@@ -29,7 +29,7 @@ const REACTION_LABELS: { key: keyof ReactionSettings; label: string }[] = [
   { key: "halo", label: "Expansão do halo" },
   { key: "particles", label: "Partículas" },
   { key: "beams", label: "Feixes de luz" },
-  { key: "wordGlow", label: "Brilho da palavra" },
+  { key: "wordGlow", label: "Brilho da frase inteira" },
 ];
 
 function SliderRow({
@@ -129,6 +129,8 @@ export function AudioPanel({
   effectiveBeatsPerBar,
   beatsFromSong,
   autoAdvanceProgress,
+  autoAdvanceEnabled,
+  onAutoAdvanceChange,
 }: {
   settings: Settings;
   setSettings: Dispatch<SetStateAction<Settings>>;
@@ -141,6 +143,8 @@ export function AudioPanel({
   effectiveBeatsPerBar: number;
   beatsFromSong: boolean;
   autoAdvanceProgress: { bars: number; target: number } | null;
+  autoAdvanceEnabled: boolean;
+  onAutoAdvanceChange: (enabled: boolean) => void;
 }) {
   const audio = settings.audio;
   const source =
@@ -566,9 +570,9 @@ export function AudioPanel({
         <p className="font-bold text-texto">Avanço automático de frases</p>
         <CheckRow
           id="avanco-automatico"
-          label="Avançar frases por compassos (desligado por padrão)"
-          checked={audio.autoAdvanceEnabled}
-          onChange={(autoAdvanceEnabled) => setAudio({ autoAdvanceEnabled })}
+          label="Ativar avanço automático por compassos somente nesta sessão"
+          checked={autoAdvanceEnabled}
+          onChange={onAutoAdvanceChange}
         />
         <SliderRow
           id="avanco-compassos"
@@ -581,11 +585,13 @@ export function AudioPanel({
           onChange={(autoAdvanceBars) => setAudio({ autoAdvanceBars })}
         />
         <p className="text-sm leading-relaxed text-texto-suave">
-          Só anda dentro da música atual, no modo direto e com a fonte de
-          áudio ligada; nunca troca de música sozinho. Qualquer ação
+          O padrão é manual. Esta opção nunca é ativada ao abrir o app, nem
+          restaurada de um backup. Se ativada aqui, só anda dentro da música
+          atual, no modo direto e com a fonte de áudio ligada; nunca troca de
+          música sozinho. Qualquer ação
           manual (avançar, voltar, selecionar, comando do telão) cancela
           na hora — o operador manda sempre.
-          {audio.autoAdvanceEnabled && autoAdvanceProgress
+          {autoAdvanceEnabled && autoAdvanceProgress
             ? ` Progresso: ${autoAdvanceProgress.bars}/${autoAdvanceProgress.target} compassos nesta frase.`
             : ""}
         </p>

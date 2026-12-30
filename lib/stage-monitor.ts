@@ -103,6 +103,9 @@ export function defaultStageMonitorSettings(): StageMonitorSettings {
     showKeyBpm: true,
     showSection: true,
     overtimeAlert: true,
+    // D37: cifra no retorno ligada; transposição zerada.
+    showChords: true,
+    chordTranspose: 0,
   };
 }
 
@@ -173,6 +176,14 @@ export function normalizeStageMonitorSettings(
     showKeyBpm: boolOr(raw.showKeyBpm, defaults.showKeyBpm),
     showSection: boolOr(raw.showSection, defaults.showSection),
     overtimeAlert: boolOr(raw.overtimeAlert, defaults.overtimeAlert),
+    showChords: boolOr(raw.showChords, defaults.showChords ?? true),
+    chordTranspose: clampNumber(
+      raw.chordTranspose,
+      defaults.chordTranspose ?? 0,
+      -11,
+      11,
+      true,
+    ),
   };
 }
 
@@ -277,6 +288,21 @@ export function stageMessageForRole(
 ): StageMessage | null {
   if (role !== "stage") return null;
   return activeStageMessage(state.stage?.message, now);
+}
+
+/**
+ * D37: porta única da cifra — só a saída palco recebe a linha de
+ * cifra (atual/próxima). Telão, transmissão e celular retornam null
+ * sempre, como a mensagem exclusiva do palco (D20).
+ */
+export function chordLineForRole(
+  state: Pick<ProjectionState, "stage">,
+  role: OutputRole,
+): { current?: string; next?: string } | null {
+  if (role !== "stage") return null;
+  const stage = normalizeStageProjection(state.stage);
+  if (!stage.chordLine && !stage.nextChordLine) return null;
+  return { current: stage.chordLine, next: stage.nextChordLine };
 }
 
 // -------------------------------------------------------- cronômetro do culto
@@ -477,6 +503,10 @@ export function normalizeStageProjection(value: unknown): StageProjection {
     countdownEndsAt: safeEpoch(raw.countdownEndsAt),
     estimatedItemSec: optionalPositiveInt(raw.estimatedItemSec, 0, 86400),
     estimatedTotalSec: optionalPositiveInt(raw.estimatedTotalSec, 0, 86400),
+    // D37: cifra só no retorno; saneada como texto comum.
+    chordLine: optionalText(raw.chordLine, 2000),
+    nextChordLine: optionalText(raw.nextChordLine, 2000),
+    displayKey: optionalText(raw.displayKey, 20),
   };
 }
 

@@ -412,6 +412,7 @@ export function AccountPanel({
   // dependem da nuvem ainda não ligada para o desktop — declara na
   // tela e não oferece login que não tem para onde ir.
   const [desktopLocalOnly, setDesktopLocalOnly] = useState(false);
+  const [localHelpOpen, setLocalHelpOpen] = useState(false);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- detecção da casca desktop só existe no cliente
     setDesktopLocalOnly(cloudStatus().reason === "desktop-sem-api");
@@ -450,7 +451,7 @@ export function AccountPanel({
                 : "Modo local neste navegador"}
               {online ? "" : " · offline"}
               {desktopLocalOnly
-                ? " · conta e sincronização ainda não ligadas no aplicativo"
+                ? " · nuvem opcional não configurada"
                 : cloudConfigured === false
                   ? " · nuvem ainda não configurada neste servidor"
                   : " · entre para sincronizar entre computadores"}
@@ -470,7 +471,11 @@ export function AccountPanel({
               Sair
             </Button>
           </>
-        ) : desktopLocalOnly ? null : (
+        ) : desktopLocalOnly ? (
+          <Button size="sm" aria-expanded={localHelpOpen} onClick={() => setLocalHelpOpen((value) => !value)}>
+            {localHelpOpen ? "Fechar explicação" : "Como funciona a nuvem?"}
+          </Button>
+        ) : (
           <Button
             size="sm"
             aria-expanded={open}
@@ -481,7 +486,7 @@ export function AccountPanel({
         )}
       </div>
 
-      {desktopLocalOnly && !user && (
+      {desktopLocalOnly && !user && localHelpOpen && (
         <Alert tone="info" className="mt-4">
           {DESKTOP_LOCAL_ONLY_NOTICE}
         </Alert>

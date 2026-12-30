@@ -64,7 +64,7 @@ export const VAGALUME_API_KEY_URL =
 export type OnlineSearchSource = "vagalume" | "lrclib";
 export const DEFAULT_ONLINE_SEARCH_SOURCE: OnlineSearchSource = "vagalume";
 export const LRCLIB_CLIENT_ID =
-  "LouvorPro v0.1.0 (https://github.com/david25112510/LouvorPro)";
+  "LouvorPro v0.2.1 (https://github.com/david25112510/LouvorPro)";
 
 export const ONLINE_SEARCH_LIMITS = {
   /** Teto de cada campo de busca digitado pelo operador. */

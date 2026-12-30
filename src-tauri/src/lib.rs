@@ -2,8 +2,9 @@
 //!
 //! O aplicativo é o MESMO front-end da web (exportação estática em
 //! `out/`, servida pelo Tauri/WebView2) em modo local completo e
-//! offline. Aqui não há regra de negócio nem comando nativo
-//! customizado: só os plugins oficiais que o adaptador
+//! offline. A rede local opcional é apenas transporte HTTP efêmero
+//! (lan.rs); as regras de negócio permanecem na janela principal. Os
+//! plugins oficiais que o adaptador
 //! `lib/platform/desktop.ts` usa, cada um atrás de permissão mínima
 //! por janela (`capabilities/`):
 //!
@@ -15,10 +16,12 @@
 //! - `global-shortcut`: atalhos globais opcionais, desligados por
 //!   padrão e ligados por opt-in do operador na tela.
 //!
-//! Conta/sincronização/remoto dependem da nuvem quando ela existir
-//! (base da API configurável no front; docs/DESKTOP.md) — nada aqui
-//! finge conexão nem guarda credencial.
+//! Conta/sincronização dependem da nuvem quando ela existir
+//! (base da API configurável no front; docs/DESKTOP.md). Controle remoto
+//! e acompanhamento LAN são independentes e só iniciam por opt-in.
 
+mod lan;
+mod lan_http;
 use tauri::Manager;
 
 pub fn run() {
@@ -35,6 +38,17 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(lan::LanNative::default())
+        .invoke_handler(tauri::generate_handler![
+            lan::lan_start,
+            lan::lan_stop,
+            lan::lan_reply
+        ])
+        .on_window_event(|window, event| {
+            if window.label() == "main" && matches!(event, tauri::WindowEvent::Destroyed) {
+                window.state::<lan::LanNative>().stop();
+            }
+        })
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o LouvorPro");
 }

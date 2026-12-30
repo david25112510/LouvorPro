@@ -30,7 +30,7 @@ import { getDb } from "./db";
  * como hash no banco (o puro aparece uma vez para compartilhar).
  * A última administração nunca pode ser removida/rebaixada: a
  * igreja não fica trancada sem ninguém para cuidar da equipe.
- */
+ * */
 
 export interface ChurchView {
   id: string;
@@ -163,8 +163,13 @@ export async function createChurch(
       church = (await db.$transaction(async (tx) => {
         const created = (await tx.church.create({
           data: { name, slug },
-          select: { id: true, name: true, slug: true, createdAt: true },
-        })) as { id: string; name: string; slug: string; createdAt: Date };
+          select: {
+            id: true,
+            name: true,
+            slug: true,
+              createdAt: true,
+          },
+        })) as CreatedChurch;
         await tx.churchMember.create({
           data: {
             churchId: created.id,

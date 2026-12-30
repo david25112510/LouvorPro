@@ -15,7 +15,8 @@ import type {
   RemoteSettings,
   RemoteStateSnapshot,
 } from "@/lib/types";
-import { apiUrl, cloudStatus } from "@/lib/platform/api";
+import { operatorRequest } from "@/lib/platform/lan";
+import { isDesktop } from "@/lib/platform/api";
 
 /**
  * Operador principal do controle remoto (Fase 12, decisão D21).
@@ -45,6 +46,8 @@ export type RemoteOperatorStatus =
 export interface RemoteOperatorState {
   status: RemoteOperatorStatus;
   mode: "nuvem" | "local" | null;
+  /** Endereço LAN (desktop) ou web do remoto. */
+  url: string | null;
   devices: RemoteDeviceView[];
   audit: RemoteAuditView[];
   pairingCode: { code: string; expiresAt: number } | null;
@@ -67,6 +70,7 @@ const ERROR_RETRY_MS = 3000;
 interface HeartbeatResponse {
   principal: boolean;
   mode: "nuvem" | "local";
+  baseUrl?: string;
   commands: RemoteQueuedCommand[];
   devices: RemoteDeviceView[];
   audit: RemoteAuditView[];
@@ -92,6 +96,7 @@ export function useRemoteOperator(input: {
   const { settings, snapshot, onCommand } = input;
   const [status, setStatus] = useState<RemoteOperatorStatus>("desligado");
   const [mode, setMode] = useState<"nuvem" | "local" | null>(null);
+  const [baseUrl, setBaseUrl] = useState<string | null>(null);
   const [devices, setDevices] = useState<RemoteDeviceView[]>([]);
   const [audit, setAudit] = useState<RemoteAuditView[]>([]);
   const [pairingCode, setPairingCode] = useState<{
@@ -150,21 +155,10 @@ export function useRemoteOperator(input: {
       if (wasEnabledRef.current) {
         wasEnabledRef.current = false;
         // Desligar corta as sessões no servidor na hora.
-        void fetch(apiUrl("/api/remoto/operador"), { method: "DELETE" }).catch(
+        void operatorRequest("/api/remoto/operador", { method: "DELETE" }).catch(
           () => undefined,
         );
       }
-      return;
-    }
-    // Aplicativo Windows sem base de API (Fase 20): o remoto depende
-    // do servidor da nuvem; declara em vez de bater numa rota local
-    // inexistente a cada heartbeat.
-    if (!cloudStatus().available) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- estado honesto do remoto sem nuvem no desktop
-      setStatus("sem-servidor");
-      setError(
-        "Controle remoto indisponível no aplicativo Windows em modo local: ele depende da nuvem do LouvorPro, ainda não ligada para o desktop.",
-      );
       return;
     }
     wasEnabledRef.current = true;
@@ -174,7 +168,7 @@ export function useRemoteOperator(input: {
     const beat = async () => {
       let delay = HEARTBEAT_MS;
       try {
-        const response = await fetch(apiUrl("/api/remoto/operador"), {
+        const response = await operatorRequest("/api/remoto/operador", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
@@ -203,6 +197,7 @@ export function useRemoteOperator(input: {
           if (cancelled) return;
           pendingConfirmRef.current = [];
           setMode(data.mode);
+          setBaseUrl(data.baseUrl ?? null);
           setError(null);
           setStatus(data.principal ? "principal" : "outra-aba");
           applyDevices(data.devices, data.audit);
@@ -240,13 +235,15 @@ export function useRemoteOperator(input: {
             delay = 50;
           }
         }
-      } catch {
+      } catch (cause) {
         if (cancelled) return;
         // Sem servidor acessível (modo local sem rede/servidor):
         // declara o limite e segue tentando reconectar.
         setStatus("sem-servidor");
         setError(
-          "Servidor do LouvorPro inacessível neste endereço. O controle remoto precisa do app rodando em servidor (nuvem ou rede da igreja).",
+          isDesktop() && cause instanceof Error
+            ? cause.message
+            : "Servidor do LouvorPro inacessível neste endereço. Confira a conexão com a rede.",
         );
         delay = ERROR_RETRY_MS;
       }
@@ -270,7 +267,7 @@ export function useRemoteOperator(input: {
 
   const generateCode = useCallback(async () => {
     try {
-      const response = await fetch(apiUrl("/api/remoto/pareamento"), {
+      const response = await operatorRequest("/api/remoto/pareamento", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({}),
@@ -292,7 +289,7 @@ export function useRemoteOperator(input: {
 
   const cancelCode = useCallback(async () => {
     setPairingCode(null);
-    await fetch(apiUrl("/api/remoto/pareamento"), { method: "DELETE" }).catch(
+    await operatorRequest("/api/remoto/pareamento", { method: "DELETE" }).catch(
       () => undefined,
     );
   }, []);
@@ -303,7 +300,7 @@ export function useRemoteOperator(input: {
       body: { action: string; role?: RemoteRole; sessionHours?: number },
     ) => {
       try {
-        const response = await fetch(apiUrl(`/api/remoto/dispositivos/${deviceId}`), {
+        const response = await operatorRequest(`/api/remoto/dispositivos/${deviceId}`, {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(body),
@@ -355,7 +352,7 @@ export function useRemoteOperator(input: {
     // Revoga todos e libera o posto; o heartbeat seguinte retoma o
     // posto (o remoto continua ligado, só as sessões caem).
     for (const device of devices) locallyRevokedRef.current.add(device.id);
-    await fetch(apiUrl("/api/remoto/operador"), { method: "DELETE" }).catch(
+    await operatorRequest("/api/remoto/operador", { method: "DELETE" }).catch(
       () => undefined,
     );
     setPairingCode(null);
@@ -381,6 +378,10 @@ export function useRemoteOperator(input: {
         ? "conectando"
         : status,
     mode,
+    url: settings.enabled && status === "principal"
+      ? baseUrl ? `${baseUrl.replace(/\/$/, "")}/remoto`
+        : typeof window !== "undefined" && !isDesktop() ? `${window.location.origin}/remoto` : null
+      : null,
     devices,
     audit,
     pairingCode: settings.enabled ? pairingCode : null,

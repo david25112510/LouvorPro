@@ -451,6 +451,19 @@ test("estado de conexão honesto: nuvem desligada não é offline", () => {
   );
 });
 
+test("desktop local distingue armazenamento de nuvem e acesso à internet", () => {
+  const base = {
+    desktopLocal: true,
+    cloudConfigured: false,
+    loggedIn: false,
+    serverReachable: false,
+  };
+  assert.equal(resolveConnectionState({ ...base, navigatorOnline: true }), "desktop-local");
+  assert.equal(resolveConnectionState({ ...base, navigatorOnline: false }), "desktop-local");
+  assert.equal(CONNECTION_LABELS["desktop-local"].label, "Neste computador");
+  assert.match(CONNECTION_LABELS["desktop-local"].description, /serviço de nuvem configurado/);
+});
+
 test("modo culto trava avisos intrusivos, mas não os do culto", () => {
   assert.equal(shouldShowNotice("atualizacao-app", true), false);
   assert.equal(shouldShowNotice("conflito-sync", true), false);
@@ -776,7 +789,7 @@ test("ProjectionState segue v10 retrocompatível (sem campo novo)", () => {
     phraseKey: "teste",
     updatedAt: Date.parse(T0),
   });
-  assert.equal(parsed?.version, 14); // adendo D33: estado normaliza para v14
+  assert.equal(parsed?.version, 15); // D37–D41: estado normaliza para v15
 });
 
 // ------------------------------------------- repositório com localStorage

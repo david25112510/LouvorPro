@@ -8,6 +8,13 @@ export interface Phrase {
    * pelo operador — projeta como frase, mas não é letra da música.
    */
   custom?: boolean;
+  /**
+   * Cifra da frase em ChordPro simples (D37), ex.: "[G]Santo, [D]santo".
+   * Só aparece no retorno de palco e, se o operador ligar, na letra
+   * no celular do músico — nunca no telão nem na transmissão. A
+   * transposição é de exibição e não altera este campo.
+   */
+  chords?: string;
 }
 
 /** Registro local de alteração da música (Fase 5): quando e o quê, em resumo. */
@@ -364,11 +371,11 @@ export interface ThemeBackground {
 export interface ResolvedTheme {
   id: string;
   name: string;
-  /** Embutido do LouvorPro (restaurável, não editável/excluível). */
+  /** Tema de fábrica do LouvorPro (editável, restaurável, não excluível). */
   builtin: boolean;
   background: ThemeBackground;
   textColor: string;
-  /** Cor da palavra atual (dourado luminoso nos temas aprovados). */
+  /** Cor de destaque do tema (dourado luminoso nos temas aprovados). */
   highlightColor: string;
   mistColor: string;
   /** Intensidade da névoa (0 = desligada, 1 = aprovada). */
@@ -401,13 +408,14 @@ export interface ResolvedTheme {
   lineHeight: number;
   /** Intensidade da sombra do texto (0–1). */
   textShadow: number;
-  /** Intensidade do brilho da palavra atual (0–1). */
+  /** Intensidade do brilho da frase inteira (0–1). */
   textGlow: number;
   uppercase: boolean;
   align: OutputAlign;
   verticalAlign: OutputVerticalAlign;
+  /** Campo legado para ler temas antigos; o telão agora exibe a frase completa. */
   wordAnimation: ThemeWordAnimation;
-  /** Multiplicador da velocidade palavra por palavra (0,5–2,5×). */
+  /** Multiplicador legado (0,5–2,5×), mantido para interoperabilidade. */
   wordSpeed: number;
   /** Intensidade do pulso na batida (0–1,5; aprovado = 1). */
   pulseIntensity: number;
@@ -426,6 +434,8 @@ export interface ResolvedTheme {
 /** Tema personalizado da igreja, guardado em Settings.customThemes. */
 export interface CustomTheme extends ResolvedTheme {
   builtin: false;
+  /** Edição explícita de um tema de fábrica; preserva seu id e vínculos. */
+  builtinOverride?: true;
   createdAt: string;
   updatedAt: string;
 }
@@ -576,6 +586,13 @@ export interface StageMonitorSettings {
   showSection: boolean;
   /** Alerta visual discreto ao estourar o tempo estimado. */
   overtimeAlert: boolean;
+  /** D37: mostrar cifras no retorno de palco (padrão ligado). */
+  showChords?: boolean;
+  /**
+   * D37: transposição de exibição das cifras, em semitons (−11–11).
+   * Vale só para palco/celular do músico; a música salva não muda.
+   */
+  chordTranspose?: number;
 }
 
 /** Aviso exclusivo do palco enviado pelo operador (expira sozinho). */
@@ -650,6 +667,16 @@ export interface StageProjection {
   estimatedItemSec?: number;
   /** Duração estimada total do plano, em segundos. */
   estimatedTotalSec?: number;
+  /**
+   * D37: cifra da frase atual (ChordPro já transposta para exibição).
+   * Só a saída palco renderiza — telão/transmissão ignoram o campo,
+   * como a mensagem exclusiva do palco (D20).
+   */
+  chordLine?: string;
+  /** D37: cifra da próxima frase, para o músico se preparar. */
+  nextChordLine?: string;
+  /** D37: tom já transposto para exibição no retorno. */
+  displayKey?: string;
 }
 
 /**
@@ -790,6 +817,27 @@ export interface FollowAlongSettings {
    * padrão para não poluir o fluxo do culto.
    */
   showQrOnScreen: boolean;
+  /**
+   * D37: incluir a cifra da frase no estado público, para o músico
+   * acompanhar pelo celular. Desligado por padrão — a congregação
+   * vê só a letra; ligar é decisão do operador.
+   */
+  showChords?: boolean;
+}
+
+/**
+ * Dados da igreja para o item de oferta (D39): chave Pix e
+ * identificação do recebedor. Mora nas preferências (viaja em
+ * backup/nuvem como as demais), o QR é gerado localmente e nenhum
+ * dado sai do aparelho — quem paga é o celular de quem escaneia.
+ */
+export interface ChurchSettings {
+  /** Chave Pix da igreja (CPF/CNPJ/e-mail/telefone/aleatória). */
+  pixKey?: string;
+  /** Nome do recebedor como aparece no Pix (máx. 25 no payload). */
+  pixName?: string;
+  /** Cidade do recebedor (máx. 15 no payload). */
+  pixCity?: string;
 }
 
 /**
@@ -1080,6 +1128,8 @@ export interface Settings {
   backup: BackupSettings;
   /** Letra no celular (D31); ausente em dado antigo ganha padrões. */
   followAlong: FollowAlongSettings;
+  /** Igreja/Pix (D39); ausente em dado antigo = sem chave cadastrada. */
+  church?: ChurchSettings;
 }
 
 /**
@@ -1116,6 +1166,8 @@ export type PlanItemType =
   | "clock"
   | "black"
   | "logo"
+  | "offering"
+  | "event"
   | "custom";
 
 export interface PlanItem {
@@ -1159,6 +1211,26 @@ export interface PlanItem {
   mediaRef?: string;
   /** type=countdown: duração da contagem regressiva em segundos. */
   countdownSec?: number;
+  /**
+   * type=offering (D39): chave Pix deste item; ausente = usa a chave
+   * da igreja das preferências. Nome/cidade idem.
+   */
+  pixKey?: string;
+  pixName?: string;
+  pixCity?: string;
+  /** Valor sugerido da oferta, em centavos (opcional). */
+  pixAmountCents?: number;
+  /** Meta da campanha, em centavos; com `goalRaisedCents`, vira termômetro. */
+  goalCents?: number;
+  /** Quanto já foi arrecadado, em centavos (informado pelo operador). */
+  goalRaisedCents?: number;
+  /** type=event (D39): início/fim ISO do evento para o QR de agenda. */
+  eventStartsAt?: string;
+  eventEndsAt?: string;
+  /** type=event: local do evento. */
+  eventLocation?: string;
+  /** type=event: link opcional (inscrição, mapa…) dentro do evento. */
+  eventUrl?: string;
 }
 
 export interface ServicePlan {
@@ -1189,7 +1261,16 @@ export type MediaFit = "cover" | "contain" | "fill";
 /** Conteúdo de item do plano no telão (Fase 6, ProjectionState v3). */
 export interface PlanProjection {
   itemId: string;
-  kind: "text" | "custom" | "countdown" | "clock" | "image" | "video" | "audio";
+  kind:
+    | "text"
+    | "custom"
+    | "countdown"
+    | "clock"
+    | "image"
+    | "video"
+    | "audio"
+    | "offering"
+    | "event";
   title: string;
   body?: string;
   mediaRef?: string;
@@ -1224,6 +1305,22 @@ export interface PlanProjection {
   /** Contagem: instante final (epoch ms); a projeção conta sozinha. */
   countdownEndsAt?: number;
   countdownSec?: number;
+  /**
+   * D39: conteúdo do QR já montado pelo operador (payload Pix BR
+   * Code ou iCalendar do evento), gerado 100% localmente. A saída
+   * só desenha o QR com lib/qr.ts — nenhum dado sai do aparelho.
+   */
+  qrPayload?: string;
+  /** D39: chave Pix exibida em texto (para quem digita manualmente). */
+  pixKeyLabel?: string;
+  /** D39: valor sugerido em centavos, para exibição. */
+  pixAmountCents?: number;
+  /** D39: meta/arrecadado em centavos para o termômetro. */
+  goalCents?: number;
+  goalRaisedCents?: number;
+  /** D39: quando/onde do evento, já formatado para exibição. */
+  eventWhenLabel?: string;
+  eventLocation?: string;
 }
 
 /** Versículo de uma tela da projeção bíblica. */
@@ -1312,7 +1409,7 @@ export interface VerseOfDayProjection {
  * clássicos como reserva; `themeIndex` segue como reserva do tema).
  */
 export interface ProjectionState {
-  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14;
+  version?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15;
   phrase: string;
   nextPhrase: string;
   songTitle: string;

@@ -1263,3 +1263,227 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
   repete como o arquivo manda (sem poster); homologação do loop no
   projetor real e desempenho é o bloco 12 de `docs/PILOT.md`, não
   executado.
+
+## D34 — CI: atualizar dependências vulneráveis sem upgrade major especulativo
+
+- **Data:** 2026-12-30.
+- **Contexto:** o CI nº 2, commit `63bd4a9`, apontou `mysql2` 3.24.4
+  (GHSA-f763-mv98-7rv9, alta), trazido por `prisma` 7.10.1, e
+  `minimatch` 11.0.13 (GHSA-p9q2-3w37-w9wr, moderada), transitivo do
+  TypeScript ESLint. O produto usa PostgreSQL, não MySQL; ainda assim
+  a dependência da CLI precisa ser corrigida. O upgrade major sugerido
+  automaticamente pelo npm alteraria a família do Prisma.
+- **Decisão:** manter Prisma 7 e aplicar override exclusivamente a
+  `prisma` → `mysql2` 3.25.0 (versão corrigida), atualizar o `minimatch`
+  no intervalo compatível do pacote pai, e versionar o lockfile gerado
+  pelo npm. Manter `npm audit --audit-level=high` sem exceções.
+  Remover o override quando uma versão compatível do Prisma incorporar
+  a dependência corrigida; reavaliar em cada atualização pertinente.
+- **Consequência:** a auditoria pode ser limpa sem migrar schema/cliente
+  ou desabilitar verificações. Os PRs do Dependabot que não resolvem a
+  causa ou não passam o próprio CI continuam isolados para revisão.
+
+## D35 — CI: fixture realista e asserções sobre saídas de projeção
+
+- **Data:** 2026-12-30.
+- **Contexto:** a primeira integração real recebeu HTTP 400 antes da
+  sincronização, porque o snapshot de teste enviava `settings: {}`;
+  no navegador o `body` sem caixa de layout não ficava visível apesar
+  da saída de projeção fixa na viewport.
+- **Decisão:** usar as preferências padrão do domínio no caso válido e
+  conservar uma verificação explícita de rejeição do snapshot inválido;
+  testar concorrência, deduplicação e remoção no banco isolado. No E2E,
+  verificar elementos reais da saída e o comportamento do operador,
+  em vez de usar a caixa do `body` como indicador de carregamento.
+- **Consequência:** os testes exercitam os contratos de produção e não
+  flexibilizam a validação de entrada, segurança ou fluxos de projeção.
+
+## D36 — Exportação desktop independente da terminação de linha
+
+- **Data:** 2026-12-30.
+- **Contexto:** o checkout Windows usa CRLF; a transformação da rota
+  `/privacidade` na cópia temporária só reconhecia LF e a proteção contra
+  `force-dynamic` interrompia o empacotamento.
+- **Decisão:** reconhecer ambas as terminações e preservar o texto e a
+  terminação da página original na transformação da cópia; testar LF e
+  CRLF sem alterar a rota web nem a proteção de outras rotas dinâmicas.
+- **Consequência:** a exportação estática pode ser executada em Linux e
+  Windows pelo mesmo script; a compilação e a homologação com WebView2 e
+  segundo monitor seguem requisitos separados.
+
+## D37 — Cifras para músicos: ChordPro na frase, só palco/celular, transposição de exibição
+
+- **Data:** 2026-12-30 (pedido do David, cinco funcionalidades novas
+  inspiradas em pesquisa de projetos abertos; nenhuma linha copiada
+  de projeto GPL/AGPL — ideias reimplementadas do zero).
+- **Decisão:**
+  - **Cifra mora na frase** (`Phrase.chords`, linha ChordPro simples
+    `[G]palavra`), editável no editor da música e importável de
+    arquivo/texto ChordPro (`.cho`/`.chordpro`/`.txt` com diretivas
+    `{title:}`, `{artist:}`, `{key:}`, `{start_of_chorus}`…) com a
+    mesma prévia/duplicadas da importação existente
+    (`lib/chords.ts`). Exportação ChordPro da música preserva cifra.
+  - **Isolamento como a mensagem de palco (D20):** a cifra viaja no
+    bloco `stage` do estado (v15) e só a saída palco renderiza
+    (porta única `chordLineForRole`); telão e transmissão nunca a
+    recebem. No celular, só entra no estado público quando o
+    operador liga "Mostrar cifra no celular (músico)"
+    (`followAlong.showChords`, desligado por padrão) — congregação
+    vê só a letra.
+  - **Transposição é exibição:** botões −/+ meio tom no painel do
+    retorno (`stageMonitor.chordTranspose`, −11–11) transpõem cifra
+    atual/próxima e o tom exibido sem alterar a música salva.
+  - **Persistência:** coluna aditiva `Phrase.chords` (migration
+    `20261230010000_cifras_oferta_evento`); música antiga migra sem
+    cifra, backup antigo idem.
+- **Limites:** cifra é por frase (uma linha); não há diagrama de
+  acorde, tablatura nem transposição automática por tom alvo;
+  homologação com a banda no retorno real é piloto, não executado.
+
+## D38 — Colar letra vira slides: detecção de seções e quebra configurável
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** `lib/lyrics-slides.ts` transforma texto colado em
+  slides (frases) detectando marcadores (`[Refrão]`, `Refrão:`,
+  `Verso 1 -`…), blocos por linha em branco, refrão repetido sem
+  marcador e quebra por limite de linhas/caracteres (padrão 2
+  linhas/slide). No editor, "Gerar slides automáticos" substitui as
+  frases do rascunho — a prévia editável é a própria lista de frases
+  antes de salvar; nada entra na biblioteca sem o "Salvar".
+- **Limites:** detecção é heurística (repetição exata após
+  normalização); letra com formatação exótica pede ajuste manual,
+  como sempre foi.
+
+## D39 — QR do Pix e de evento no telão: payload local, sem serviço externo
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:**
+  - Novos itens do plano `offering` (oferta/campanha) e `event`
+    (evento), com campos próprios saneados na leitura e colunas
+    aditivas em `ServiceItem`. A chave Pix da igreja mora nas
+    preferências (`Settings.church`, coluna JSON aditiva; backup
+    antigo sem o campo preserva a chave atual) e pode ser
+    sobrescrita por item.
+  - **Payload 100% local** (`lib/pix-event.ts`): BR Code/EMV
+    estático com CRC16 montado neste computador e desenhado pelo QR
+    local existente (D31); nenhum dado sai do aparelho — quem paga
+    é o banco de quem escaneia. Valor sugerido, meta e arrecadado
+    (informados pelo operador) viram termômetro no telão. Evento
+    gera iCalendar (UTC, escapado, linhas dobradas) para a agenda
+    do celular.
+  - Sem chave/data, o telão mostra estado digno orientando o
+    cadastro — nunca QR quebrado nem erro técnico para a
+    congregação. Validação de chave (formato/DV) avisa no editor,
+    sem bloquear o culto.
+- **Limites:** Pix estático (sem cobrança dinâmica/URL de PSP, sem
+  confirmação automática de pagamento — arrecadado é manual); ICS
+  sem recorrência/alarme; conferir a chave com a tesouraria e
+  testar o QR com o banco antes do culto é parte do piloto.
+
+## D40 — Checagem de prontidão pré-culto: relatório para voluntário, sem bloquear
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** botão "Verificar culto" no editor do plano roda
+  `lib/readiness.ts` (puro) sobre o culto selecionado: plano vazio,
+  música ausente/arquivada/excluída/sem letra, frase vazia, seção
+  da ordem de execução inexistente, frase longa demais, referência
+  bíblica ausente/não reconhecida (parser real), mídia sem
+  referência ou local faltando neste computador, contagem sem
+  duração, item sem duração estimada e contraste do tema padrão
+  abaixo do WCAG. Resultado ordenado por severidade
+  (Resolver/Confira/Obs.) com o que fazer, em linguagem de
+  voluntário. **Não bloqueia** iniciar o culto.
+- **Limites:** mídia por URL não é baixada para conferir; contraste
+  é o do tema padrão (tema por item/música não é varrido um a um);
+  é conferência de dados, não substitui passar o culto no
+  equipamento real (piloto).
+
+## D41 — Importadores externos: OpenLyrics, PowerPoint e PDF com prévia
+
+- **Data:** 2026-12-30 (mesmo pedido).
+- **Decisão:** `lib/importers.ts` lê arquivo do próprio usuário —
+  OpenLyrics (`.xml`, versos `v/c/b/p` viram seções), PowerPoint
+  (`.pptx`, ZIP+XML lidos sem dependência nova; um slide = uma
+  frase) e PDF (extração de texto dos operadores Tj/TJ, com
+  FlateDecode) — sempre caindo na mesma prévia com duplicadas
+  sinalizadas da importação existente; nada é sobrescrito. Limites
+  de tamanho/quantidade e erro claro em pt-BR quando o arquivo não
+  é do formato ou não tem texto extraível. ChordPro é o D37.
+- **Limites honestos:** PDF escaneado (imagem), fontes com
+  codificação própria/CMap complexo e PPTX com texto só em imagem
+  não extraem — a mensagem diz isso e sugere colar a letra. Sem
+  dependência pesada nova: o extrator é mínimo de propósito.
+
+
+## D42 — Mesa compacta com operação ao vivo fixa
+
+- **Data:** 2026-12-30 (feedback do David após instalar).
+- **Contexto:** a página longa dificultava operar em 1366×768. A
+  referência de ergonomia é Holyrics (organização e agilidade, não
+  cópia de marca, layout ou código).
+- **Decisão:** repertório/plano, lista de conteúdo e prévia/ao vivo
+  em três áreas, com pesquisa, filtros e rolagem interna. Barra de
+  comandos sempre acessível; ferramentas de Bíblia, retorno, remoto,
+  leitura pelo celular, transmissão, saídas, ajustes e histórico
+  ficam em abas. Conta/sincronização/backup têm área própria com
+  indicação de pendências; os avisos críticos continuam visíveis.
+- **Consequência:** operar não exige rolar a página inteira; demais
+  fluxos e modos continuam disponíveis. Testes de viewport e de
+  navegação exercitam 1280×720, 1366×768 e 1920×1080.
+
+## D43 — Temas editáveis sem avanço indesejado
+
+- **Data:** 2026-12-30.
+- **Decisão:** permitir editar e restaurar temas de fábrica com
+  override identificado pelo mesmo ID, preservando os vínculos com
+  músicas/cultos. Ajustes de composição e aparência, prévia isolada
+  e entrada opcional do slide completo com duração configurável.
+  Texto aparece inteiro; nenhuma animação palavra a palavra. O
+  avanço por compasso existente continua opcional na sessão, iniciado
+  explicitamente pelo operador e desarmado por comando manual.
+- **Compatibilidade:** campos de animação por palavra antigos permanecem
+  nos dados/backup, mas não dirigem a apresentação nova. A migração
+  ajusta só o padrão de novos registros, sem UPDATE dos dados existentes.
+  Atualize junto os aparelhos que compartilham temas via sincronização,
+  pois uma versão anterior não conhece o override de fábrica.
+
+## D44 — Bíblia: versões locais e navegação independente do telão
+
+- **Data:** 2026-12-30.
+- **Decisão:** manter a Bíblia Livre offline de D3. Importar arquivos
+  próprios/licenciados com metadados e crédito; armazenar texto local
+  em IndexedDB, com migração verificada do armazenamento anterior.
+  Seletor de versão, livro, capítulo e versículo; leitura em páginas
+  limitadas não modifica o conteúdo ao vivo. Projetar é comando explícito.
+  Respostas atrasadas de outra versão ou conta são descartadas.
+- **Consequência:** biblioteca de traduções não é distribuída nem
+  sincronizada sem autorização; ausência de texto não troca a versão
+  silenciosamente. Não há download de traduções protegidas.
+
+## D45 — Rede privada integrada no desktop, nuvem separada
+
+- **Data:** 2026-12-30.
+- **Decisão:** servidor HTTP LAN embutido em Rust, ativado pelas
+  ferramentas de controle remoto e leitura no celular (sem servidor
+  externo ou conta). IP privado/subrede, validação de Host/Origin,
+  rotas móveis e recursos em lista branca, limites de corpo,
+  concorrência, timeout e expiração do listener. Administrar só
+  pela main via IPC; pareamento efêmero, aprovação e papéis continuam
+  governados pelas regras existentes. Desativar/reiniciar revoga sessões.
+  Leitura segue a lista branca de estado público, não dá controle.
+- **Limites:** mesma rede privada confiável, HTTP sem TLS; não abre
+  firewall automaticamente nem publica na internet. Veja
+  [LAN.md](LAN.md) para uso, problemas de rede e homologação física.
+  Conta e sincronização entre computadores ainda dependem de nuvem
+  configurada; o app informa armazenamento local, sem simular sync.
+  Nada exige internet para operar o telão. A identidade Tauri
+  permanece, para manter dados das instalações existentes.
+
+## D46 — Interface clara de operação, independente do telão
+
+- **Data:** 2026-12-30. David preferiu uma aparência mais clean, tecnológica e minimalista.
+- **Decisão:** a mesa e as telas de edição do LouvorApp usam superfícies brancas, fundo cinza-azulado, ações azuis, texto escuro e sinalização semântica.
+  A seleção de conteúdo tem realce suave; os comandos continuam fixos e a emergência é sempre identificável.
+  O logo mantém seu símbolo original. A paleta do telão e as rotas de projeção/retorno/controle remoto independentes não são alteradas.
+- **Prévia:** os monitores compactos renderizam uma cena 640×360 escalada para a caixa disponível; indicadores do operador ficam fora da imagem, evitando cortar/encobrir letras em telas pequenas.
+- **Consequência:** melhoria visual sem alteração do modelo de dados, dos temas de projeção ou do fluxo operacional. Novo cache aguarda confirmação de atualização, preservando bibliotecas e backups.

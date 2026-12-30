@@ -11,13 +11,14 @@
         "center": true,
         "decorations": true,
         "fullscreen": false,
-        "height": 900,
+        "height": 720,
+        "maximized": true,
         "label": "main",
         "minHeight": 640,
         "minWidth": 1024,
         "resizable": true,
         "title": "LouvorPro — Operador",
-        "width": 1440
+        "width": 1280
       }
     ]
   },
@@ -36,7 +37,7 @@
       "icons/icon.icns",
       "icons/icon.ico"
     ],
-    "longDescription": "Letra animada palavra por palavra, Bíblia na tela, temas e saídas para telão, palco e transmissão — completo e offline no computador da igreja.",
+    "longDescription": "Letras com controle de apresentação, Bíblia na tela, temas personalizáveis e saídas para telão, palco e transmissão — offline no computador da igreja.",
     "publisher": "LouvorPro",
     "shortDescription": "Projeção de louvor para igrejas",
     "targets": [
@@ -62,5 +63,5 @@
   },
   "identifier": "app.louvorpro.desktop",
   "productName": "LouvorPro",
-  "version": "0.1.0"
+  "version": "0.2.1"
 }

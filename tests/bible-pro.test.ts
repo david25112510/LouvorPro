@@ -468,7 +468,7 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 14); // adendo D33: estado normaliza para v14
+  assert.equal(parsed.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(parsed.bible?.pages[0][0].role, "dirigente");
   assert.equal(parsed.bible?.nextText, "Próximo texto.");
   assert.equal(parsed.verseOfDay?.label, "Salmos 118:24");
@@ -493,6 +493,13 @@ test("ProjectionState v7: Bíblia responsiva, próximo e versículo do dia", () 
     },
   });
   assert.ok(old);
-  assert.equal(old.version, 14); // adendo D33: estado normaliza para v14
+  assert.equal(old.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(old.verseOfDay, undefined);
+});
+
+test("importação não trunca versos nem aceita versão de formato desconhecida", () => {
+  const fixture = { formato: "louvorpro-biblia", versao: 1, nome: "Fixture", credito: "Crédito de teste", licenca: "Fixture", livros: { jo: [["x".repeat(4001)]] } };
+  assert.equal(parseImportedTranslation(fixture).ok, false);
+  assert.equal(parseImportedTranslation({ ...fixture, versao: 2, livros: { jo: [["Fixture"]] } }).ok, false);
+  assert.equal(parseImportedTranslation({ ...fixture, livros: { jo: [Array.from({ length: 201 }, () => "Fixture")] } }).ok, false);
 });

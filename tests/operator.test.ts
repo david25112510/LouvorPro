@@ -222,11 +222,11 @@ test("estado antigo v1 ganha padrões seguros (normaliza para v6)", () => {
     updatedAt: 10,
   });
   assert.ok(parsed);
-  assert.equal(parsed.version, 14); // adendo D33: estado normaliza para v14
+  assert.equal(parsed.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(parsed.displayMode, "content");
   assert.equal(parsed.frozen, false);
   assert.equal(parsed.animationsPaused, false);
-  assert.deepEqual(parsed.transition, { type: "slide", durationMs: 500 });
+  assert.deepEqual(parsed.transition, { type: "none", durationMs: 500 });
 });
 
 test("estado v2 com comandos é aceito; displayMode inválido é descartado", () => {
@@ -271,7 +271,7 @@ test("settings antigas ganham os padrões da Fase 4 (direto, sem simplificado)",
   });
   assert.equal(clamped.operatorMode, "direct");
   assert.equal(clamped.simpleMode, false);
-  assert.equal(clamped.transitionType, "slide");
+  assert.equal(clamped.transitionType, "none");
   assert.deepEqual(clamped.shortcuts, DEFAULT_SHORTCUTS);
   const parsed = settingsSchema.safeParse({
     themeIndex: 0,

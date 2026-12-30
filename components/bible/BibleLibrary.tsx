@@ -48,6 +48,9 @@ export function BibleLibrary({
   const [newListKind, setNewListKind] = useState<"lista" | "plano">("lista");
   const [importError, setImportError] = useState<string | null>(null);
   const [importWarnings, setImportWarnings] = useState<string[]>([]);
+  const [importing, setImporting] = useState(false);
+  const [licensed, setLicensed] = useState(false);
+  const [importedName, setImportedName] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const translations = availableTranslations(settings);
@@ -70,16 +73,16 @@ export function BibleLibrary({
   );
 
   const importFile = async (file: File) => {
-    setImportError(null);
-    setImportWarnings([]);
+    setImportError(null); setImportWarnings([]); setImportedName(false);
+    if (!licensed) { setImportError("Confirme que tem direito de usar o texto antes de importar."); return; }
+    if (file.size > 32_000_000) { setImportError("Arquivo acima de 32 MB; confira o limite do formato JSON."); return; }
+    setImporting(true);
     try {
-      const text = await file.text();
-      const result = bible.importTranslation(text);
-      setImportError(result.error);
-      setImportWarnings(result.warnings);
-    } catch {
-      setImportError("Não consegui ler este arquivo. Tente de novo.");
-    }
+      const result = await bible.importTranslation(await file.text());
+      setImportError(result.error); setImportWarnings(result.warnings); setImportedName(result.savedText);
+    } catch { setImportError("Não consegui ler este arquivo. Tente de novo."); }
+    finally { setImporting(false); }
+
   };
 
   return (
@@ -442,7 +445,11 @@ export function BibleLibrary({
                   </Badge>{" "}
                   <Button
                     size="sm"
-                    onClick={() => bible.removeTranslation(info.id)}
+                    onClick={async () => {
+                      if (!window.confirm(`Remover “${info.name}” deste computador? Guarde o arquivo original para reimportar.`)) return;
+                      setImportError(await bible.removeTranslation(info.id));
+                    }}
+                    disabled={importing}
                   >
                     Remover tradução
                   </Button>
@@ -461,6 +468,10 @@ export function BibleLibrary({
           (<em>louvorpro-biblia</em>). O texto fica só neste navegador —
           backup e nuvem guardam apenas o cadastro.
         </Alert>
+        <label className="mt-3 flex items-center gap-2 text-sm text-texto">
+          <input type="checkbox" checked={licensed} onChange={(event) => setLicensed(event.target.checked)} />
+          Tenho licença ou autorização para usar este texto.
+        </label>
         <div className="mt-3 flex flex-wrap gap-2">
           <input
             ref={fileRef}
@@ -474,8 +485,8 @@ export function BibleLibrary({
               if (file) void importFile(file);
             }}
           />
-          <Button onClick={() => fileRef.current?.click()}>
-            Importar tradução (JSON)
+          <Button disabled={!licensed || importing || !bible.importedReady} onClick={() => fileRef.current?.click()}>
+            {importing ? "Importando…" : "Importar tradução (JSON)"}
           </Button>
         </div>
         {importError && (
@@ -483,6 +494,7 @@ export function BibleLibrary({
             {importError}
           </Alert>
         )}
+        {importedName && <Alert tone="sucesso" className="mt-3">Tradução guardada neste computador e selecionada para leitura.</Alert>}
         {importWarnings.length > 0 && (
           <Alert tone="info" className="mt-3">
             Importada com avisos: {importWarnings.join(" ")}

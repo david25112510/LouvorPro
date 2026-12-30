@@ -123,6 +123,8 @@ export interface BackupData {
   backupAbsent?: boolean;
   /** Backup antigo sem letra no celular: importar preserva o atual. */
   followAbsent?: boolean;
+  /** D39: backup antigo sem dados da igreja preserva a chave Pix atual. */
+  churchAbsent?: boolean;
 }
 
 export interface BackupFile extends BackupData {
@@ -332,6 +334,7 @@ export function parseBackup(input: string | unknown): BackupParseResult {
       syncAbsent: !(rawSettings && "sync" in rawSettings),
       backupAbsent: !(rawSettings && "backup" in rawSettings),
       followAbsent: !(rawSettings && "followAlong" in rawSettings),
+      churchAbsent: !(rawSettings && "church" in rawSettings),
       songs,
       setlist: active
         ? deriveSetlist(active, songs)
@@ -501,6 +504,7 @@ export function applyBackup(
       ...(incoming.followAbsent
         ? { followAlong: current.settings.followAlong }
         : {}),
+      ...(incoming.churchAbsent ? { church: current.settings.church } : {}),
     };
     return {
       data: {
@@ -538,6 +542,14 @@ export function applyBackup(
       } else {
         report.themesSkipped += 1;
       }
+      continue;
+    }
+    // O id de fábrica é estável nas músicas/cultos; uma edição dele
+    // não pode ser redirecionada para um tema distinto com o mesmo nome.
+    if (theme.builtinOverride) {
+      themesById.set(theme.id, theme);
+      themeIdByName.set(theme.name.trim().toLowerCase(), theme.id);
+      report.themesAdded += 1;
       continue;
     }
     const sameName = themeIdByName.get(theme.name.trim().toLowerCase());

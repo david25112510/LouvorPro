@@ -35,6 +35,7 @@ import {
 } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import { staticPrivacyPage } from "./desktop-front-privacy.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const staging = join(root, ".desktop-front");
@@ -123,11 +124,7 @@ if (existsSync(nextCache)) {
 const privacyPage = join(staging, "app", "privacidade", "page.tsx");
 if (existsSync(privacyPage)) {
   const source = readFileSync(privacyPage, "utf8");
-  const adjusted = source.replace(
-    /export const dynamic = "force-dynamic";\n/,
-    "// Desktop (Fase 20): página estática — sem servidor, o canal do\n" +
-      "// encarregado é declarado não configurado (docs/DESKTOP.md).\n",
-  );
+  const adjusted = staticPrivacyPage(source);
   if (adjusted !== source) writeFileSync(privacyPage, adjusted);
 }
 
@@ -184,6 +181,8 @@ const expected = [
   join("projecao", "transmissao", "index.html"),
   join("projecao", "celular", "index.html"),
   join("privacidade", "index.html"),
+  join("remoto", "index.html"),
+  join("acompanhar", "index.html"),
 ];
 for (const file of expected) {
   if (!existsSync(join(output, file))) {

@@ -40,7 +40,7 @@ import type { SyncSnapshot } from "./sync";
  * versão em segundo plano — ela só assume com confirmação do usuário
  * (ou na próxima abertura fora do culto), nunca no meio do culto.
  */
-export const APP_CACHE_NAME = "louvorpro-v11";
+export const APP_CACHE_NAME = "louvorpro-v13";
 export const APP_CACHE_PREFIX = "louvorpro-";
 
 /** Rotas do app que precisam abrir sem rede (shell do PWA). */
@@ -656,15 +656,19 @@ export type ConnectionState =
   | "offline"
   | "servidor-inacessivel"
   | "nuvem-desligada"
-  | "sem-conta";
+  | "sem-conta"
+  | "desktop-local";
 
 export function resolveConnectionState(input: {
   navigatorOnline: boolean;
+  /** O aplicativo instalado funciona localmente mesmo sem internet. */
+  desktopLocal?: boolean;
   cloudConfigured: boolean | null;
   loggedIn: boolean;
   /** Última chamada ao servidor deu certo? null = ainda não tentou. */
   serverReachable: boolean | null;
 }): ConnectionState {
+  if (input.desktopLocal) return "desktop-local";
   if (!input.navigatorOnline) return "offline";
   if (input.cloudConfigured === false) return "nuvem-desligada";
   if (input.serverReachable === false) return "servidor-inacessivel";
@@ -694,6 +698,10 @@ export const CONNECTION_LABELS: Record<
     label: "Nuvem desligada",
     description:
       "A sincronização na nuvem ainda não foi ligada neste servidor. Não é a internet da igreja: tudo fica salvo neste aparelho.",
+  },
+  "desktop-local": {
+    label: "Neste computador",
+    description: "Biblioteca, Bíblia, temas e cultos ficam neste computador. O uso no telão não depende da internet. A sincronização entre computadores é opcional e requer um serviço de nuvem configurado.",
   },
   "sem-conta": {
     label: "Modo local",

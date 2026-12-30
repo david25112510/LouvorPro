@@ -4,10 +4,68 @@ Todas as mudanças relevantes do projeto são registradas aqui.
 
 O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e
 o versionamento segue [SemVer](https://semver.org/lang/pt-BR/) a partir da
-primeira versão pública; o MVP foi entregue sem numeração de release (o
-`package.json` está em `0.1.0`).
+primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
+
+### LouvorPro 0.2.1 — Interface clara (D46)
+
+- Mesa e editores com visual claro e tecnológico, ações azuis, seleção suave, navegação enxuta e emergência em destaque.
+- Prévia e saída ao vivo têm miniaturas proporcionais, sem sobrepor os indicadores de operação à letra. Telão, temas, retorno e dados permanecem independentes.
+
+### LouvorPro 0.2.0 — Mesa de operação e rede local (D42–D45)
+
+- Interface compacta inspirada na ergonomia de aplicativos de
+  projeção para igrejas: repertório, conteúdo e prévia/ao vivo,
+  comandos fixos, ferramentas em abas.
+- Temas de fábrica editáveis/restauráveis; transição opcional
+  do slide inteiro e avanço manual por padrão. Campos legados
+  preservados no backup. Retorno de palco mantido.
+- Bíblia com versões próprias/licenciadas, armazenamento local
+  durável, navegação por livro/capítulo/versículo e leitura sem
+  alterar a projeção até comando explícito.
+- Controle e acompanhamento de letras pela rede local privada
+  do Windows, com QR, pareamento, permissões e revogação.
+  Nuvem/sincronização separadas do uso local; não há hospedagem
+  de nuvem automaticamente configurada.
+- Versão do instalador sincronizada em 0.2.0; o identificador
+  do app e os dados locais são preservados. Janela inicial
+  maximizada e cache web atualizado de forma segura.
+
+
+### Corrigido (CI e empacotamento Windows, 2026-12-30)
+
+- Atualização das dependências transitivas vulneráveis sem reduzir o nível
+  da auditoria; correção da exportação estática desktop em checkouts CRLF.
+- Testes de integração com snapshot válido e cobertura explícita da
+  rejeição de entrada inválida, concorrência e deduplicação; E2E das
+  saídas de projeção verifica o conteúdo real em vez do `body`.
+- O instalador Windows permanece sem assinatura de código; o resultado
+  do build deve ser confirmado nos artefatos do GitHub Actions, e a
+  homologação em equipamento real continua necessária.
+
+### Adicionado (Cifras, slides automáticos, Pix/evento, prontidão e importadores, 2026-12-30 — decisões D37–D41)
+
+- **Cifras para músicos (D37):** cifra ChordPro por frase
+  (`[G]palavra`), editável na música e importável de
+  `.cho`/`.chordpro`; aparece **só no retorno de palco** e, se o
+  operador ligar, no celular do músico — nunca no telão nem na
+  transmissão. Transposição −/+ meio tom só de exibição.
+- **Colar letra → slides (D38):** no editor, gerar slides
+  automáticos detectando verso/refrão/ponte e refrão repetido,
+  com prévia editável antes de salvar.
+- **Oferta Pix e evento no telão (D39):** itens novos do plano com
+  QR gerado 100% localmente (BR Code estático, valor sugerido,
+  meta com termômetro; evento vira QR de agenda iCalendar). Chave
+  da igreja em Configurações › Igreja / Pix.
+- **Verificar culto (D40):** checagem pré-culto no plano (música,
+  letra, mídia faltando, referência, frase longa, contraste,
+  durações) com relatório para voluntário, sem bloquear.
+- **Importadores (D41):** OpenLyrics (.xml), PowerPoint (.pptx) e
+  PDF entram pela mesma prévia com duplicadas sinalizadas.
+- Estado da projeção v15; migration aditiva
+  `20261230010000_cifras_oferta_evento` (cifra, campos de
+  oferta/evento e dados da igreja).
 
 ### Adicionado (Biblioteca de mídia local, 2026-12-17 — decisão D33)
 

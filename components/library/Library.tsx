@@ -677,8 +677,8 @@ export function Library({
           <div>
             <CardTitle>Temas do telão</CardTitle>
             <p className="mt-1 text-sm text-texto-suave">
-              {settings.customThemes.length} tema(s) da igreja além dos
-              embutidos. Cada música pode ter tema próprio em Editar.
+              {settings.customThemes.filter((theme) => !theme.builtinOverride).length} tema(s) da igreja além dos
+              temas de fábrica, que também são editáveis. Cada música pode ter tema próprio em Editar.
             </p>
           </div>
           <Button

@@ -156,6 +156,40 @@ export async function idbSetEntryResult(
   });
 }
 
+/** Read/modify/write in one transaction; report success only after commit. */
+export async function idbUpdateEntryResult(
+  key: string,
+  update: (current: IdbEntry | null) => IdbEntry,
+): Promise<IdbWriteResult> {
+  const db = await openDb();
+  if (!db) return { ok: false, reason: "indisponivel" };
+  return new Promise<IdbWriteResult>((resolve) => {
+    try {
+      const transaction = db.transaction(STORE_NAME, "readwrite");
+      const store = transaction.objectStore(STORE_NAME);
+      const get = store.get(key);
+      const fail = (error: DOMException | null | undefined) =>
+        resolve({ ok: false, reason: error?.name === "QuotaExceededError" ? "quota" : "erro" });
+      get.onsuccess = () => {
+        try {
+          const raw = get.result as IdbEntry | undefined;
+          const previous = raw && typeof raw.value === "string" ? raw : null;
+          const put = store.put(update(previous), key);
+          put.onerror = () => fail(put.error);
+        } catch {
+          transaction.abort();
+        }
+      };
+      get.onerror = () => fail(get.error);
+      transaction.oncomplete = () => resolve({ ok: true });
+      transaction.onabort = () => fail(transaction.error);
+      transaction.onerror = () => fail(transaction.error);
+    } catch {
+      resolve({ ok: false, reason: "erro" });
+    }
+  });
+}
+
 export async function idbDelete(key: string): Promise<boolean> {
   const db = await openDb();
   if (!db) return false;

@@ -31,6 +31,7 @@ export function Button({
   return (
     <button
       type={type}
+      data-variant={variant}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={`${buttonBase} ${buttonVariants[variant]} ${buttonSizes[size]} ${className}`}

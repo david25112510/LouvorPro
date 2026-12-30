@@ -8,7 +8,7 @@
  */
 
 import { Select } from "@/components/ui";
-import { BUILTIN_THEMES } from "@/lib/theme-studio";
+import { allThemes } from "@/lib/theme-studio";
 import type { CustomTheme } from "@/lib/types";
 
 export function ThemePicker({
@@ -30,10 +30,9 @@ export function ThemePicker({
   hint?: string;
   wrapperClassName?: string;
 }) {
-  const known =
-    value !== undefined &&
-    (BUILTIN_THEMES.some((theme) => theme.id === value) ||
-      customThemes.some((theme) => theme.id === value));
+  const themes = allThemes(customThemes);
+  const known = value !== undefined && themes.some((theme) => theme.id === value);
+  const churchThemes = themes.filter((theme) => !theme.builtin);
   return (
     <Select
       label={label}
@@ -48,16 +47,16 @@ export function ThemePicker({
       {!known && value !== undefined && (
         <option value={value}>Tema excluído (herda o próximo nível)</option>
       )}
-      <optgroup label="Temas embutidos">
-        {BUILTIN_THEMES.map((theme) => (
+      <optgroup label="Temas de fábrica">
+        {themes.filter((theme) => theme.builtin).map((theme) => (
           <option key={theme.id} value={theme.id}>
             {theme.name}
           </option>
         ))}
       </optgroup>
-      {customThemes.length > 0 && (
+      {churchThemes.length > 0 && (
         <optgroup label="Temas da igreja">
-          {customThemes.map((theme) => (
+          {churchThemes.map((theme) => (
             <option key={theme.id} value={theme.id}>
               {theme.name}
             </option>

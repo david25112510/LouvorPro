@@ -457,7 +457,7 @@ test("projeção v3: item do plano válido; mídia perigosa perde a referência"
   };
   const parsed = parseProjectionState(base);
   assert.ok(parsed);
-  assert.equal(parsed.version, 14); // adendo D33: estado normaliza para v14
+  assert.equal(parsed.version, 15); // D37–D41: estado normaliza para v15
   assert.equal(parsed.planItem?.mediaRef, undefined);
 
   const ok = parseProjectionState({

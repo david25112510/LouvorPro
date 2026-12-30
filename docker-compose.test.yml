@@ -1,6 +1,6 @@
 # PostgreSQL isolado de testes (Saneamento P1-8) — nunca produção.
 # Uso: docker compose -f docker-compose.test.yml up -d
-# Depois: DATABASE_URL=postgresql://louvorpro:louvorpro-teste@localhost:5433/louvorpro_teste npm run db:migrate
+# Depois: configurar a URL do banco de teste na porta 5433 e rodar npm run db:migrate (docs/CI.md).
 services:
   postgres-teste:
     image: postgres:16
