@@ -1,0 +1,150 @@
+name: CI
+
+# Saneamento P1-7: validação completa a cada PR/push na main.
+# Este arquivo mora no repositório local; publicar exige permissão
+# `workflows` do David (docs/CI.md) — o agente não consegue push aqui.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Schema Prisma válido
+        run: npx prisma validate
+      - run: npm run db:generate
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Auditoria de dependências (altas+)
+        run: npm audit --audit-level=high
+      - name: Verificação de segredos óbvios
+        run: |
+          ! grep -RInE "(SESSION_SECRET|DATABASE_URL|RESEND_API_KEY)=[^\"' ]{8,}" \
+            --exclude-dir=node_modules --exclude-dir=.next --exclude-dir=.git \
+            --exclude=package-lock.json . | grep -v ".env.example"
+
+  integracao:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: louvorpro
+          POSTGRES_PASSWORD: louvorpro-teste
+          POSTGRES_DB: louvorpro_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U louvorpro"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://louvorpro:louvorpro-teste@localhost:5432/louvorpro_teste
+      DIRECT_URL: postgresql://louvorpro:louvorpro-teste@localhost:5432/louvorpro_teste
+      SESSION_SECRET: ci-secret-com-mais-de-32-caracteres-para-teste
+      LOUVORPRO_REMOTE_LOCAL: "1"
+      PORT: "3100"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - name: Migrations do zero no PostgreSQL isolado
+        run: npm run db:migrate
+      - run: npm run build
+      - name: Sobe o app de teste
+        run: |
+          npm run start -- --port 3100 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3100/api/health && break || sleep 2; done
+      - name: Suíte de integração (API + banco real)
+        env:
+          LOUVORPRO_TEST_BASE_URL: http://localhost:3100
+        run: npm run test:integration
+
+  e2e:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: louvorpro
+          POSTGRES_PASSWORD: louvorpro-teste
+          POSTGRES_DB: louvorpro_teste
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U louvorpro"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://louvorpro:louvorpro-teste@localhost:5432/louvorpro_teste
+      DIRECT_URL: postgresql://louvorpro:louvorpro-teste@localhost:5432/louvorpro_teste
+      SESSION_SECRET: ci-secret-com-mais-de-32-caracteres-para-teste
+      LOUVORPRO_REMOTE_LOCAL: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run db:migrate
+      - run: npx playwright install --with-deps chromium
+      - run: npm run build
+      - name: E2E Playwright (operador, projeção, offline, contas)
+        run: npm run test:e2e
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 7
+
+  desktop-windows:
+    # Instalador Windows (Tauri): compila no runner Windows e publica
+    # NSIS/MSI como artefatos. Sem assinatura de código por enquanto
+    # (custo/decisão do David — SmartScreen avisa; docs/DESKTOP.md).
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - name: Front-end desktop (exportação estática)
+        run: npm run desktop:front
+      - name: Compila o aplicativo e os instaladores
+        run: npm run desktop:build
+      - name: Publica instaladores como artefatos
+        uses: actions/upload-artifact@v4
+        with:
+          name: louvorpro-windows-instaladores
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30
