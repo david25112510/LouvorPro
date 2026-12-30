@@ -1,36 +1,28 @@
-# CI e testes reais — ação do David
+# CI e testes reais — LouvorPro
 
-O workflow completo está pronto em `.github/workflows/ci.yml`
-(local, no staging) e o Dependabot em `.github/dependabot.yml`, mas
-**publicar arquivo de workflow exige a permissão `workflows`**,
-que o agente não tem (push recusado com 403 — inclusive após o
-David relatar ter concedido a permissão; a recusa persistiu).
-Por isso esses dois arquivos ficam fora dos manifests dos PRs.
-**O CI não está configurado: está BLOQUEADO aguardando o David
-publicar o workflow.** Cópias prontas para colar ficam entregues
-ao David fora do repositório (`louvorpro-ci/ci.yml` e
-`dependabot.yml`, com LEIA-ME).
+O workflow `.github/workflows/ci.yml` e o `.github/dependabot.yml`
+foram publicados na `main` em 30/12/2026. A primeira execução completa
+(CI nº 2, commit `63bd4a9`) expôs quatro falhas reais: auditoria transitiva,
+exportação estática Windows, fixture da integração e smoke tests das saídas.
 
-## O que o David precisa fazer (uma vez)
+## Fluxo de correção e revisão
 
-1. Subir `.github/workflows/ci.yml` pela interface do GitHub
-   (Add file → Create new file → colar o conteúdo) **ou** conceder
-   a permissão `workflows` ao app/integração e pedir a publicação.
-2. Idem para `.github/dependabot.yml` (atualizações semanais de
-   npm e GitHub Actions).
-3. Aguardar a **primeira execução** do CI terminar (push na `main`
-   ou PR aberto dispara). Só então proteger a `main`
-   (Settings → Branches): exigir PR, exigir os checks `validar`,
-   `integracao`, `e2e` e `desktop-windows` verdes e revisão
-   obrigatória antes do merge. Proteger antes da primeira execução
-   trava a seleção dos checks (eles ainda não existem para o
-   GitHub) — por isso a proteção vem depois, nunca antes.
+A `main` só recebe correções via PR revisável com os quatro jobs verdes.
+Um instalador gerado pelo CI ainda não equivale à homologação em um Windows
+real (ver `docs/DESKTOP.md`). Não desligar auditoria, checagem de segredos,
+suítes ou publicação de artefatos para obter um CI verde.
+
+As atualizações do Dependabot são avaliadas isoladamente; não misturar
+majors e atualizações não relacionadas à causa das falhas para mascarar
+regressões. A proteção da `main` (Settings → Branches) deve exigir PR,
+os checks `validar`, `integracao`, `e2e` e `desktop-windows` e a revisão do
+David; alterações nas configurações do repositório ficam fora desta correção.
 
 ## O que o CI roda
 
 - **validar**: instalação limpa (`npm ci`), validação do schema
   Prisma (`prisma validate`), `db:generate`, lint, typecheck,
-  testes unitários (495), build web, `npm audit --audit-level=high`
+  testes unitários, build web, `npm audit --audit-level=high`
   e verificação de segredos óbvios.
 - **integracao**: PostgreSQL 16 isolado (serviço do CI, nunca
   produção), migrations do zero (`db:migrate` em banco vazio —
@@ -57,8 +49,8 @@ para ele, rode migrations, suba o app e
 
 ## Limites declarados
 
-Nada disso foi executado no GitHub ainda: integração com
-PostgreSQL real, E2E em navegador real, `npm audit` (403 no
-ambiente do agente) e compilação/instaladores Windows só se provam
-na primeira execução do CI. Até lá, o estado é **implementado,
-aguardando validação** — não "CI verde".
+O estado de cada job e a disponibilidade do instalador devem ser verificados
+na aba [Actions](https://github.com/david25112510/LouvorPro/actions).
+A falha de um job não deve ser confundida com a conclusão dos outros;
+validar os quatro antes do merge. O teste em equipamento real continua
+indispensável para homologar monitor secundário, WebView2 e desempenho.
