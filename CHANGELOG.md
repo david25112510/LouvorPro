@@ -9,6 +9,17 @@ primeira versão pública; o MVP foi entregue sem numeração de release (o
 
 ## [Não publicado]
 
+### Corrigido (CI e empacotamento Windows, 2026-12-30)
+
+- Atualização das dependências transitivas vulneráveis sem reduzir o nível
+  da auditoria; correção da exportação estática desktop em checkouts CRLF.
+- Testes de integração com snapshot válido e cobertura explícita da
+  rejeição de entrada inválida, concorrência e deduplicação; E2E das
+  saídas de projeção verifica o conteúdo real em vez do `body`.
+- O instalador Windows permanece sem assinatura de código; o resultado
+  do build deve ser confirmado nos artefatos do GitHub Actions, e a
+  homologação em equipamento real continua necessária.
+
 ### Adicionado (Biblioteca de mídia local, 2026-12-17 — decisão D33)
 
 - **Aba Mídia:** enviar mídia do computador (botão ou
