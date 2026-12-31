@@ -43,6 +43,7 @@ export async function POST(request: Request) {
       return jsonError(429, "Muitas tentativas. Aguarde alguns minutos e tente de novo.");
     }
     const user = await findUserByEmail(email);
+    const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     // Exclusão com prazo de graça vencido apaga antes de qualquer
     // outra resposta (purga preguiçosa, Fase 17).
     if (user && (await purgeIfDeletionDue(user))) {
@@ -55,12 +56,8 @@ export async function POST(request: Request) {
         entity: "User",
         entityId: user.id,
       });
-      return jsonError(
-        429,
-        "Muitas tentativas erradas nesta conta. Aguarde alguns minutos e tente de novo — ou recupere a senha pelo e-mail.",
-      );
+      return jsonError(401, "E-mail ou senha inválidos.");
     }
-    const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
     if (!user || !ok) {
       if (user) {
         const minutes = await registerFailedLogin(user);

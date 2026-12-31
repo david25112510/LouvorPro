@@ -1,5 +1,7 @@
 "use client";
 
+import { checkImportFileSize } from "@/lib/file-import";
+
 import { useMemo, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import {
   applyBackup,
@@ -215,7 +217,12 @@ export function BackupPanel({
     const native = await openTextFileNative({
       filterName: "Backup do LouvorPro (JSON)",
       extensions: ["json"],
+      maxBytes: 25_000_000 * 4,
     });
+    if (native.status === "erro") {
+      setFeedback({ kind: "erro", message: native.message });
+      return;
+    }
     if (native.status === "lido") {
       previewBackupText(native.text, `arquivo “${native.name}”`);
       return;
@@ -225,6 +232,11 @@ export function BackupPanel({
   };
 
   const importBackupFile = async (file: File) => {
+    const sizeError = checkImportFileSize(file, 25_000_000 * 4);
+    if (sizeError) {
+      setFeedback({ kind: "erro", message: sizeError });
+      return;
+    }
     let text: string;
     try {
       text = await file.text();
@@ -306,6 +318,11 @@ export function BackupPanel({
   };
 
   const importThemesFile = async (file: File) => {
+    const sizeError = checkImportFileSize(file, 25 * 1024 * 1024);
+    if (sizeError) {
+      setFeedback({ kind: "erro", message: sizeError });
+      return;
+    }
     let text: string;
     try {
       text = await file.text();

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import { deflateRawSync, deflateSync } from "node:zlib";
 import {
   parseExternalSongFile,
@@ -139,6 +140,7 @@ interface ZipTestEntry {
   name: string;
   data: Uint8Array;
   method?: 0 | 8;
+  declaredSize?: number;
 }
 
 /** ZIP mínimo válido (cabeçalhos locais + diretório central + fim). */
@@ -161,7 +163,7 @@ function buildZip(entries: ZipTestEntry[]): Uint8Array {
     local.setUint16(8, method, true);
     local.setUint32(14, crc, true);
     local.setUint32(18, stored.length, true);
-    local.setUint32(22, entry.data.length, true);
+    local.setUint32(22, entry.declaredSize ?? entry.data.length, true);
     local.setUint16(26, name.length, true);
     chunks.push(new Uint8Array(local.buffer), name, stored);
 
@@ -172,7 +174,7 @@ function buildZip(entries: ZipTestEntry[]): Uint8Array {
     header.setUint16(10, method, true);
     header.setUint32(16, crc, true);
     header.setUint32(20, stored.length, true);
-    header.setUint32(24, entry.data.length, true);
+    header.setUint32(24, entry.declaredSize ?? entry.data.length, true);
     header.setUint16(28, name.length, true);
     header.setUint32(42, offset, true);
     central.push(new Uint8Array(header.buffer), name);
@@ -382,4 +384,50 @@ test("parseExternalSongFile despacha por extensão", async () => {
 
   const vazio = await parseExternalSongFile("santo.pdf", new Uint8Array(0));
   assert.equal(vazio.ok, false);
+});
+
+
+test("tamanho do arquivo conferido antes da leitura: limite inclusivo", async () => {
+  const { checkImportFileSize } = await import("../lib/file-import");
+  const { MAX_FILE_BYTES } = await import("../lib/importers");
+  assert.equal(checkImportFileSize({ size: MAX_FILE_BYTES }, MAX_FILE_BYTES), null);
+  assert.match(checkImportFileSize({ size: MAX_FILE_BYTES + 1 }, MAX_FILE_BYTES)!, /limite/);
+  const panel = readFileSync("components/library/ImportPanel.tsx", "utf8");
+  const guard = panel.indexOf("checkImportFileSize(file, MAX_FILE_BYTES)");
+  assert.ok(guard >= 0 && guard < panel.indexOf("await file.arrayBuffer()"));
+  assert.ok(guard < panel.indexOf("await file.text()"));
+  const desktop = readFileSync("lib/platform/desktop.ts", "utf8");
+  assert.ok(desktop.indexOf("await stat(path)") < desktop.indexOf("await readTextFile(path)"));
+});
+
+test("pptx limita soma de slides comprimidos mesmo com pouca letra", async () => {
+  const payload = new TextEncoder().encode(" ".repeat(9 * 1024 * 1024));
+  const bytes = buildZip(Array.from({length: 4}, (_, i) => ({
+    name: `ppt/slides/slide${i + 1}.xml`,
+    data: payload,
+    method: 8 as const,
+  })));
+  const result = await parsePptx(bytes);
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.error, /limite total/);
+  // Cabeçalhos adulterados: não podem driblar o orçamento de saída real.
+  const forged = buildZip(Array.from({length: 4}, (_, i) => ({
+    name: `ppt/slides/slide${i + 1}.xml`,
+    data: payload,
+    method: 8 as const,
+    declaredSize: 1,
+  })));
+  const actual = await parsePptx(forged);
+  assert.equal(actual.ok, false);
+  if (!actual.ok) assert.match(actual.error, /limite total/);
+});
+
+test("PDF limita soma da descompressão mesmo com pouco texto", async () => {
+  // Fluxos pequenos no arquivo mas 9 MiB de espaços ao expandir.
+  const stream = deflateSync(Buffer.alloc(9 * 1024 * 1024, 32));
+  const chunks = [Buffer.from("%PDF-1.4\n")];
+  for (let i = 0; i < 4; i++) chunks.push(Buffer.from(`${i + 1} 0 obj\n<< /Length ${stream.length} /Filter /FlateDecode >>\nstream\n`), stream, Buffer.from("\nendstream\nendobj\n"));
+  const result = await parsePdfText(Buffer.concat(chunks));
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.error, /limite total/);
 });

@@ -220,6 +220,7 @@ export async function closeDesktopOutput(role: OutputRole): Promise<boolean> {
 export type NativeSaveResult = "salvo" | "cancelado" | "indisponivel";
 export type NativeOpenResult =
   | { status: "lido"; name: string; text: string }
+  | { status: "erro"; message: string }
   | { status: "cancelado" }
   | { status: "indisponivel" };
 
@@ -260,6 +261,7 @@ export async function saveTextFileNative(input: {
 export async function openTextFileNative(input: {
   filterName: string;
   extensions: string[];
+  maxBytes: number;
 }): Promise<NativeOpenResult> {
   if (!isDesktop()) return { status: "indisponivel" };
   try {
@@ -270,7 +272,13 @@ export async function openTextFileNative(input: {
       filters: [{ name: input.filterName, extensions: input.extensions }],
     });
     if (typeof path !== "string") return { status: "cancelado" };
-    const { readTextFile } = await import("@tauri-apps/plugin-fs");
+    const { readTextFile, stat } = await import("@tauri-apps/plugin-fs");
+    // O diálogo só libera o caminho escolhido pelo operador; stat usa
+    // o mesmo escopo dinâmico, sem conceder acesso a outros arquivos.
+    const info = await stat(path);
+    if (!info.isFile || info.size > input.maxBytes) {
+      return { status: "erro", message: "Arquivo acima do limite de importação. Nada foi importado." };
+    }
     const text = await readTextFile(path);
     const name = path.split(/[\\/]/).pop() ?? path;
     return { status: "lido", name, text };
