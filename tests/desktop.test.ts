@@ -311,6 +311,7 @@ test("capabilities: projeção sem poder, operador com o mínimo", () => {
     "dialog:allow-open",
     "dialog:allow-save",
     "fs:allow-read-text-file",
+    "fs:allow-stat",
     "fs:allow-write-text-file",
     "global-shortcut:allow-register",
   ]) {
@@ -319,9 +320,9 @@ test("capabilities: projeção sem poder, operador com o mínimo", () => {
   assert.ok(operatorPerms.every((perm) => !perm.includes("shell")));
   assert.ok(
     operatorPerms.every(
-      (perm) => !perm.startsWith("fs:") || perm.includes("text-file"),
+      (perm) => !perm.startsWith("fs:") || ["fs:allow-read-text-file", "fs:allow-write-text-file", "fs:allow-stat"].includes(perm),
     ),
-    "fs só texto (backup/importação), sem acesso livre ao disco",
+    "fs só texto e tamanho do arquivo escolhido (backup/importação), sem acesso livre ao disco",
   );
 });
 

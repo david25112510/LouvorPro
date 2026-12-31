@@ -1,5 +1,7 @@
 "use client";
 
+import { checkImportFileSize } from "@/lib/file-import";
+
 /**
  * Estúdio de temas e fundos (Fase 8 da evolução, decisão D17).
  *
@@ -405,6 +407,11 @@ export function ThemeStudio({
   };
 
   const importThemeFile = async (file: File) => {
+    const sizeError = checkImportFileSize(file, 25 * 1024 * 1024);
+    if (sizeError) {
+      setFeedback({ kind: "erro", message: sizeError });
+      return;
+    }
     let text: string;
     try {
       text = await file.text();

@@ -9,7 +9,8 @@ import {
 } from "@/lib/song-io";
 import type { Song } from "@/lib/types";
 import { chordProToSong, parseChordPro } from "@/lib/chords";
-import { parseExternalSongFile } from "@/lib/importers";
+import { checkImportFileSize } from "@/lib/file-import";
+import { MAX_FILE_BYTES, parseExternalSongFile } from "@/lib/importers";
 import {
   Alert,
   Badge,
@@ -71,6 +72,12 @@ export function ImportPanel({
   };
 
   const previewFile = async (file: File) => {
+    const sizeError = checkImportFileSize(file, MAX_FILE_BYTES);
+    if (sizeError) {
+      setPreview(null);
+      setFeedback({ kind: "erro", message: sizeError });
+      return;
+    }
     const name = file.name.toLowerCase();
     // D41: formatos externos (OpenLyrics/PowerPoint/PDF) são binários
     // ou XML — leitura por bytes, prévia igual à dos demais.

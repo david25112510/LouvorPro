@@ -77,13 +77,15 @@ test("integração: health + cadastro/login/logout/sessões", { skip }, async ()
     password,
     aceitePrivacidade: true,
   });
-  assert.equal(reg.status, 201);
+  assert.equal(reg.status, 202);
+  assert.equal(a.cookies.size, 0, "cadastro não abre sessão");
   // Enumeração fechada: recadastro não confirma existência.
   const again = await new Client().post("/api/auth/register", {
     email: emailA,
     password,
   });
-  assert.equal(again.status, 202);
+  assert.deepEqual(again, reg, "cadastro e recadastro são indistinguíveis");
+  assert.equal((await a.post("/api/auth/login", { email: emailA, password })).status, 200);
   assert.equal((await a.call("/api/auth/me")).data?.user !== null, true);
   assert.equal((await a.post("/api/auth/logout", {})).status, 200);
   const bad = await a.post("/api/auth/login", { email: emailA, password: "errada-123" });
@@ -164,6 +166,7 @@ test("integração: sync concorrente — base velha recebe 409, reenvio deduplic
 test("integração: isolamento entre contas e igreja/convite/permissão", { skip }, async () => {
   const b = new Client();
   await b.post("/api/auth/register", { email: emailB, password, aceitePrivacidade: true });
+  assert.equal((await b.post("/api/auth/login", { email: emailB, password })).status, 200);
   const stateB = await b.call("/api/state");
   const songsB = (stateB.data?.snapshot as { songs?: unknown[] })?.songs ?? [];
   assert.equal(songsB.length, 0); // nada da conta A vazou
@@ -248,11 +251,47 @@ test("integração: remoto — revogar cancela comando pendente", { skip }, asyn
 test("integração: exportação da conta e recuperação genérica", { skip }, async () => {
   const a = new Client();
   await a.post("/api/auth/login", { email: emailA, password });
-  const exported = await a.call("/api/conta/exportar");
+  assert.equal((await a.call("/api/conta/exportar")).status, 405);
+  assert.equal((await a.post("/api/conta/exportar", {})).status, 400);
+  assert.equal((await a.post("/api/conta/exportar", { password: "incorreta" })).status, 401);
+  assert.equal((await new Client().post("/api/conta/exportar", { password })).status, 401);
+  const exported = await a.post("/api/conta/exportar", { password });
   assert.equal(exported.status, 200);
   assert.ok(!JSON.stringify(exported.data).includes("passwordHash"));
   const recovery = await new Client().post("/api/auth/recuperar", {
     email: `ninguem-${stamp}@teste.local`,
   });
   assert.equal(recovery.status, 200); // genérico, sem enumerar
+});
+
+test("integração: cadastros concorrentes não enumeram nem alteram conta existente", { skip }, async () => {
+  const email = `cadastro-concorrente-${stamp}@teste.local`;
+  const clients = [new Client(), new Client()];
+  const replies = await Promise.all(clients.map(c => c.post("/api/auth/register", {
+    email, password, aceitePrivacidade: true,
+  })));
+  assert.equal(replies[0].status, 202);
+  assert.deepEqual(replies[1], replies[0]);
+  assert.ok(clients.every(c => c.cookies.size === 0));
+  const otherPassword = "outra-senha-123";
+  const duplicate = await new Client().post("/api/auth/register", {
+    email, password: otherPassword, aceitePrivacidade: true,
+  });
+  assert.deepEqual(duplicate, replies[0]);
+  assert.equal((await new Client().post("/api/auth/login", { email, password: otherPassword })).status, 401);
+  assert.equal((await new Client().post("/api/auth/login", { email, password })).status, 200);
+});
+
+test("integração: login de conta bloqueada não enumera conta", { skip }, async () => {
+  const email = `bloqueio-${stamp}@teste.local`;
+  const a = new Client();
+  await a.post("/api/auth/register", { email, password, aceitePrivacidade: true });
+  for (let i = 0; i < 5; i++) {
+    assert.equal((await a.post("/api/auth/login", { email, password: "errada-123" })).status, 401);
+  }
+  const locked = await a.post("/api/auth/login", { email, password });
+  const unknown = await a.post("/api/auth/login", { email: `desconhecido-${stamp}@teste.local`, password });
+  assert.equal(locked.status, 401);
+  assert.deepEqual(locked, unknown);
+  assert.equal(a.cookies.size, 0);
 });

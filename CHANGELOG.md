@@ -8,6 +8,8 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 
 ## [Não publicado]
 
+## [0.2.2] — 2026-12-30
+
 ### Segurança — MFA e bloqueio concorrente (D47)
 
 - MFA ativo não pode ser reiniciado apenas com senha. Desativação exige senha e código novo ou recuperação válida; TOTP e recuperação são consumidos atomicamente com a sessão de login, sem reutilização concorrente.
@@ -33,6 +35,15 @@ primeira versão pública; o MVP foi entregue sem numeração de release.
 - Dependabot semanal para Cargo e agrupamento de atualizações
   compatíveis; React/React DOM e tipos evoluem juntos. Majors
   restantes mantêm PR próprio.
+
+### Segurança — higiene de importação e contas (D51)
+
+- Orçamento agregado de descompressão para PPTX/PDF e limites de
+  tamanho antes de leitura no navegador e no desktop.
+- Exportação de dados pessoais requer confirmação da senha na
+  sessão autenticada; cadastro e login bloqueado não enumeram contas.
+- Versões npm/Tauri sincronizadas em 0.2.2, cache offline v14;
+  identidade e dados locais preservados.
 
 ## [0.2.1] — 2026-12-30
 

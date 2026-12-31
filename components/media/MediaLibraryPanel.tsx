@@ -247,6 +247,12 @@ export function MediaLibraryPanel({
       const errors: string[] = [];
       let added = 0;
       for (const file of list) {
+        // O maior formato aceito é vídeo, o tamanho específico continua
+        // sendo conferido pelo conteúdo (não pela extensão).
+        if (file.size > MAX_VIDEO_MEDIA_BYTES) {
+          errors.push(`${file.name}: arquivo acima do limite de ${formatMediaBytes(MAX_VIDEO_MEDIA_BYTES)}.`);
+          continue;
+        }
         const bytes = new Uint8Array(await file.arrayBuffer());
         const current = mediaLibraryUsage(next);
         const check = validateMediaUpload({

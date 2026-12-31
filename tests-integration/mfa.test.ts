@@ -25,7 +25,9 @@ class Client {
 async function account() {
   const email = `mfa-${randomUUID()}@teste.local`;
   const owner = new Client();
-  assert.equal((await owner.call("register", { email, password, aceitePrivacidade: true })).status, 201);
+  assert.equal((await owner.call("register", { email, password, aceitePrivacidade: true })).status, 202);
+  assert.equal(owner.cookie, "", "cadastro não abre sessão");
+  assert.equal((await owner.call("login", { email, password })).status, 200);
   return { owner, email };
 }
 async function enabledAccount() {

@@ -22,7 +22,7 @@ export type ExternalImportResult =
 
 /** Tetos de segurança (arquivo de letra real fica muito abaixo). */
 const MAX_XML_CHARS = 2_000_000;
-const MAX_FILE_BYTES = 25 * 1024 * 1024;
+export const MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_PHRASES = 2_000;
 const MAX_TOTAL_CHARS = 500_000;
 const MAX_TITLE_CHARS = 500;
@@ -296,6 +296,15 @@ interface ZipEntry {
 
 const MAX_ZIP_ENTRIES = 5_000;
 const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
+export const MAX_DECOMPRESSED_BYTES = 32 * 1024 * 1024;
+class ImportBudgetError extends Error {}
+class ImportBudget {
+  remaining = MAX_DECOMPRESSED_BYTES;
+  consume(bytes: number) {
+    if (bytes > this.remaining) throw new ImportBudgetError("conteúdo descompactado acima do limite total");
+    this.remaining -= bytes;
+  }
+}
 
 /**
  * Infla bytes com teto de saída: lê em pedaços e aborta ao passar do
@@ -306,6 +315,7 @@ async function inflateLimited(
   data: Uint8Array,
   format: "deflate" | "deflate-raw",
   maxOutput: number,
+  budget: ImportBudget,
 ): Promise<Uint8Array> {
   if (typeof DecompressionStream === "undefined") {
     throw new Error(
@@ -323,9 +333,13 @@ async function inflateLimited(
     const { done, value } = await reader.read();
     if (done) break;
     total += value.length;
-    if (total > maxOutput) {
+    // Conta a saída de TODAS as tentativas, inclusive fluxos inválidos.
+    try {
+      budget.consume(value.length);
+      if (total > maxOutput) throw new ImportBudgetError("conteúdo descompactado acima do limite");
+    } catch (error) {
       await reader.cancel().catch(() => undefined);
-      throw new Error("conteúdo descompactado acima do limite");
+      throw error;
     }
     chunks.push(value);
   }
@@ -433,7 +447,9 @@ function readZipEntries(bytes: Uint8Array): ZipEntry[] | { error: string } {
 async function readZipEntry(
   bytes: Uint8Array,
   entry: ZipEntry,
+  budget: ImportBudget,
 ): Promise<Uint8Array> {
+  if (entry.uncompressedSize > budget.remaining) throw new ImportBudgetError("conteúdo descompactado acima do limite total");
   if (entry.uncompressedSize > MAX_ENTRY_BYTES) {
     throw new Error(`"${entry.name}" é grande demais descompactado`);
   }
@@ -455,9 +471,13 @@ async function readZipEntry(
     throw new Error(`dados de "${entry.name}" cortados no fim do arquivo`);
   }
   const data = bytes.subarray(dataStart, dataEnd);
-  if (entry.method === 0) return data.slice();
+  if (entry.method === 0) {
+    if (data.length > MAX_ENTRY_BYTES) throw new ImportBudgetError("conteúdo acima do limite");
+    budget.consume(data.length);
+    return data.slice();
+  }
   if (entry.method === 8) {
-    return inflateLimited(data, "deflate-raw", MAX_ENTRY_BYTES);
+    return inflateLimited(data, "deflate-raw", MAX_ENTRY_BYTES, budget);
   }
   throw new Error(
     `método de compressão ${entry.method} de "${entry.name}" não é suportado`,
@@ -545,11 +565,12 @@ export async function parsePptx(
   }
 
   const slides: string[][] = [];
+  const budget = new ImportBudget();
   let totalChars = 0;
   try {
     for (const { entry } of slideEntries) {
       const xml = new TextDecoder("utf-8").decode(
-        await readZipEntry(bytes, entry),
+        await readZipEntry(bytes, entry, budget),
       );
       const lines = pptxSlideLines(xml);
       if (lines.length === 0) continue;
@@ -899,6 +920,7 @@ export async function parsePdfText(
   const streamPattern = /(?<![A-Za-z])stream(\r\n|\n|\r)/g;
   const lines: string[] = [];
   let streamsSeen = 0;
+  const budget = new ImportBudget();
   let totalChars = 0;
 
   for (const match of raw.matchAll(streamPattern)) {
@@ -933,21 +955,26 @@ export async function parsePdfText(
     let contentBytes: Uint8Array;
     if (/\/FlateDecode\b/.test(dictionary)) {
       try {
-        contentBytes = await inflateLimited(data, "deflate", MAX_ENTRY_BYTES);
-      } catch {
+        contentBytes = await inflateLimited(data, "deflate", MAX_ENTRY_BYTES, budget);
+      } catch (error) {
+        if (error instanceof ImportBudgetError) return fail(error.message + ". Nada foi importado.");
         try {
           contentBytes = await inflateLimited(
             data,
             "deflate-raw",
             MAX_ENTRY_BYTES,
+            budget,
           );
-        } catch {
+        } catch (fallbackError) {
+          if (fallbackError instanceof ImportBudgetError) return fail(fallbackError.message + ". Nada foi importado.");
           continue; // fluxo ilegível: tenta o próximo
         }
       }
     } else if (/\/Filter\b/.test(dictionary)) {
       continue; // outro filtro (imagem etc.): fora do extrator mínimo
     } else {
+      try { budget.consume(data.length); }
+      catch (error) { return fail(String(error) + ". Nada foi importado."); }
       contentBytes = data;
     }
 

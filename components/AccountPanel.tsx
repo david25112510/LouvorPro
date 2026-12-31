@@ -99,6 +99,7 @@ export function AccountPanel({
   const [newPassword, setNewPassword] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [privacyAccepted, setPrivacyAccepted] = useState(false);
+  const [exportPassword, setExportPassword] = useState("");
   const [deletePassword, setDeletePassword] = useState("");
   const [deleteConfirmation, setDeleteConfirmation] = useState("");
   const [mfaCode, setMfaCode] = useState("");
@@ -204,6 +205,7 @@ export function AccountPanel({
         // Cadastro com e-mail já existente: resposta genérica
         // anti-enumeração — orienta sem confirmar a conta.
         setNotice(data?.message ?? "Se o e-mail estiver livre, a conta foi criada.");
+        setPassword("");
         setMode("login");
         return;
       }
@@ -340,11 +342,16 @@ export function AccountPanel({
     if (ok) void loadSessions();
   };
 
-  const exportData = async () => {
+  const exportData = async (event: React.FormEvent) => {
+    event.preventDefault();
     setBusy(true);
     setError(null);
     try {
-      const response = await fetch(apiUrl("/api/conta/exportar"));
+      const response = await fetch(apiUrl("/api/conta/exportar"), {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: exportPassword }),
+      });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as {
           error?: string;
@@ -359,6 +366,7 @@ export function AccountPanel({
       link.download = "louvorpro-meus-dados.json";
       link.click();
       URL.revokeObjectURL(url);
+      setExportPassword("");
       setNotice("Arquivo com os dados da conta baixado (JSON).");
     } catch {
       setError("Sem conexão com o servidor. Tente de novo quando a internet voltar.");
@@ -696,11 +704,14 @@ export function AccountPanel({
               (quais dados, para quê e por quanto tempo) ou baixe tudo o
               que a nuvem guarda sobre a sua conta em JSON.
             </p>
-            <div>
-              <Button size="sm" loading={busy} onClick={() => void exportData()}>
+            <form onSubmit={exportData} className="grid gap-3">
+              <Input label="Confirme sua senha para exportar" type="password" required
+                autoComplete="current-password" value={exportPassword}
+                onChange={(event) => setExportPassword(event.target.value)} />
+              <Button type="submit" size="sm" loading={busy} disabled={!exportPassword}>
                 Exportar meus dados (JSON)
               </Button>
-            </div>
+            </form>
             {!user.deletionScheduledFor && (
               <form onSubmit={scheduleDeletion} className="grid gap-3">
                 <p className="text-sm leading-relaxed text-texto-suave">

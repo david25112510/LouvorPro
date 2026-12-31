@@ -1,5 +1,7 @@
 "use client";
 
+import { checkImportFileSize } from "@/lib/file-import";
+
 /**
  * Editor do plano do culto (Fase 6): cultos nomeados/datados, modelos,
  * histórico de realizados e itens além de música (versículo, aviso,
@@ -258,6 +260,11 @@ export function ServicePlanEditor({
   };
 
   const importPlan = async (file: File) => {
+    const sizeError = checkImportFileSize(file, 25 * 1024 * 1024);
+    if (sizeError) {
+      setFeedback({ kind: "erro", message: sizeError });
+      return;
+    }
     const parsed = parseServicePlanExport(await file.text());
     if (!parsed.ok) {
       setFeedback({ kind: "erro", message: parsed.error });

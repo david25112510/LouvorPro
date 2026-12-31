@@ -1582,3 +1582,32 @@ revogada não é apagada — ganha uma nota apontando para a que a substituiu.
 - **Limites:** esta auditoria é de dependências; a compilação e os
   testes Windows continuam obrigatórios. Não altera dados, versão
   do produto, assinatura digital ou identidade do aplicativo.
+
+## D51 — Importações limitadas, reautenticação e respostas genéricas
+
+- **Data:** 2026-12-30 (Onda 1, item 9).
+- **Decisão:** impedir leituras de arquivos acima do limite antes de
+  carregar seu conteúdo (inclusive diálogo nativo, com permissão
+  de `stat` limitada aos arquivos autorizados pelo diálogo). PDF e
+  PPTX têm orçamento agregado de 32 MiB de conteúdo expandido
+  por importação, além do limite individual: tamanhos declarados
+  são pré-validados e a saída efetiva da descompressão é contabilizada.
+  O excesso aborta a importação sem aplicar conteúdo parcial.
+- **Privacidade:** exportação de dados pessoais exige POST, sessão
+  vigente e confirmação da senha; MFA e regras existentes de sessão
+  permanecem intactos. Não se guarda a senha na interface.
+- **Cadastro:** resposta 202 idêntica para cadastro válido de endereço
+  novo ou já utilizado, sem sessão automática; o operador entra
+  pela tela de login ou recupera a senha. Hash de senha precede
+  inserção atômica sem duplicatas; apenas a conta recém-criada recebe
+  auditoria e e-mail, enviados após a resposta. Confirmação pode
+  ser reenviada após login. Login bloqueado retorna o mesmo 401
+  de credencial incorreta, mantendo rate limit, registro de auditoria
+  e bloqueio atômico de D47.
+- **Versão:** 0.2.2 em npm e Tauri/Cargo, cache offline v14
+  e identificação do agente de busca; identificador do instalador
+  e assinatura digital permanecem inalterados. Links de release
+  existente continuam válidos até publicação da nova release.
+- **Testes:** limites de ZIP/PDF, tamanho antes da leitura, duplicata
+  de cadastro, login bloqueado e exportação com e sem reautenticação;
+  os testes concorrentes de MFA continuam exercitando o PostgreSQL.
